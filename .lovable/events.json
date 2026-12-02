@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.appointment_availability_viewed": {
+      "event_schema_version": 1,
+      "description": "Available appointment times loaded on the booking page.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "available_slots": {
+            "type": "number"
+          },
+          "booking_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_type",
+          "available_slots"
+        ],
+        "type": "object"
+      }
+    },
+    "project.appointment_booked": {
+      "event_schema_version": 1,
+      "description": "An appointment was saved successfully (paid consultations then go to payment).",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "booking_type": {
+            "type": "string"
+          },
+          "duration_minutes": {
+            "type": "number"
+          },
+          "payment_required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "booking_type",
+          "duration_minutes",
+          "payment_required"
+        ],
+        "type": "object"
+      }
+    },
+    "project.booking_form_started": {
+      "event_schema_version": 1,
+      "description": "Visitor first interacted with the appointment details form.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "booking_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_type"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

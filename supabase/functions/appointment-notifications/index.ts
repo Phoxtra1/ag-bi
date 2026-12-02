@@ -64,8 +64,6 @@ Deno.serve(async (req) => {
     if (saveError) throw saveError;
     return { queued: false, pending_email_setup: true };
    }
-   const { error: saveError } = await admin.from("appointments").update({ provider_message_id: data.id }).eq("id", a.id);
-   if (saveError) throw saveError;
    const { error: saveError } = await admin.from("appointments").update({ [field]: new Date().toISOString(), notification_last_error: null, notification_retry_at: null }).eq("id", a.id);
    if (saveError) throw saveError;
    return { queued: true };

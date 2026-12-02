@@ -14,6 +14,22 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_email_allowlist: {
+        Row: {
+          created_at: string
+          email: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+        }
+        Relationships: []
+      }
       appointment_slots: {
         Row: {
           capacity: number
@@ -24,6 +40,7 @@ export type Database = {
           published: boolean
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           capacity?: number
           created_at?: string
@@ -70,6 +87,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           additional_information?: string | null
           amount?: number
@@ -134,21 +152,22 @@ export type Database = {
         Row: {
           created_at: string
           discovery_run_id: string
-          full_report: Json
+          full_report: NonNullable<Json>
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           discovery_run_id: string
-          full_report: Json
+          full_report: NonNullable<Json>
           id?: string
           user_id: string
         }
         Update: {
           created_at?: string
           discovery_run_id?: string
-          full_report?: Json
+          full_report?: NonNullable<Json>
           id?: string
           user_id?: string
         }
@@ -171,15 +190,16 @@ export type Database = {
           id: string
           payment_reference: string | null
           payment_status: string
-          preview: Json
+          preview: NonNullable<Json>
           price: number | null
           pricing_tier: string | null
           question: string
-          recommendations: Json
+          recommendations: NonNullable<Json>
           title: string | null
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           context?: string | null
           created_at?: string
@@ -188,11 +208,11 @@ export type Database = {
           id?: string
           payment_reference?: string | null
           payment_status?: string
-          preview?: Json
+          preview?: NonNullable<Json>
           price?: number | null
           pricing_tier?: string | null
           question: string
-          recommendations?: Json
+          recommendations?: NonNullable<Json>
           title?: string | null
           updated_at?: string
           user_id: string
@@ -205,11 +225,11 @@ export type Database = {
           id?: string
           payment_reference?: string | null
           payment_status?: string
-          preview?: Json
+          preview?: NonNullable<Json>
           price?: number | null
           pricing_tier?: string | null
           question?: string
-          recommendations?: Json
+          recommendations?: NonNullable<Json>
           title?: string | null
           updated_at?: string
           user_id?: string
@@ -233,6 +253,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assessment_notes?: string | null
           category?: string
@@ -278,6 +299,7 @@ export type Database = {
           storage_path: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           file_name: string
@@ -319,6 +341,7 @@ export type Database = {
           sent_by: string
           subject: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           id?: string
@@ -369,6 +392,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           assessment_notes?: string | null
           category: string
@@ -428,6 +452,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -501,6 +526,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           confirmed_at?: string | null
@@ -543,6 +569,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -580,6 +607,7 @@ export type Database = {
           user_id: string
           verification_status: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -663,6 +691,7 @@ export type Database = {
           user_id: string
           visible_to_customer: boolean
         }
+        ComputedFields: never
         Insert: {
           activity_type: string
           actor_id?: string | null
@@ -709,6 +738,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -756,9 +786,12 @@ export type Database = {
           starts_at: string
         }[]
       }
-      get_public_operations_totals: { Args: never; Returns: Json }
-      has_admin_role: { Args: never; Returns: boolean }
-      has_staff_role: { Args: never; Returns: boolean }
+      get_public_operations_totals: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      has_admin_role: { Args: Record<PropertyKey, never>; Returns: boolean }
+      has_staff_role: { Args: Record<PropertyKey, never>; Returns: boolean }
       submit_infoservice_request: {
         Args: {
           p_category: string
