@@ -1,0 +1,10 @@
+import { expect, test } from "bun:test";
+import { adminCodeMatches, deskAccessAllowed } from "./admin-access-rules";
+const code = "Amineva-Desk-2026";
+test("the correct admin code opens /admin", () => expect(adminCodeMatches(code, code)).toBe(true));
+test("a wrong admin code is refused", () => expect(adminCodeMatches("Amineva-Desk-2025", code)).toBe(false));
+test("no code is accepted while the admin code is not set", () => expect(adminCodeMatches("", undefined)).toBe(false));
+test("a short admin code is never accepted", () => expect(adminCodeMatches("short", "short")).toBe(false));
+test("the admin desk can update bookings", () => expect(deskAccessAllowed("PATCH", "appointments")).toBe(true));
+test("the admin desk cannot change admin roles", () => expect(deskAccessAllowed("POST", "user_roles")).toBe(false));
+test("the admin desk cannot delete bookings", () => expect(deskAccessAllowed("DELETE", "appointments")).toBe(false));
