@@ -175,14 +175,13 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
     isTrade?"Customer acknowledged that Amineva provides research, verification and introductions only; the customer makes the final purchasing decision and transacts directly with the supplier. Verification is limited to the agreed checks and does not guarantee supplier performance, product quality or delivery.":""
    ].filter(Boolean).join("\n\n");
    const createdId=await backend.rpc<string>("submit_infoservice_request",{p_full_name:name.trim(),p_email:email.trim(),p_category:category,p_request_details:requestDetails,p_request_type:requestType,p_request_summary:shortRequest,p_phone:phone.trim()||null});
-   const requestRows=await backend.table<any>("infoservice_requests","select=id,request_reference&id=eq."+createdId);
    if(!createdId)throw new Error("The request was saved without a reference. Please contact support before submitting it again.");
    const failedFiles:string[]=[];
    for(const file of attachments){
     try{await backend.uploadInfoServiceAttachment(createdId,file);}
     catch(error:any){failedFiles.push(file.name);console.error("InfoService attachment upload failed",file.name,error);}
    }
-   setCreatedRequest({id:createdId,reference:requestRows?.[0]?.request_reference||createdId});
+   setCreatedRequest({id:createdId,reference:createdId});
    setDone(true);setAttachments([]);
    if(failedFiles.length)setNotice({kind:"error",text:"Your request was received, but these files could not be uploaded: "+failedFiles.join(", ")+". Please contact support and quote request "+createdId+"."});
    else setNotice({kind:"success",text:"Your Info Services request has been received for assessment."});
