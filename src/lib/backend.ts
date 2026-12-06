@@ -1,3 +1,5 @@
+import { lovable } from "@/integrations/lovable";
+import { supabase } from "@/integrations/supabase/client";
 export type AppUser = { id: string; email?: string; user_metadata?: Record<string, unknown> };
 export type Session = { access_token: string; refresh_token: string; expires_in?: number; expires_at?: number; user: AppUser };
 const BASE = String(import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
@@ -6,6 +8,17 @@ const STORAGE_KEY = "amineva-info-solutions-session";
 
 function configured() {
   if (!BASE || !KEY) throw new Error("The platform backend is not configured yet. Add the Supabase URL and anon key in the deployment environment.");
+}
+/** Google sign-in stores its session in the Cloud client; copy it into this app's session store. */
+async function adoptCloudSession(): Promise<Session | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const cs = data.session;
+    if (!cs?.access_token || !cs.refresh_token) return null;
+    const session: Session = { access_token: cs.access_token, refresh_token: cs.refresh_token, expires_in: cs.expires_in, expires_at: cs.expires_at, user: { id: cs.user.id, email: cs.user.email, user_metadata: cs.user.user_metadata } };
+    saveSession(session);
+    return session;
+  } catch { return null; }
 }
 export function getSession(): Session | null {
   try {
@@ -75,10 +88,11 @@ export const backend = {
     if(data?.access_token) saveSession({...data,expires_at:Math.floor(Date.now()/1000)+(data.expires_in||3600)});
     return data;
   },
-  async oauth(provider:"google"|"facebook") {
+  async oauth(provider:"google") {
     configured();
-    const redirect=encodeURIComponent(location.origin+location.pathname+location.search);
-    location.assign(`${BASE}/auth/v1/authorize?provider=${provider}&redirect_to=${redirect}&apikey=${KEY}`);
+    const result:any=await lovable.auth.signInWithOAuth(provider,{redirect_uri:location.origin});
+    if(result?.error) throw result.error;
+    if(result?.tokens?.access_token) await adoptCloudSession();
   },
   async signIn(email:string,password:string) {
     const data=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})},false);
@@ -91,7 +105,7 @@ export const backend = {
     const result=await request("/auth/v1/user",{method:"PUT",body:JSON.stringify({password})});
     return result;
   },
-  async signOut() { const s=getSession(); if(s) await request("/auth/v1/logout",{method:"POST"}); saveSession(null); },
+  async signOut() { const s=getSession(); if(s) await request("/auth/v1/logout",{method:"POST"}); saveSession(null); try { await supabase.auth.signOut({ scope: "local" }); } catch { /* no Cloud client session */ } },
   async user():Promise<AppUser|null> {
     const params=new URLSearchParams(location.search);
     const tokenHash=params.get("token_hash"), verificationType=params.get("type");
@@ -100,7 +114,7 @@ export const backend = {
       if(verified?.access_token) saveSession({...verified,expires_at:Math.floor(Date.now()/1000)+(verified.expires_in||3600)});
       history.replaceState({},document.title,location.pathname);
     }
-    const s=getSession(); if(!s) return null;
+    const s=getSession()||await adoptCloudSession(); if(!s) return null;
     if(!s.user?.id) { const user=await request("/auth/v1/user"); const next={...s,user}; saveSession(next); return user; }
     return s.user;
   },
