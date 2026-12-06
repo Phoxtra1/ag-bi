@@ -338,7 +338,7 @@ export type Database = {
           recipient_email: string
           request_id: string
           sent_at: string
-          sent_by: string
+          sent_by: string | null
           subject: string
         }
         ComputedFields: never
@@ -349,7 +349,7 @@ export type Database = {
           recipient_email: string
           request_id: string
           sent_at?: string
-          sent_by: string
+          sent_by?: string | null
           subject: string
         }
         Update: {
@@ -359,7 +359,7 @@ export type Database = {
           recipient_email?: string
           request_id?: string
           sent_at?: string
-          sent_by?: string
+          sent_by?: string | null
           subject?: string
         }
         Relationships: [
