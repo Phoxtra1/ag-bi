@@ -26,9 +26,8 @@ Deno.serve(async(req)=>{
   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-120)||"attachment";
   const folder=request.user_id?request.user_id:"guest";
   const path=`${folder}/${requestId}/${crypto.randomUUID()}-${safeName}`;
-  const bytes=new Uint8Array(await file.arrayBuffer());
   const contentType=file.type||mimeForName(file.name);
-  const {error:uploadError}=await admin.storage.from("infoservice-attachments").upload(path,bytes,{contentType,upsert:false});
+  const {error:uploadError}=await admin.storage.from("infoservice-attachments").upload(path,file,{contentType,upsert:false});
   if(uploadError)throw uploadError;
   const {data:attachment,error:insertError}=await admin.from("infoservice_attachments").insert({
     request_id:requestId,user_id:request.user_id,storage_path:path,file_name:file.name,mime_type:contentType,size_bytes:file.size
