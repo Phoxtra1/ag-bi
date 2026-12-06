@@ -8,4 +8,6 @@ verify_jwt = false
 
 [functions.appointment-notifications]
 verify_jwt = false
-\n[functions.infoservice-attachment-upload]\nverify_jwt = false\n
+
+[functions.infoservice-attachment-upload]
+verify_jwt = false
