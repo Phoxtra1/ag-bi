@@ -118,6 +118,7 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
  const [name,setName]=useState(user?.user_metadata?.full_name||"");
  const [email,setEmail]=useState(user?.email||"");
  const [phone,setPhone]=useState("");
+ const [tradeTermsAccepted,setTradeTermsAccepted]=useState(false);
  const [attachments,setAttachments]=useState<File[]>([]);
  const [submitting,setSubmitting]=useState(false);
  const [done,setDone]=useState(false);
@@ -131,7 +132,7 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
  ];
  const isTrade=category==="trade_supplier_verification";
  const serviceOptions=isTrade?tradeServiceOptions:verificationServiceOptions;
- function changeCategory(value:string){setCategory(value);setRequestType("");setProductCategory("");setRequestSummary("");}
+ function changeCategory(value:string){setCategory(value);setRequestType("");setProductCategory("");setRequestSummary("");setTradeTermsAccepted(false);}
  function addAttachments(event:React.ChangeEvent<HTMLInputElement>){
   const incoming=Array.from(event.target.files||[]);event.target.value="";
   if(!incoming.length)return;
@@ -157,6 +158,7 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
   e.preventDefault();
   if(!requestType){setNotice({kind:"error",text:"Select the service you need."});return;}
   if(isTrade&&!productCategory){setNotice({kind:"error",text:"Select the relevant product or supply category."});return;}
+  if(isTrade&&!tradeTermsAccepted){setNotice({kind:"error",text:"Please acknowledge the trade service scope before submitting."});return;}
   if(!requestSummary.trim()){setNotice({kind:"error",text:"Briefly state what you need us to source or verify."});return;}
   if(requestSummary.trim().length>50){setNotice({kind:"error",text:"The short request field must be 50 characters or fewer."});return;}
   if(detail.trim().length<20){setNotice({kind:"error",text:"Please describe the support you need in at least 20 characters."});return;}
@@ -169,7 +171,8 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
     isTrade?"Product or supply category: "+productCategory:"",
     "Request detail: "+shortRequest,
     "Describe the support you need:",
-    detail.trim()
+    detail.trim(),
+    isTrade?"Customer acknowledged that Amineva provides research, verification and introductions only; the customer makes the final purchasing decision and transacts directly with the supplier. Verification is limited to the agreed checks and does not guarantee supplier performance, product quality or delivery.":""
    ].filter(Boolean).join("\n\n");
    const createdId=await backend.rpc<string>("submit_infoservice_request",{p_full_name:name.trim(),p_email:email.trim(),p_category:category,p_request_details:requestDetails,p_request_type:requestType,p_request_summary:shortRequest,p_phone:phone.trim()||null});
    const requestRows=await backend.table<any>("infoservice_requests","select=id,request_reference&id=eq."+createdId);
@@ -205,6 +208,7 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
      <Field label="Email address" required><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email" placeholder="you@example.com"/></Field>
      <Field label="Phone number (optional)"><input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="tel" placeholder="+233 ..."/></Field>
      <Field label="Describe what you need" required><textarea rows={6} minLength={20} maxLength={5000} value={detail} onChange={e=>setDetail(e.target.value)} required placeholder={isTrade?"Tell us the product, quantity, preferred country or market, quality requirements, budget or target price, and any delivery preferences.":"Tell us what needs to be checked, the purpose of the verification and any relevant background or deadlines."}/></Field>
+     {isTrade&&<div className="form-consent"><label><input type="checkbox" checked={tradeTermsAccepted} onChange={e=>setTradeTermsAccepted(e.target.checked)}/><span>I understand that Amineva Global provides sourcing research, supplier verification and introductions only. We do not buy or sell goods, handle transaction payments or guarantee product quality, supplier performance or delivery. I make the final purchasing decision and transact directly with the supplier. Verification is limited to the checks agreed with Amineva Global.</span></label></div>}
      <Field label="Supporting documents or images" hint="Optional · Sign in to attach up to 5 files · PDF, Word documents or clear document images · Maximum 15 MB per file"><div className="attachment-picker"><input type="file" multiple disabled={!user} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" onChange={addAttachments}/><p>Attach quotations, product specifications, company documents or reports relevant to your request.</p></div>{attachments.length>0&&<ul className="selected-attachments">{attachments.map((file,index)=><li key={file.name+"-"+file.size+"-"+file.lastModified}><span className="selected-attachment-icon"><FileText size={16}/></span><span className="selected-attachment-name"><b>{file.name}</b><small>{formatFileSize(file.size)}</small></span><button type="button" onClick={()=>removeAttachment(index)} aria-label={"Remove "+file.name}><X size={16}/></button></li>)}</ul>}</Field>
      <div className="form-foot"><span><LockKeyhole size={14}/> Your request is handled confidentially.</span><Button type="submit" disabled={submitting}>{submitting?<><LoaderCircle className="spin"/> Submitting</>:<>Submit request</>}</Button></div>
     </>}
