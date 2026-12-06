@@ -1,6 +1,9 @@
 -- Refine public Info Services intake references and consultation pricing.
 -- Consultation rate is US$50/hour: 30m=$25, 60m=$50, 90m=$75, 120m=$100.
 
+-- Guest-submitted requests may include private attachments without requiring an account.
+alter table public.infoservice_attachments alter column user_id drop not null;
+
 create or replace function public.get_infoservice_request_reference(
   p_request_id uuid,
   p_email text
