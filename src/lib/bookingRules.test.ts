@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { createWeekdayRotation, isTemporaryPublicRoute, localDateKey, slotFitsDuration, takeRotatingWeekdays } from "./bookingRules";
 
-describe("public admin route", () => {
-  test("/admin opens without a login redirect", () => expect(isTemporaryPublicRoute("/admin")).toBe(true));
+describe("private management routes", () => {
+  test("/admin requires an authenticated user", () => expect(isTemporaryPublicRoute("/admin")).toBe(false));
   test("private workspace remains protected", () => expect(isTemporaryPublicRoute("/workspace")).toBe(false));
 });
 
