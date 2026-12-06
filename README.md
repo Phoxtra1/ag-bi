@@ -1,6 +1,6 @@
 # Info Solutions by Amineva Global
 
-Info Discovery is a universal, cross-industry search and paid-report experience. InfoService is a separate professional engagement workflow.
+Info Discovery is a universal, cross-industry search and paid-report experience. Info Services is a separate professional request workflow.
 
 ## Info Discovery
 
@@ -17,27 +17,32 @@ Sensitive Info is a dedicated investigation mode inside Info Discovery for diffi
 
 ## Pricing
 
-Pricing is not presented as a standalone page or navigation tab. After the report is prepared, the research engine classifies the completed work into Quick Discovery ($4.99), Insight Report ($12.99), Deep Research ($24.99), or Sensitive Info ($34.99). The server maps that classification to a fixed one-time USD amount; the model does not set arbitrary prices. Sensitive Info mode always maps to $34.99. InfoService remains individually scoped and quoted in USD.
+Pricing is not presented as a standalone page or navigation tab. After the report is prepared, the research engine classifies the completed work into Quick Discovery ($4.99), Insight Report ($12.99), Deep Research ($24.99), or Sensitive Info ($34.99). The server maps that classification to a fixed one-time USD amount; the model does not set arbitrary prices. Sensitive Info mode always maps to $34.99. Info Services requests are individually scoped and quoted after assessment; no service prices are displayed on the public service page.
 
 ## Authentication and public service intake
 
-Info Discovery requires a customer account so discovery runs and paid reports remain associated with the customer. InfoService requests and appointment bookings can be submitted without signing in. Staff tools require an authenticated account with an authorized staff role. The header does not display a generic Preview badge.
+Info Discovery requires a customer account so discovery runs and paid reports remain associated with the customer. Info Services requests and appointment bookings can be submitted without signing in. Staff tools require an authenticated account with an authorized staff role. The header does not display a generic Preview badge.
 
 Info Discovery shows the generated title and short overview/summary before payment. The complete report remains locked until the payment provider confirms the transaction.
 
-## InfoService and appointments
+## Info Services and appointments
 
-InfoService accepts requests in Career and Education, Business Information, Traveling Abroad and Relocation, and Info and Report Verification. Requests are written to `infoservice_requests` through a validated database RPC and appear in the Admin request queue. Staff can assess requests, generate invoices and send a direct email to the customer; outgoing messages are recorded in `infoservice_messages`.
+Info Services has two public service areas:
 
-The separate `/booking` page provides a visual month calendar and time-slot selector. Staff publish individual date/time slots and capacity from Admin; weekdays can vary from week to week. The public calendar exposes only remaining availability, not customer records.
+- **Trade & Supplier Verification:** Supplier Discovery & Verification; Manufacturer Identification & Verification; Buyer Discovery & Verification; Product Research & Price Comparison; Supplier Quotations & Offers; Institutional Procurement Research; Trade Partner Introduction.
+- **Information & Report Verification:** Company & Business Information Verification; Document Verification; Claims & Report Verification; Background Research; Independent Information Checks.
+
+Trade product categories include Agricultural Products; Fertilizers & Agricultural Inputs; Machinery & Equipment; Electronics & Electrical Products; Textiles, Clothing & Footwear; Vehicles & Automotive Products; Building & Construction Materials; and General Wholesale & Commercial Goods.
+
+Customers submit requests directly through `/infoservice` without creating an account. The request is stored in `infoservice_requests` through the validated `submit_infoservice_request` RPC and appears in the Admin request queue. Staff assess the scope, communicate with the customer, issue an individual quotation and proceed after approval and payment. No service prices are displayed on the public page. Optional supporting attachments remain private and currently require the customer to sign in.
+
+The separate `/booking` page provides a visual month calendar and time-slot selector. Booking service areas and request types mirror the current Info Services categories. Staff publish individual date/time slots and capacity from Admin; the public calendar exposes only remaining availability, not customer records.
 
 Appointment types:
-- Request submission: free in-person visit to submit an InfoService request.
-- Professional consultation: US$50 per hour, prorated in 30-minute increments (30 minutes US$25; 60 minutes US$50; 90 minutes US$75; 120 minutes US$100). Payment is required before confirmation. Consultation is discussion, explanations and professional guidance only; research and document preparation are separate InfoService engagements.
+- Request submission: free in-person visit to discuss or submit an Info Services request.
+- Professional consultation: US$50 per hour, prorated in 30-minute increments (30 minutes US$25; 60 minutes US$50; 90 minutes US$75; 120 minutes US$100). Payment is required before confirmation. Consultation is discussion, explanations and professional guidance only; research and document preparation are separate Info Services engagements.
 
 Bookings are inserted through an atomic database function that checks slot capacity. Consultation checkout is initialized server-side through Paystack and the appointment is confirmed only by a valid Paystack webhook. Admin includes appointment review, availability publishing/unpublishing and customer email communication.
-
-Supporting InfoService documents remain private and currently require the customer to sign in. The form accepts up to five supported files (15 MB each).
 
 ## Lovable Cloud setup
 
