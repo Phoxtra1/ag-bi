@@ -113,7 +113,8 @@ function Discover({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
 function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
  const [category,setCategory]=useState("trade_supplier_verification");
  const [tradeMarket,setTradeMarket]=useState("");const [tradeQuantity,setTradeQuantity]=useState("");const [tradeSpecifications,setTradeSpecifications]=useState("");const [tradeStandards,setTradeStandards]=useState("");const [tradeTimeline,setTradeTimeline]=useState("");
- const [clientType,setClientType]=useState("Individual");const [organization,setOrganization]=useState("");const [preferredContact,setPreferredContact]=useState("Email");\n const [verificationSubject,setVerificationSubject]=useState("");const [verificationJurisdiction,setVerificationJurisdiction]=useState("");const [verificationReference,setVerificationReference]=useState("");const [verificationPurpose,setVerificationPurpose]=useState("");const [credentialConsent,setCredentialConsent]=useState(false);
+ const [clientType,setClientType]=useState("Individual");const [organization,setOrganization]=useState("");const [preferredContact,setPreferredContact]=useState("Email");
+ const [verificationSubject,setVerificationSubject]=useState("");const [verificationJurisdiction,setVerificationJurisdiction]=useState("");const [verificationReference,setVerificationReference]=useState("");const [verificationPurpose,setVerificationPurpose]=useState("");const [credentialConsent,setCredentialConsent]=useState(false);
  const [requestType,setRequestType]=useState("");
  const [productCategory,setProductCategory]=useState("");
  const [requestSummary,setRequestSummary]=useState("");
@@ -170,7 +171,10 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
   try{
    const shortRequest=requestSummary.trim();
    const requestDetails=[
-    "Client type: "+clientType,\n    organization.trim()?"Organisation: "+organization.trim():"",\n    "Preferred contact method: "+preferredContact,\n    "Service requested: "+requestType,
+    "Client type: "+clientType,
+    organization.trim()?"Organisation: "+organization.trim():"",
+    "Preferred contact method: "+preferredContact,
+    "Service requested: "+requestType,
     isTrade?"Product or supply category: "+productCategory:"",
     isTrade&&tradeMarket.trim()?"Target country / market: "+tradeMarket.trim():"",
     isTrade&&tradeQuantity.trim()?"Quantity / expected scale: "+tradeQuantity.trim():"",
