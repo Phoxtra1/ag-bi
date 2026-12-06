@@ -162,7 +162,8 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
   e.preventDefault();
   if(!requestType){setNotice({kind:"error",text:"Select the service you need."});return;}
   if(isTrade&&!productCategory){setNotice({kind:"error",text:"Select the relevant product or supply category."});return;}
-  if(isTrade&&!tradeTermsAccepted){setNotice({kind:"error",text:"Please acknowledge the trade service scope before submitting."});return;}\n  if(!isTrade&&requestType.toLowerCase().includes("professional credentials")&&!credentialConsent){setNotice({kind:"error",text:"Confirm that you have the individual’s consent or other lawful authority for this credentials check."});return;}
+  if(isTrade&&!tradeTermsAccepted){setNotice({kind:"error",text:"Please acknowledge the trade service scope before submitting."});return;}
+  if(!isTrade&&requestType.toLowerCase().includes("professional credentials")&&!credentialConsent){setNotice({kind:"error",text:"Confirm that you have the individual’s consent or other lawful authority for this credentials check."});return;}
   if(!requestSummary.trim()){setNotice({kind:"error",text:"Briefly state what you need us to source or verify."});return;}
   if(requestSummary.trim().length>50){setNotice({kind:"error",text:"The short request field must be 50 characters or fewer."});return;}
   if(detail.trim().length<20){setNotice({kind:"error",text:"Please describe the support you need in at least 20 characters."});return;}
