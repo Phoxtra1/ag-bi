@@ -8,11 +8,11 @@ import { isTemporaryPublicRoute, localDateKey, slotFitsDuration } from "@/lib/bo
 type Notice={kind:"success"|"error"|"info";text:string};
 const AUTH_ENABLED=false;
 const areas=[
- {icon:BriefcaseBusiness,title:"Trade & Supplier Verification",desc:"Supplier discovery, manufacturer and buyer verification, product research, quotations and trade partner introductions."},
- {icon:FileCheck2,title:"Information & Report Verification",desc:"Company and business checks, document verification, claims and report verification, and independent background research."},
+ {icon:BriefcaseBusiness,title:"Trade & Supplier Intelligence",desc:"Supplier discovery, manufacturer and buyer verification, product research, quotations and trade partner introductions."},
+ {icon:FileCheck2,title:"Info & Report Verification",desc:"Company and business checks, document verification, claims and report verification, and independent background research."},
 ];
-const tradeServiceOptions=["Supplier Discovery & Verification","Manufacturer Identification & Verification","Buyer Discovery & Verification","Product Research & Price Comparison","Supplier Quotations & Offers","Institutional Procurement Research","Trade Partner Introduction"];
-const verificationServiceOptions=["Company & Business Information Verification","Document Verification","Claims & Report Verification","Background Research","Independent Information Checks"];
+const tradeServiceOptions=["Supplier Discovery & Research","Manufacturer Identification & Research","Wholesaler, Distributor & Warehouse Research","Product and Supply Market Research","Supplier Information Verification","Multi-Supplier / Multi-Country Research","Custom Trade & Supplier Intelligence"];
+const verificationServiceOptions=["Company / Entity Verification","Manufacturer / Supplier Verification","Document / Certificate Verification","Claims, Statistics & Report Verification","Background Research & Due Diligence","Business / Institutional Due Diligence","Professional Credentials Verification (with authorisation)","Other Information Verification"];
 const tradeProductCategories=["Agricultural Products","Fertilizers & Agricultural Inputs","Machinery & Equipment","Electronics & Electrical Products","Textiles, Clothing & Footwear","Vehicles & Automotive Products","Building & Construction Materials","General Wholesale & Commercial Goods"];
 function Button({children,onClick,type="button",variant="primary",disabled=false}:{children:React.ReactNode;onClick?:()=>void;type?:"button"|"submit";variant?:"primary"|"secondary"|"ghost";disabled?:boolean}){
  return <button type={type} disabled={disabled} onClick={onClick} className={`btn btn-${variant}`}>{children}</button>;
@@ -128,12 +128,12 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
  const allowedMimeTypes=new Set(["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","image/jpeg","image/png","image/webp","image/heic","image/heif"]);
  const allowedFileName=/\.(pdf|doc|docx|jpe?g|png|webp|heic|heif)$/i;
  const categoryOptions=[
-  {value:"trade_supplier_verification",title:"Trade & Supplier Verification"},
-  {value:"info_report_verification",title:"Information & Report Verification"},
+  {value:"trade_supplier_verification",title:"Trade & Supplier Intelligence"},
+  {value:"info_report_verification",title:"Info & Report Verification"},
  ];
  const isTrade=category==="trade_supplier_verification";
  const serviceOptions=isTrade?tradeServiceOptions:verificationServiceOptions;
- function changeCategory(value:string){setCategory(value);setRequestType("");setProductCategory("");setRequestSummary("");setTradeTermsAccepted(false);}
+ function changeCategory(value:string){setCategory(value);setRequestType("");setProductCategory("");setRequestSummary("");setTradeTermsAccepted(false);setTradeMarket("");setTradeQuantity("");setTradeSpecifications("");setTradeStandards("");setTradeTimeline("");setVerificationSubject("");setVerificationJurisdiction("");setVerificationReference("");setVerificationPurpose("");setCredentialConsent(false);}
  function addAttachments(event:React.ChangeEvent<HTMLInputElement>){
   const incoming=Array.from(event.target.files||[]);event.target.value="";
   if(!incoming.length)return;
@@ -159,7 +159,7 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
   e.preventDefault();
   if(!requestType){setNotice({kind:"error",text:"Select the service you need."});return;}
   if(isTrade&&!productCategory){setNotice({kind:"error",text:"Select the relevant product or supply category."});return;}
-  if(isTrade&&!tradeTermsAccepted){setNotice({kind:"error",text:"Please acknowledge the trade service scope before submitting."});return;}
+  if(isTrade&&!tradeTermsAccepted){setNotice({kind:"error",text:"Please acknowledge the trade service scope before submitting."});return;}\n  if(!isTrade&&requestType.toLowerCase().includes("professional credentials")&&!credentialConsent){setNotice({kind:"error",text:"Confirm that you have the individual’s consent or other lawful authority for this credentials check."});return;}
   if(!requestSummary.trim()){setNotice({kind:"error",text:"Briefly state what you need us to source or verify."});return;}
   if(requestSummary.trim().length>50){setNotice({kind:"error",text:"The short request field must be 50 characters or fewer."});return;}
   if(detail.trim().length<20){setNotice({kind:"error",text:"Please describe the support you need in at least 20 characters."});return;}
@@ -182,7 +182,7 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
     try{await backend.uploadInfoServiceAttachment(createdId,file);}
     catch(error:any){failedFiles.push(file.name);console.error("InfoService attachment upload failed",file.name,error);}
    }
-   setCreatedRequest({id:createdId,reference:createdId});
+   let publicReference=createdId;try{publicReference=await backend.rpc<string>("get_infoservice_request_reference",{p_request_id:createdId,p_email:email.trim().toLowerCase()})||createdId;}catch{/* Keep the UUID fallback until the reference lookup is deployed. */}\n   setCreatedRequest({id:createdId,reference:publicReference});
    setDone(true);setAttachments([]);
    if(failedFiles.length)setNotice({kind:"error",text:"Your request was received, but these files could not be uploaded: "+failedFiles.join(", ")+". Please contact support and quote request "+createdId+"."});
    else setNotice({kind:"success",text:"Your Info Services request has been received for assessment."});
@@ -193,9 +193,9 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
   <PageIntro eyebrow="PROFESSIONAL INFORMATION SERVICES" title="Info Services" desc="Tell us what you need. We will review your request, confirm the scope and provide a quotation before any work begins. Individuals, businesses and institutions can submit requests directly."/>
   <div className="info-service-layout">
    <div className="service-area-list"><h2>Our services</h2>
-    <div className="service-area-row"><span><BriefcaseBusiness size={20}/></span><div><h3>Trade & Supplier Verification</h3><p>{tradeServiceOptions.join(" · ")}</p><p><b>Product categories:</b> {tradeProductCategories.join(" · ")}</p></div></div>
-    <div className="service-area-row"><span><FileCheck2 size={20}/></span><div><h3>Information & Report Verification</h3><p>{verificationServiceOptions.join(" · ")}</p></div></div>
-    <div className="process-box"><b>How requests proceed</b><p>Request → Assessment → Verification/research → Quotation → Approval and payment → Service delivery → Direct introduction where applicable.</p><small>We provide research, verification and introductions. Buyers and suppliers negotiate and transact directly.</small></div>
+    <div className="service-area-row"><span><BriefcaseBusiness size={20}/></span><div><h3>Trade & Supplier Intelligence</h3><p>Research to identify relevant manufacturers, wholesalers, distributors, warehouses and suppliers, supported by evidence-led supplier profiles and product intelligence.</p><p>{tradeServiceOptions.join(" · ")}</p><p><b>Product categories:</b> {tradeProductCategories.join(" · ")}</p></div></div>
+    <div className="service-area-row"><span><FileCheck2 size={20}/></span><div><h3>Info & Report Verification</h3><p>{verificationServiceOptions.join(" · ")}</p></div></div>
+    <div className="process-box"><b>How requests proceed</b><p>Request → Assessment → Scope and quotation → Client approval and payment → Research and verification → Quality review → Report delivery.</p><small>Amineva provides independent research and information. We do not buy or sell goods, broker transactions, negotiate on behalf of either party or handle buyer–supplier payments. Clients deal directly with suppliers. Findings distinguish verified evidence from supplier claims and information that remains unconfirmed.</small></div>
    </div>
    <form className="panel form-panel" onSubmit={submit}>
     {done?<div className="success-state"><span><Check size={28}/></span><h2>Request received</h2><p>Your request has been submitted successfully. Keep this reference for follow-up:</p><div className="note-box"><b>Request reference</b><p>{createdRequest?.reference||createdRequest?.id}</p></div><p>Our team will review your request and contact you by email about the scope and next steps.</p>{user&&<Link className="btn btn-primary" to={"/workspace?request="+encodeURIComponent(createdRequest?.id||"")}>View request history</Link>}</div>:<>
@@ -203,7 +203,7 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
      <Field label="Service area" required><select value={category} onChange={e=>changeCategory(e.target.value)}>{categoryOptions.map(a=><option value={a.value} key={a.value}>{a.title}</option>)}</select></Field>
      <Field label="Service required" required><select value={requestType} onChange={e=>setRequestType(e.target.value)} required><option value="">Select a service</option>{serviceOptions.map(x=><option key={x}>{x}</option>)}</select></Field>
      {isTrade&&<Field label="Product or supply category" required><select value={productCategory} onChange={e=>setProductCategory(e.target.value)} required><option value="">Select a product category</option>{tradeProductCategories.map(x=><option key={x}>{x}</option>)}</select></Field>}
-     <Field label={isTrade?"What are you looking to source?":"What would you like us to verify?"} required hint="Maximum 50 characters."><input value={requestSummary} onChange={e=>setRequestSummary(e.target.value.slice(0,50))} maxLength={50} required placeholder={isTrade?"e.g. wholesale footwear from Turkey":"e.g. verify a company registration"}/></Field>
+     <Field label={isTrade?"What are you looking to source?":"What would you like us to verify?"} required hint="Maximum 50 characters."><input value={requestSummary} onChange={e=>setRequestSummary(e.target.value.slice(0,50))} maxLength={50} required placeholder={isTrade?"e.g. wholesale footwear from Turkey":"e.g. verify a company registration"}/></Field>\n     {isTrade?<><Field label="Target country / market"><input value={tradeMarket} onChange={e=>setTradeMarket(e.target.value)} placeholder="e.g. Ghana, Türkiye, UAE or open to options"/></Field><Field label="Quantity / expected scale"><input value={tradeQuantity} onChange={e=>setTradeQuantity(e.target.value)} placeholder="e.g. 500 units, 20 tonnes or ongoing supply"/></Field><Field label="Product specifications"><textarea rows={3} value={tradeSpecifications} onChange={e=>setTradeSpecifications(e.target.value)} placeholder="Model, grade, material, size, packaging, capacity or technical requirements."/></Field><Field label="Required certifications / standards"><input value={tradeStandards} onChange={e=>setTradeStandards(e.target.value)} placeholder="Relevant quality, safety or industry standards"/></Field><Field label="Required timeframe"><input value={tradeTimeline} onChange={e=>setTradeTimeline(e.target.value)} placeholder="When do you need the research or report?"/></Field></>:<><Field label="Entity, individual, document or report name" required><input value={verificationSubject} onChange={e=>setVerificationSubject(e.target.value)} required placeholder="Name of the company, supplier, person, certificate or report"/></Field><Field label="Country / jurisdiction"><input value={verificationJurisdiction} onChange={e=>setVerificationJurisdiction(e.target.value)} placeholder="Where the entity is registered or document issued"/></Field><Field label="Website, registration number or document reference"><input value={verificationReference} onChange={e=>setVerificationReference(e.target.value)} placeholder="Website, registration number or document reference"/></Field><Field label="Purpose of verification"><input value={verificationPurpose} onChange={e=>setVerificationPurpose(e.target.value)} placeholder="e.g. procurement, partnership, recruitment or due diligence"/></Field>{requestType.toLowerCase().includes("professional credentials")&&<div className="form-consent"><label><input type="checkbox" checked={credentialConsent} onChange={e=>setCredentialConsent(e.target.checked)}/><span>I confirm that I have the individual’s consent or another lawful basis/authority to request this personal credentials verification.</span></label></div>}</>}
      <Field label="Full name" required><input value={name} onChange={e=>setName(e.target.value)} required autoComplete="name" placeholder="Your full name"/></Field>
      <Field label="Email address" required><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email" placeholder="you@example.com"/></Field>
      <Field label="Phone number (optional)"><input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="tel" placeholder="+233 ..."/></Field>
@@ -224,7 +224,7 @@ function Booking({setNotice}:{setNotice:(n:Notice)=>void}){
  const [slots,setSlots]=useState<any[]>([]),[selectedDate,setSelectedDate]=useState(""),[selectedSlot,setSelectedSlot]=useState<any>(null);
  const [type,setType]=useState("request_submission"),[duration,setDuration]=useState(60),[category,setCategory]=useState("trade_supplier_verification"),[requestType,setRequestType]=useState(""),[productCategory,setProductCategory]=useState("");
  const [name,setName]=useState(""),[email,setEmail]=useState(""),[phone,setPhone]=useState(""),[description,setDescription]=useState(""),[extra,setExtra]=useState(""),[busy,setBusy]=useState(false),[complete,setComplete]=useState(false),[bookingReference,setBookingReference]=useState(""),[emailQueued,setEmailQueued]=useState(false);
- const categories=[{value:"trade_supplier_verification",title:"Trade & Supplier Verification"},{value:"info_report_verification",title:"Information & Report Verification"}];
+ const categories=[{value:"trade_supplier_verification",title:"Trade & Supplier Intelligence"},{value:"info_report_verification",title:"Info & Report Verification"}];
  const types=category==="trade_supplier_verification"?tradeServiceOptions:verificationServiceOptions;
  async function load(){try{const from=new Date().toISOString(),to=new Date(Date.now()+75*86400000).toISOString();const rows=await backend.rpc<any[]>("get_public_appointment_slots",{p_from:from,p_to:to});const available=(Array.isArray(rows)?rows:[]).filter(s=>{return slotFitsDuration(s,type==="consultation"?duration:60);});setSlots(available);window.__lovableEvents?.track?.("project.appointment_availability_viewed",{booking_type:type,available_slots:available.length});if(available.length){const first=available[0];setSelectedDate(localDateKey(first.starts_at));setSelectedSlot(first);const d=new Date(first.starts_at);setMonth(new Date(d.getFullYear(),d.getMonth(),1));}}catch(e:any){setNotice({kind:"error",text:e.message||"Appointment availability could not be loaded."});}}
  useEffect(()=>{void load();},[]);
