@@ -13,6 +13,9 @@ alter table public.infoservice_requests
     'trade_supplier_verification'
   ));
 
+alter table public.payment_records
+  alter column user_id drop not null;
+
 alter table public.invoices
   add column if not exists document_type text not null default 'invoice',
   add column if not exists terms text,
