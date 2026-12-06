@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
 const allowed=new Set(["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","image/jpeg","image/png","image/webp","image/heic","image/heif"]);
-const extAllowed=/\.(pdf|doc|docx|jpe?g|png|webp|heic|heif)$/i;
+const extAllowed=/\.(pdf|doc|docx|jpe?g|png|webp|heic|heif)$/i;\nconst mimeForName=(name:string)=>({pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic",heif:"image/heif"} as Record<string,string>)[name.split(".").pop()?.toLowerCase()||""]||"application/octet-stream";
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"Method not allowed."},405);
@@ -29,7 +29,7 @@ Deno.serve(async(req)=>{
   const {error:uploadError}=await admin.storage.from("infoservice-attachments").upload(path,bytes,{contentType:file.type||"application/octet-stream",upsert:false});
   if(uploadError)throw uploadError;
   const {data:attachment,error:insertError}=await admin.from("infoservice_attachments").insert({
-    request_id:requestId,user_id:request.user_id,storage_path:path,file_name:file.name,mime_type:file.type||null,size_bytes:file.size
+    request_id:requestId,user_id:request.user_id,storage_path:path,file_name:file.name,mime_type:contentType,size_bytes:file.size
   }).select("id,file_name,size_bytes").single();
   if(insertError){await admin.storage.from("infoservice-attachments").remove([path]);throw insertError;}
   return json({uploaded:true,attachment});
