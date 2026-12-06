@@ -39,7 +39,7 @@ Customers submit requests directly through `/infoservice` without creating an ac
 The separate `/booking` page provides a visual month calendar and time-slot selector. Booking service areas and request types mirror the current Info Services categories. Staff publish individual date/time slots and capacity from Admin; the public calendar exposes only remaining availability, not customer records.
 
 Appointment types:
-- Request submission: free in-person visit to discuss or submit an Info Services request.
+- Request submission: free in-person visit to discuss an Info Services request; customers can also submit requests online without booking.
 - Professional consultation: US$50 per hour, prorated in 30-minute increments (30 minutes US$25; 60 minutes US$50; 90 minutes US$75; 120 minutes US$100). Payment is required before confirmation. Consultation is discussion, explanations and professional guidance only; research and document preparation are separate Info Services engagements.
 
 Bookings are inserted through an atomic database function that checks slot capacity. Consultation checkout is initialized server-side through Paystack and the appointment is confirmed only by a valid Paystack webhook. Admin includes appointment review, availability publishing/unpublishing and customer email communication.
