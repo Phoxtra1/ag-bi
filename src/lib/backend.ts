@@ -115,6 +115,22 @@ export const backend = {
   async insert<T=any>(table:string,values:Record<string,unknown>|Record<string,unknown>[],select="*"):Promise<T[]> {
     return request(`/rest/v1/${table}?select=${encodeURIComponent(select)}`,{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(values)});
   },
+  async uploadInfoServiceGuestAttachment(requestId:string,email:string,file:File) {
+    configured();
+    const form=new FormData();
+    form.append("request_id",requestId);
+    form.append("email",email);
+    form.append("file",file,file.name);
+    const session=getSession();
+    const response=await fetch(`${BASE}/functions/v1/infoservice-attachment-upload`,{
+      method:"POST",
+      headers:{"apikey":KEY,...(session?.access_token?{"Authorization":`Bearer ${session.access_token}`}:{})},
+      body:form,
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data?.error||"Supporting file upload failed.");
+    return data;
+  },
   async uploadInfoServiceAttachment(requestId:string,file:File) {
     const session=getSession();
     const userId=session?.user?.id;
