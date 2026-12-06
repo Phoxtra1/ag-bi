@@ -167,7 +167,9 @@ function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
   if(!requestSummary.trim()){setNotice({kind:"error",text:"Briefly state what you need us to source or verify."});return;}
   if(requestSummary.trim().length>50){setNotice({kind:"error",text:"The short request field must be 50 characters or fewer."});return;}
   if(detail.trim().length<20){setNotice({kind:"error",text:"Please describe the support you need in at least 20 characters."});return;}
-  if(!name.trim()||!email.trim()){setNotice({kind:"error",text:"Enter your name and email address."});return;}\n  if(clientType!=="Individual"&&!organization.trim()){setNotice({kind:"error",text:"Enter your business or organisation name."});return;}\n  if(preferredContact!=="Email"&&!phone.trim()){setNotice({kind:"error",text:"Enter a phone number for your selected contact preference."});return;}
+  if(!name.trim()||!email.trim()){setNotice({kind:"error",text:"Enter your name and email address."});return;}
+  if(clientType!=="Individual"&&!organization.trim()){setNotice({kind:"error",text:"Enter your business or organisation name."});return;}
+  if(preferredContact!=="Email"&&!phone.trim()){setNotice({kind:"error",text:"Enter a phone number for your selected contact preference."});return;}
   setSubmitting(true);
   try{
    const shortRequest=requestSummary.trim();
