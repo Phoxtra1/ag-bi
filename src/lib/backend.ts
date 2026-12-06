@@ -62,23 +62,14 @@ async function request(path:string,init:RequestInit={},useSession=true) {
   if(!response.ok) throw new Error(body?.msg||body?.message||body?.error_description||body?.error||`Request failed (${response.status})`);
   return body;
 }
-const DESK_KEY="amineva-admin-desk-code";
-async function desk<T=any>(action:string,payload:Record<string,unknown>={},code?:string):Promise<T>{
-  const deskCode=code??sessionStorage.getItem(DESK_KEY);
-  if(!deskCode) throw new Error("Enter the admin code to open the admin desk.");
-  return request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({code:deskCode,action,...payload})},false);
-}
-/** Admin desk calls: use the private admin code when it was entered on /admin, otherwise the signed-in staff session. */
+/** Staff management calls use the signed-in Supabase session and existing RLS policies. */
 export const adminApi = {
-  deskCode: ()=>{ try { return sessionStorage.getItem(DESK_KEY); } catch { return null; } },
-  async unlock(code:string){ await desk("check",{},code.trim()); sessionStorage.setItem(DESK_KEY,code.trim()); },
-  lock(){ sessionStorage.removeItem(DESK_KEY); },
-  table<T=any>(table:string,query="select=*"):Promise<T[]>{ return adminApi.deskCode()?desk("rest",{method:"GET",table,query}):backend.table(table,query); },
-  update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return adminApi.deskCode()?desk("rest",{method:"PATCH",table,query:filters,values}):backend.update(table,filters,values); },
-  insert<T=any>(table:string,values:Record<string,unknown>):Promise<T[]>{ return adminApi.deskCode()?desk("rest",{method:"POST",table,query:"select=*",values}):backend.insert(table,values); },
-  async confirmPayment(invoiceId:string,reference:string){ if(adminApi.deskCode()) return desk("confirm_payment",{invoice_id:invoiceId,reference}); return backend.rpc("confirm_manual_invoice_payment",{p_invoice_id:invoiceId,p_provider_reference:reference}); },
-  async sign(path:string):Promise<string>{ if(adminApi.deskCode()) return (await desk<{url:string}>("sign_attachment",{path})).url; return backend.getInfoServiceAttachmentUrl(path,3600); },
-  send(payload:{request_id:string;subject:string;body:string}){ return adminApi.deskCode()?desk("send_message",payload):backend.invoke("send-infoservice-email",payload); },
+  table<T=any>(table:string,query="select=*"):Promise<T[]>{ return backend.table(table,query); },
+  update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return backend.update(table,filters,values); },
+  insert<T=any>(table:string,values:Record<string,unknown>):Promise<T[]>{ return backend.insert(table,values); },
+  async confirmPayment(invoiceId:string,reference:string){ return backend.rpc("confirm_manual_invoice_payment",{p_invoice_id:invoiceId,p_provider_reference:reference}); },
+  async sign(path:string):Promise<string>{ return backend.getInfoServiceAttachmentUrl(path,3600); },
+  send(payload:{request_id:string;subject:string;body:string}){ return backend.invoke("send-infoservice-email",payload); },
 };
 export const backend = {
   configured: () => Boolean(BASE && KEY),
