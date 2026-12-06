@@ -37,7 +37,7 @@ export function takeRotatingWeekdays(
 }
 
 export function isTemporaryPublicRoute(pathname: string): boolean {
-  return pathname === "/admin";
+  return false;
 }
 
 export function localDateKey(value: string | Date): string {
