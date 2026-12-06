@@ -48,7 +48,7 @@ Bookings are inserted through an atomic database function that checks slot capac
 
 1. Connect this project to Lovable Cloud.
 2. Enable Lovable AI for the project so the server-side `LOVABLE_API_KEY` is available to Edge Functions.
-3. Apply all migrations in order, including `202611180004_private_discovery_reports.sql`, `202611190001_infoservice_request_attachments.sql`, and `202611240001_infoservice_appointments.sql`.
+3. Apply all migrations in order, including `202611180004_private_discovery_reports.sql`, `202611190001_infoservice_request_attachments.sql`, `202611240001_infoservice_appointments.sql`, and `202612060001_infoservice_trade_supplier_categories.sql`.
 4. Deploy the `info-discovery` Edge Function.
 5. Set server-side secrets `SUPABASE_SERVICE_ROLE_KEY`, `PAYSTACK_SECRET_KEY`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `SITE_URL`; configure the Paystack webhook to call `/functions/v1/paystack-webhook`. Never expose private keys in browser variables.
 6. Deploy `appointment-payment`, `paystack-webhook`, and `send-infoservice-email` Edge Functions. Add the Paystack webhook endpoint in the Paystack dashboard. Paystack appointment payments use USD; ensure USD is enabled for the merchant account.
