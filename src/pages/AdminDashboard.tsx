@@ -1,389 +1,52 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Activity, CalendarDays, ClipboardList, FileText, Mail, RefreshCw, Search, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { backend, adminApi } from "@/lib/backend";
 
-import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { 
-  Users, 
-  Settings, 
-  BarChart3, 
-  Shield, 
-  DollarSign, 
-  Activity,
-  Bell,
-  Search,
-  Filter,
-  Download,
-  Upload,
-  Eye,
-  Edit,
-  Trash2,
-  Plus,
-  AlertCircle,
-  CheckCircle,
-  Clock,
-  TrendingUp,
-  Zap,
-  Database,
-  Mail,
-  FileText,
-  Inbox,
-  Building,
-  Rss,
-  Bot,
-  LogOut,
-  HelpCircle
-} from 'lucide-react';
-import DashboardOverview from '@/components/admin/DashboardOverview';
-import UserManagement from '@/components/admin/UserManagement';
-import SystemSettings from '@/components/admin/SystemSettings';
-import FinancialReports from '@/components/admin/FinancialReports';
-import SystemStatus from '@/components/admin/SystemStatus';
-import AdminInvitation from '@/components/admin/AdminInvitation';
-import ApiManagement from '@/components/admin/ApiManagement';
-import ContentOversight from '@/components/admin/ContentOversight';
-import ContentSubmissions from '@/components/admin/ContentSubmissions';
-import ContactInbox from '@/components/admin/ContactInbox';
-import ApiAccessRequests from '@/components/admin/ApiAccessRequests';
-import CustomFeedManager from '@/components/dashboard/CustomFeedManager';
-import ConfigureDipaAI from '@/components/admin/ConfigureDipaAI';
-import AIEnginePanel from '@/components/admin/AIEnginePanel';
-import TrainingSystem from '@/components/admin/TrainingSystem';
-import InsightReviewPanel from '@/components/admin/InsightReviewPanel';
-import CommunityModeration from '@/components/admin/CommunityModeration';
-import CommunityAnalytics from '@/components/admin/CommunityAnalytics';
-import AuditLogPanel from '@/components/admin/AuditLogPanel';
-import IntelligenceOverview from '@/components/admin/IntelligenceOverview';
-import AdminWalkthroughDialog, { hasSeenAdminWalkthrough, resetAdminWalkthrough } from '@/components/admin/AdminWalkthroughDialog';
-import { databases, account, DATABASE_ID } from '@/lib/database';
-import { Query } from 'appwrite';
-import { logoutUser } from '@/lib/auth';
-import { useSearchParams } from 'react-router-dom';
-
-const VALID_ADMIN_TABS = ['overview','intelligence','users','admins','audit-log','api-requests','feed-sources','content-inbox','contact-inbox','financials','api-management','content-oversight','community','community-analytics','insight-review','system-status','ai-engines','settings'];
-
-const AdminDashboard = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab');
-  const [activeTab, setActiveTabState] = useState(VALID_ADMIN_TABS.includes(initialTab ?? '') ? (initialTab as string) : 'overview');
-  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
-  const [notifications, setNotifications] = useState({
-    contactUnread: 0,
-    contentPending: 0,
-    apiRequests: 0,
-    systemAlerts: 0
-  });
-
-  const setActiveTab = (v: string) => {
-    setActiveTabState(v);
-    const next = new URLSearchParams(searchParams);
-    next.set('tab', v);
-    setSearchParams(next, { replace: true });
-  };
-
-  useEffect(() => {
-    const t = searchParams.get('tab');
-    if (t && VALID_ADMIN_TABS.includes(t) && t !== activeTab) setActiveTabState(t);
-  }, [searchParams]);
-
-  useEffect(() => {
-    if (!hasSeenAdminWalkthrough()) {
-      const t = setTimeout(() => setWalkthroughOpen(true), 600);
-      return () => clearTimeout(t);
-    }
-  }, []);
-
-  // Real-time stats for dashboard - REAL DATA (not dummy)
-  const [realTimeStats, setRealTimeStats] = useState({
-    totalUsers: 0,
-    individualUsers: 0,
-    organizationUsers: 0,
-    newSignupsToday: 0,
-    weeklyGrowth: 0,
-    monthlyGrowth: 0,
-    closedAccountsToday: 0,
-    closedAccountsWeekly: 0,
-    activeApiSubscriptions: 0,
-    currentEarnings: {
-      daily: 0,
-      weekly: 0,
-      monthly: 0,
-      yearly: 0
-    }
-  });
-
-  useEffect(() => {
-    // Load notification counts
-    const loadNotifications = () => {
-      try {
-        // Contact messages
-        const contacts = JSON.parse(localStorage.getItem('contactSubmissions') || '[]');
-        const unreadContacts = contacts.filter((msg: any) => msg.status === 'new').length;
-        
-        // Content submissions
-        const content = JSON.parse(localStorage.getItem('contentSubmissions') || '[]');
-        const pendingContent = content.filter((sub: any) => sub.status === 'pending').length;
-        
-        // API requests
-        const pendingApiRequests = 0; // real-time source not configured yet
-        
-        setNotifications({
-          contactUnread: unreadContacts,
-          contentPending: pendingContent,
-          apiRequests: pendingApiRequests,
-          systemAlerts: 0
-        });
-      } catch (error) {
-        console.error('Error loading notifications:', error);
-      }
-    };
-
-    loadNotifications();
-    
-    // Listen for updates
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'contactSubmissions' || e.key === 'contentSubmissions') {
-        loadNotifications();
-      }
-    };
-    
-    const handleCustomUpdate = () => {
-      loadNotifications();
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('contactUpdated', handleCustomUpdate);
-    window.addEventListener('contentUpdated', handleCustomUpdate);
-    
-    // Refresh notifications every 10 seconds
-    const interval = setInterval(loadNotifications, 10000);
-    
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('contactUpdated', handleCustomUpdate);
-      window.removeEventListener('contentUpdated', handleCustomUpdate);
-      clearInterval(interval);
-    };
-  }, []);
-
-  // Real-time stats from Appwrite (no dummy drift)
-  useEffect(() => {
-    const loadStats = async (retry = false) => {
-      try {
-        const startOfDay = new Date();
-        startOfDay.setHours(0, 0, 0, 0);
-
-        const [allUsers, orgUsers, todayUsers] = await Promise.all([
-          databases.listDocuments(DATABASE_ID, 'users', [Query.limit(1)]),
-          databases.listDocuments(DATABASE_ID, 'users', [Query.equal('isOrganization', true), Query.limit(1)]),
-          databases.listDocuments(DATABASE_ID, 'users', [Query.greaterThan('$createdAt', startOfDay.toISOString()), Query.limit(1)])
-        ]);
-
-        const totalUsers = allUsers.total || 0;
-        const organizationUsers = orgUsers.total || 0;
-        const individualUsers = Math.max(0, totalUsers - organizationUsers);
-        const newSignupsToday = todayUsers.total || 0;
-
-        setRealTimeStats({
-          totalUsers,
-          individualUsers,
-          organizationUsers,
-          newSignupsToday,
-          weeklyGrowth: 0,
-          monthlyGrowth: 0,
-          closedAccountsToday: 0,
-          closedAccountsWeekly: 0,
-          activeApiSubscriptions: 0,
-          currentEarnings: { daily: 0, weekly: 0, monthly: 0, yearly: 0 }
-        });
-      } catch (e: any) {
-        // Attempt anonymous session once, then fall back gracefully
-        if (!retry && (e?.code === 401 || e?.code === 403 || /unauthorized|permission|session/i.test(String(e?.message)))) {
-          try {
-            // @ts-ignore createAnonymousSession exists in Appwrite SDK
-            await account.createAnonymousSession();
-            return await loadStats(true);
-          } catch (anonErr) {
-            console.error('Anonymous session failed:', anonErr);
-          }
-        }
-        console.error('Failed to load admin stats:', e);
-        setRealTimeStats(prev => ({
-          ...prev,
-          totalUsers: prev.totalUsers || 0,
-          individualUsers: prev.individualUsers || 0,
-          organizationUsers: prev.organizationUsers || 0,
-          newSignupsToday: prev.newSignupsToday || 0,
-        }));
-      }
-    };
-
-    loadStats();
-    const interval = setInterval(loadStats, 30000);
-    return () => clearInterval(interval);
-  }, []);
-
-
-  const navigationItems = [
-    { id: 'overview', label: 'Overview', icon: BarChart3 },
-    { id: 'intelligence', label: 'Intelligence Health', icon: Zap },
-    { id: 'users', label: 'User Management', icon: Users },
-    { id: 'admins', label: 'Admin Management', icon: Shield },
-    { id: 'audit-log', label: 'Audit Log', icon: FileText },
-    { id: 'api-requests', label: 'API Requests', icon: Building },
-    { id: 'feed-sources', label: 'Intelligence Sources', icon: Rss },
-    { id: 'content-inbox', label: 'Submission Queue', icon: FileText, badge: notifications.contentPending },
-    { id: 'contact-inbox', label: 'Contact Inbox', icon: Mail, badge: notifications.contactUnread },
-    { id: 'financials', label: 'Financials', icon: DollarSign },
-    { id: 'api-management', label: 'API Management', icon: Database },
-    { id: 'content-oversight', label: 'Verification Oversight', icon: Eye },
-    { id: 'community', label: 'Community Moderation', icon: Users },
-    { id: 'system-status', label: 'System Status', icon: Activity },
-    { id: 'ai-engines', label: 'Intelligence Engines', icon: Zap },
-    { id: 'settings', label: 'Settings', icon: Settings }
-  ];
-
-  const totalNotifications = Object.values(notifications).reduce((sum, count) => sum + count, 0);
-
-  return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="bg-card shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                <Shield className="h-8 w-8 text-primary" />
-                <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
-              </div>
-              {totalNotifications > 0 && (
-                <Badge className="bg-destructive text-destructive-foreground">
-                  {totalNotifications} alerts
-                </Badge>
-              )}
-            </div>
-            
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                <div className="flex items-center space-x-1">
-                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                  <span>System Healthy</span>
-                </div>
-                <span>•</span>
-                <span>{realTimeStats.newSignupsToday} new signups today</span>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => { resetAdminWalkthrough(); setWalkthroughOpen(true); }}
-              >
-                <HelpCircle className="h-4 w-4 mr-2" />
-                Walkthrough
-              </Button>
-              <Button variant="outline" size="sm">
-                <Bell className="h-4 w-4 mr-2" />
-                Notifications
-                {totalNotifications > 0 && (
-                  <Badge className="ml-2 bg-destructive text-destructive-foreground text-xs">
-                    {totalNotifications}
-                  </Badge>
-                )}
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={async () => {
-                  try {
-                    await logoutUser();
-                    window.location.href = '/login';
-                  } catch (error) {
-                    console.error('Logout error:', error);
-                  }
-                }}
-              >
-                <LogOut className="h-4 w-4 mr-2" />
-                Sign Out
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex gap-8">
-          {/* Sidebar Navigation */}
-          <div className="w-64 flex-shrink-0">
-            <Card>
-              <CardContent className="p-0">
-                <nav className="space-y-1 p-4">
-                  {navigationItems.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = activeTab === item.id;
-                    
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => setActiveTab(item.id)}
-                        className={`w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                          isActive
-                            ? 'bg-primary/10 text-primary'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                        }`}
-                      >
-                        <div className="flex items-center space-x-3">
-                          <Icon className="h-5 w-5" />
-                          <span>{item.label}</span>
-                        </div>
-                        {item.badge && item.badge > 0 && (
-                          <Badge className="bg-destructive text-destructive-foreground text-xs">
-                            {item.badge}
-                          </Badge>
-                        )}
-                      </button>
-                    );
-                  })}
-                </nav>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Main Content Area */}
-          <div className="flex-1">
-            {activeTab === 'overview' && <DashboardOverview stats={realTimeStats} />}
-            {activeTab === 'intelligence' && <IntelligenceOverview onNavigate={setActiveTab} />}
-            {activeTab === 'users' && <UserManagement />}
-            {activeTab === 'admins' && <AdminInvitation />}
-            {activeTab === 'audit-log' && <AuditLogPanel />}
-            {activeTab === 'community' && <CommunityModeration />}
-            {activeTab === 'community-analytics' && <CommunityAnalytics />}
-            {activeTab === 'insight-review' && <InsightReviewPanel />}
-            {activeTab === 'api-requests' && <ApiAccessRequests />}
-            {activeTab === 'feed-sources' && <CustomFeedManager />}
-            {activeTab === 'content-inbox' && <ContentSubmissions />}
-            {activeTab === 'contact-inbox' && <ContactInbox />}
-            {activeTab === 'financials' && <FinancialReports stats={realTimeStats} />}
-            {activeTab === 'api-management' && <ApiManagement />}
-            {activeTab === 'content-oversight' && <ContentOversight />}
-            {activeTab === 'system-status' && <SystemStatus />}
-            {activeTab === 'ai-engines' && (
-              <div className="space-y-6">
-                <AIEnginePanel />
-                <TrainingSystem />
-              </div>
-            )}
-            {activeTab === 'settings' && <SystemSettings />}
-          </div>
-        </div>
-      </div>
-
-      <AdminWalkthroughDialog
-        open={walkthroughOpen}
-        onOpenChange={setWalkthroughOpen}
-        onNavigate={setActiveTab}
-      />
-    </div>
-  );
-};
-
-export default AdminDashboard;
+type Props={user:any;setNotice:(n:{kind:"success"|"error"|"info";text:string})=>void};
+type Tab="overview"|"requests"|"appointments"|"quotations"|"payments"|"reports"|"clients"|"settings";
+const nav:{id:Tab;label:string;icon:any}[]=[{id:"overview",label:"Overview",icon:Activity},{id:"requests",label:"Client requests",icon:ClipboardList},{id:"appointments",label:"Appointments",icon:CalendarDays},{id:"quotations",label:"Quotations & invoices",icon:FileText},{id:"payments",label:"Payments",icon:Wallet},{id:"reports",label:"Research & reports",icon:Search},{id:"clients",label:"Clients",icon:Users},{id:"settings",label:"Platform settings",icon:Settings}];
+const statuses=["submitted","under_review","awaiting_customer","quoted","approved","in_progress","awaiting_payment","paid","completed","released","declined","cancelled"];
+const nice=(s:any)=>String(s||"—").replaceAll("_"," ");
+const when=(s:any)=>s?new Date(s).toLocaleString():"—";
+const cash=(n:any,c="GHS")=>new Intl.NumberFormat(undefined,{style:"currency",currency:c||"GHS"}).format(Number(n||0));
+export default function AdminDashboard({user,setNotice}:Props){
+ const navigate=useNavigate();const [role,setRole]=useState<string|null>(null),[tab,setTab]=useState<Tab>("overview"),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+ const [requests,setRequests]=useState<any[]>([]),[appointments,setAppointments]=useState<any[]>([]),[slots,setSlots]=useState<any[]>([]),[invoices,setInvoices]=useState<any[]>([]),[payments,setPayments]=useState<any[]>([]),[reports,setReports]=useState<any[]>([]),[profiles,setProfiles]=useState<any[]>([]);
+ const [selected,setSelected]=useState<any>(null),[filter,setFilter]=useState("all"),[search,setSearch]=useState(""),[attachments,setAttachments]=useState<any[]>([]);
+ const [requestStatus,setRequestStatus]=useState("submitted"),[notes,setNotes]=useState(""),[amount,setAmount]=useState(""),[currency,setCurrency]=useState("GHS"),[description,setDescription]=useState("Research, verification and agreed report deliverables"),[terms,setTerms]=useState("Payment terms as agreed in this quotation.");
+ const [reportTitle,setReportTitle]=useState(""),[reportSummary,setReportSummary]=useState(""),[reportBody,setReportBody]=useState(""),[methodology,setMethodology]=useState(""),[limitations,setLimitations]=useState(""),[verification,setVerification]=useState("unverified"),[reportStatus,setReportStatus]=useState("draft");
+ const load=useCallback(async()=>{if(!user?.id)return;setLoading(true);try{const r=await backend.role(user.id);setRole(r);if(!["admin","reviewer","support"].includes(r||""))return;const [a,b,c,d,e,f,g]=await Promise.all([backend.table<any[]>("infoservice_requests","select=*&order=created_at.desc&limit=300"),backend.table<any[]>("appointments","select=*&order=created_at.desc&limit=300"),backend.table<any[]>("appointment_slots","select=*&order=starts_at.asc&limit=500"),backend.table<any[]>("invoices","select=*&order=created_at.desc&limit=300"),backend.table<any[]>("payment_records","select=*&order=created_at.desc&limit=300"),backend.table<any[]>("reports","select=*&order=created_at.desc&limit=300"),backend.table<any[]>("profiles","select=*&order=created_at.desc&limit=500")]);setRequests(a);setAppointments(b);setSlots(c);setInvoices(d);setPayments(e);setReports(f);setProfiles(g);}catch(e:any){setNotice({kind:"error",text:e.message||"Could not load dashboard data."});}finally{setLoading(false);}},[user?.id,setNotice]);
+ useEffect(()=>{void load();},[load]);
+ const active=requests.filter(x=>!["completed","released","declined","cancelled"].includes(x.status));
+ const outstanding=invoices.filter(x=>["draft","issued","overdue"].includes(x.status));
+ const selectedInvoice=selected?invoices.find(x=>x.infoservice_request_id===selected.id):null;
+ const visible=requests.filter(x=>(filter==="all"||x.category===filter)&&[x.full_name,x.email,x.request_summary,x.request_type,x.request_details].join(" ").toLowerCase().includes(search.toLowerCase()));
+ const clients=useMemo(()=>{const m=new Map<string,any>();requests.forEach(r=>{const k=(r.email||r.user_id||r.id).toLowerCase();const x=m.get(k)||{id:k,name:r.full_name||"Client",email:r.email||"",count:0,last:r.created_at};x.count++;if(new Date(r.created_at)>new Date(x.last))x.last=r.created_at;m.set(k,x);});profiles.forEach(p=>{const k=(p.email||p.id||"").toLowerCase();if(k){const x=m.get(k)||{id:k,name:p.full_name||"Account holder",email:p.email||"",count:0,last:p.created_at};x.name=p.full_name||x.name;m.set(k,x);}});return [...m.values()].sort((a,b)=>new Date(b.last||0).getTime()-new Date(a.last||0).getTime());},[requests,profiles]);
+ async function choose(r:any){setSelected(r);setRequestStatus(r.status||"submitted");setNotes(r.assessment_notes||"");setAmount(r.quoted_amount==null?"":String(r.quoted_amount));setCurrency(r.currency||"GHS");setAttachments([]);try{const rows=await backend.table<any[]>("infoservice_attachments",`select=*&request_id=eq.${r.id}&order=created_at.asc`);setAttachments(await Promise.all(rows.map(async(x:any)=>({...x,url:await adminApi.sign(x.storage_path)}))));}catch{setAttachments([]);}}
+ async function saveAssessment(){if(!selected)return;setBusy(true);try{await backend.update("infoservice_requests",`id=eq.${selected.id}`,{status:requestStatus,assessment_notes:notes||null,quoted_amount:amount?Number(amount):null,currency,reviewed_by:user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()});setNotice({kind:"success",text:"Request assessment saved."});await load();setSelected({...selected,status:requestStatus,assessment_notes:notes});}catch(e:any){setNotice({kind:"error",text:e.message});}finally{setBusy(false);}}
+ async function createQuote(){if(!selected||!amount||Number(amount)<=0){setNotice({kind:"error",text:"Enter a quotation amount greater than zero."});return;}if(selectedInvoice){setNotice({kind:"error",text:"A quotation or invoice already exists for this request."});return;}setBusy(true);try{const [created]=await backend.insert<any>("invoices",{user_id:selected.user_id||null,customer_email:selected.email,customer_name:selected.full_name,invoice_number:"AGIS-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,5).toUpperCase(),description,amount:Number(amount),currency,status:"draft",document_type:"quotation",terms,infoservice_request_id:selected.id,created_by:user.id});await backend.update("infoservice_requests",`id=eq.${selected.id}`,{status:"quoted",quoted_amount:Number(amount),currency});setInvoices(p=>[created,...p]);setSelected({...selected,status:"quoted"});setNotice({kind:"success",text:"Quotation saved as a draft."});}catch(e:any){setNotice({kind:"error",text:e.message||"Could not create quotation."});}finally{setBusy(false);}}
+ async function sendDoc(i:any){setBusy(true);try{await backend.invoke("send-infoservice-email",{invoice_id:i.id,subject:`${i.document_type==="invoice"?"Invoice":"Quotation"} ${i.invoice_number} — Amineva Global`,body:`Dear ${i.customer_name||"Client"},\n\nReference: ${i.invoice_number}\nDescription: ${i.description}\nAmount: ${cash(i.amount,i.currency)}\nTerms: ${i.terms||"As agreed."}\n\nAmineva Global — Info Solutions`});setNotice({kind:"success",text:"Document email sent and recorded."});await load();}catch(e:any){setNotice({kind:"error",text:e.message||"Email could not be sent. Check Resend configuration."});}finally{setBusy(false);}}
+ async function issueInvoice(i:any){setBusy(true);try{await backend.update("invoices",`id=eq.${i.id}`,{document_type:"invoice",status:"issued",due_at:new Date(Date.now()+14*86400000).toISOString(),updated_at:new Date().toISOString()});setInvoices(p=>p.map(x=>x.id===i.id?{...x,document_type:"invoice",status:"issued"}:x));setNotice({kind:"success",text:"Quotation converted to an issued invoice."});}catch(e:any){setNotice({kind:"error",text:e.message});}finally{setBusy(false);}}
+ async function pay(i:any){const ref=window.prompt("Enter the verified bank, mobile-money or payment reference. Leave blank only if payment was independently verified.");if(ref===null)return;setBusy(true);try{await adminApi.confirmPayment(i.id,ref.trim()||`MANUAL-${i.id}-${Date.now()}`);setNotice({kind:"success",text:"Payment recorded against the invoice."});await load();}catch(e:any){setNotice({kind:"error",text:e.message});}finally{setBusy(false);}}
+ async function saveReport(){if(!selected||!reportTitle.trim()||!reportBody.trim()){setNotice({kind:"error",text:"Select a request and complete the report title and content."});return;}if(!selected.user_id){setNotice({kind:"error",text:"This guest request is not linked to a customer account. Link the client to an account before releasing a workspace report."});return;}if(reportStatus==="released"&&selectedInvoice&&selectedInvoice.status!=="paid"){setNotice({kind:"error",text:"The linked invoice must be paid before report release."});return;}setBusy(true);try{await backend.insert("reports",{user_id:selected.user_id,title:reportTitle,summary:reportSummary||null,report_content:{body:reportBody},status:reportStatus,verification_status:verification,methodology:methodology||null,limitations:limitations||null,created_by:user.id,released_at:reportStatus==="released"?new Date().toISOString():null,infoservice_request_id:selected.id,invoice_id:selectedInvoice?.id||null});if(reportStatus==="released")await backend.update("infoservice_requests",`id=eq.${selected.id}`,{status:"released"});setNotice({kind:"success",text:reportStatus==="released"?"Report released to the client's workspace.":"Report saved for review."});setReportTitle("");setReportSummary("");setReportBody("");setMethodology("");setLimitations("");await load();}catch(e:any){setNotice({kind:"error",text:e.message||"Could not save report."});}finally{setBusy(false);}}
+ async function updateAppointment(a:any,status:string){setBusy(true);try{await backend.update("appointments",`id=eq.${a.id}`,{status,updated_at:new Date().toISOString()});setAppointments(p=>p.map(x=>x.id===a.id?{...x,status}:x));setNotice({kind:"success",text:"Appointment status updated."});}catch(e:any){setNotice({kind:"error",text:e.message});}finally{setBusy(false);}}
+ if(loading)return <div className="min-h-screen grid place-items-center">Loading Admin Dashboard…</div>;
+ if(!["admin","reviewer","support"].includes(role||""))return <div className="min-h-screen grid place-items-center p-6"><Card className="max-w-lg"><CardHeader><CardTitle>Restricted management area</CardTitle><CardDescription>Sign in with an authorised Amineva Global staff account. Private admin-code access has been removed.</CardDescription></CardHeader><CardContent><Button onClick={()=>navigate("/workspace")}>Return to workspace</Button></CardContent></Card></div>;
+ const metric=(title:string,value:any,sub:string,Icon:any)=><Card><CardContent className="p-5"><div className="flex justify-between text-sm text-muted-foreground"><span>{title}</span><Icon size={18}/></div><div className="mt-2 text-3xl font-semibold">{value}</div><p className="mt-1 text-xs text-muted-foreground">{sub}</p></CardContent></Card>;
+ return <div className="min-h-screen bg-background"><header className="border-b bg-card"><div className="mx-auto max-w-[1500px] px-4 py-5 flex flex-wrap justify-between items-center gap-3"><div className="flex items-center gap-3"><ShieldCheck className="h-8 w-8 text-primary"/><div><h1 className="text-2xl font-bold">Admin Dashboard</h1><p className="text-sm text-muted-foreground">Amineva Global · Info Solution management</p></div></div><div className="flex gap-2 items-center"><Badge variant="outline">{role}</Badge><Button variant="outline" onClick={()=>void load()}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button></div></div></header>
+ <div className="mx-auto max-w-[1500px] p-4 py-6 grid gap-6 lg:grid-cols-[245px_minmax(0,1fr)]"><aside className="rounded-lg border bg-card p-3 h-fit"><p className="px-3 py-2 text-xs uppercase text-muted-foreground">Management</p>{nav.map(n=>{const I=n.icon;return <button key={n.id} onClick={()=>setTab(n.id)} className={`w-full flex items-center gap-3 rounded-md px-3 py-3 text-left text-sm ${tab===n.id?"bg-primary/10 text-primary font-semibold":"hover:bg-muted"}`}><I size={17}/>{n.label}</button>})}</aside>
+ <main className="min-w-0 space-y-5">
+ {tab==="overview"&&<><div><h2 className="text-xl font-semibold">Operational overview</h2><p className="text-sm text-muted-foreground">Live totals from stored Info Solution records. No placeholder metrics.</p></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{metric("Client requests",requests.length,"All recorded requests",ClipboardList)}{metric("Active assignments",active.length,"Open or in progress",Activity)}{metric("Appointments",appointments.length,"All bookings",CalendarDays)}{metric("Outstanding documents",outstanding.length,"Draft, issued or overdue",Wallet)}</div><div className="grid gap-4 xl:grid-cols-2"><Card><CardHeader><CardTitle>Recent requests</CardTitle></CardHeader><CardContent className="space-y-2">{requests.slice(0,6).map(r=><button key={r.id} onClick={()=>{void choose(r);setTab("requests");}} className="w-full border-b pb-2 text-left flex justify-between gap-2"><span><b>{r.request_summary||r.request_type||nice(r.category)}</b><small className="block text-muted-foreground">{r.full_name} · {when(r.created_at)}</small></span><Badge>{nice(r.status)}</Badge></button>)}{!requests.length&&<p className="text-sm text-muted-foreground">No requests received.</p>}</CardContent></Card><Card><CardHeader><CardTitle>Recent appointments</CardTitle></CardHeader><CardContent className="space-y-2">{appointments.slice(0,6).map(a=><div key={a.id} className="border-b pb-2 flex justify-between gap-2"><span><b>{a.full_name}</b><small className="block text-muted-foreground">{when(slots.find(s=>s.id===a.slot_id)?.starts_at)} · {nice(a.booking_type)}</small></span><Badge>{nice(a.status)}</Badge></div>)}{!appointments.length&&<p className="text-sm text-muted-foreground">No appointments booked.</p>}</CardContent></Card></div></>}
+ {tab==="requests"&&<><div><h2 className="text-xl font-semibold">Client requests</h2><p className="text-sm text-muted-foreground">Trade & Supplier Intelligence and Info & Report Verification.</p></div><div className="flex flex-wrap gap-2"><input className="h-9 rounded border bg-background px-3 text-sm" placeholder="Search clients or requests" value={search} onChange={e=>setSearch(e.target.value)}/><select className="h-9 rounded border bg-background px-2 text-sm" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All services</option><option value="trade_supplier_verification">Trade & Supplier Intelligence</option><option value="info_report_verification">Info & Report Verification</option></select></div><div className="grid gap-4 xl:grid-cols-[minmax(270px,.8fr)_minmax(0,1.2fr)]"><Card><CardHeader><CardTitle>Request queue ({visible.length})</CardTitle></CardHeader><CardContent className="max-h-[75vh] overflow-auto space-y-2">{visible.map(r=><button key={r.id} onClick={()=>void choose(r)} className={`w-full rounded border p-3 text-left ${selected?.id===r.id?"border-primary bg-primary/5":"hover:bg-muted"}`}><div className="flex justify-between gap-2"><b>{r.full_name}</b><Badge>{nice(r.status)}</Badge></div><p className="text-sm">{r.request_summary||r.request_type||nice(r.category)}</p><small className="text-muted-foreground">{r.email} · {when(r.created_at)}</small></button>)}{!visible.length&&<p className="text-sm text-muted-foreground">No matching requests.</p>}</CardContent></Card><Card><CardHeader><CardTitle>{selected?"Request assessment":"Select a request"}</CardTitle><CardDescription>{selected?selected.full_name+" · "+selected.email:"Choose a request to review, quote and manage."}</CardDescription></CardHeader><CardContent>{selected?<div className="space-y-3"><div className="rounded bg-muted p-3"><small>{nice(selected.category)}</small><h3 className="font-semibold">{selected.request_summary||selected.request_type||"Service request"}</h3><p className="whitespace-pre-wrap text-sm mt-2">{selected.request_details}</p><small>Reference: {selected.request_reference||selected.id}</small></div>{selected.product_category&&<p className="text-sm">Product category: {selected.product_category}</p>}<label className="block text-sm">Status<select className="mt-1 h-10 w-full rounded border bg-background px-2" value={requestStatus} onChange={e=>setRequestStatus(e.target.value)}>{statuses.map(s=><option key={s}>{s}</option>)}</select></label><label className="block text-sm">Internal assessment notes<textarea className="mt-1 w-full rounded border bg-background p-3" rows={4} value={notes} onChange={e=>setNotes(e.target.value)}/></label><div className="grid grid-cols-2 gap-2"><label className="text-sm">Quotation amount<input type="number" min="0.01" step="0.01" className="mt-1 h-10 w-full rounded border bg-background px-2" value={amount} onChange={e=>setAmount(e.target.value)}/></label><label className="text-sm">Currency<select className="mt-1 h-10 w-full rounded border bg-background px-2" value={currency} onChange={e=>setCurrency(e.target.value)}>{["GHS","USD","EUR","GBP"].map(c=><option>{c}</option>)}</select></label></div><Button onClick={saveAssessment} disabled={busy}>Save assessment</Button><div className="border-t pt-3"><b>Client attachments</b>{attachments.map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" className="block text-sm text-primary">{a.file_name}</a>)}{!attachments.length&&<small className="block text-muted-foreground">No attachments or none could be loaded.</small>}</div><div className="border-t pt-3 space-y-2"><b>Prepare quotation</b><input className="h-10 w-full rounded border bg-background px-2 text-sm" value={description} onChange={e=>setDescription(e.target.value)}/><textarea className="w-full rounded border bg-background p-2 text-sm" rows={2} value={terms} onChange={e=>setTerms(e.target.value)}/>{selectedInvoice?<p className="text-sm">Existing document: {selectedInvoice.invoice_number} · {nice(selectedInvoice.status)}</p>:<Button variant="outline" onClick={createQuote} disabled={busy||!amount}>Save quotation draft</Button>}</div></div>:<p className="text-sm text-muted-foreground">Select a request in the queue.</p>}</CardContent></Card></div></>}
+ {tab==="appointments"&&<Card><CardHeader><CardTitle>Appointments</CardTitle><CardDescription>Separate from service requests. Existing calendar rules remain: three selected weekdays per week, Monday–Friday only.</CardDescription></CardHeader><CardContent className="space-y-3">{appointments.map(a=><div key={a.id} className="flex flex-wrap justify-between gap-3 border-b pb-3"><div><b>{a.full_name}</b><p className="text-sm text-muted-foreground">{a.email} · {a.phone}</p><p className="text-sm">{when(slots.find(s=>s.id===a.slot_id)?.starts_at)} · {a.duration_minutes} min · {nice(a.booking_type)}</p><small>{a.currency} {Number(a.amount||0).toFixed(2)} · payment {nice(a.payment_status)}</small></div><div className="flex items-center gap-2"><Badge>{nice(a.status)}</Badge><select className="h-9 rounded border bg-background px-2" value={a.status} onChange={e=>void updateAppointment(a,e.target.value)}>{["pending","confirmed","declined","cancelled","completed"].map(s=><option>{s}</option>)}</select></div></div>)}{!appointments.length&&<p className="text-sm text-muted-foreground">No appointments booked.</p>}</CardContent></Card>}
+ {tab==="quotations"&&<Card><CardHeader><CardTitle>Quotations & invoices</CardTitle><CardDescription>Individual client engagements, not subscriptions or paid directory access.</CardDescription></CardHeader><CardContent className="space-y-3">{invoices.map(i=><div key={i.id} className="flex flex-wrap justify-between gap-3 border-b pb-3"><div><b>{i.invoice_number}</b><p className="text-sm">{i.customer_name} · {i.customer_email}</p><p className="text-sm text-muted-foreground">{i.description} · {cash(i.amount,i.currency)}</p><small>{nice(i.document_type||"invoice")} · {nice(i.status)} · {when(i.created_at)}</small></div><div className="flex flex-wrap gap-2">{i.document_type==="quotation"&&i.status==="draft"&&<Button size="sm" variant="outline" onClick={()=>void issueInvoice(i)} disabled={busy}>Issue invoice</Button>}<Button size="sm" variant="outline" onClick={()=>void sendDoc(i)} disabled={busy||i.status==="paid"}><Mail className="mr-1 h-4 w-4"/>Send</Button>{i.status!=="paid"&&i.status!=="void"&&<Button size="sm" onClick={()=>void pay(i)} disabled={busy}>Record payment</Button>}</div></div>)}{!invoices.length&&<p className="text-sm text-muted-foreground">No quotations or invoices yet.</p>}</CardContent></Card>}
+ {tab==="payments"&&<Card><CardHeader><CardTitle>Payment ledger</CardTitle><CardDescription>Recorded client payments linked to invoices.</CardDescription></CardHeader><CardContent className="space-y-3">{payments.map(p=><div key={p.id} className="flex justify-between border-b pb-3"><div><b>{cash(p.amount,p.currency)}</b><p className="text-sm text-muted-foreground">Invoice {invoices.find(i=>i.id===p.invoice_id)?.invoice_number||p.invoice_id}</p><small>{p.provider} · {p.provider_reference||"No reference"} · {when(p.created_at)}</small></div><Badge>{nice(p.status)}</Badge></div>)}{!payments.length&&<p className="text-sm text-muted-foreground">No payments recorded.</p>}</CardContent></Card>}
+ {tab==="reports"&&<div className="grid gap-4 xl:grid-cols-2"><Card><CardHeader><CardTitle>Prepare research report</CardTitle><CardDescription>Choose a request. Guest submissions need an account linked before workspace release.</CardDescription></CardHeader><CardContent className="space-y-2"><select className="h-10 w-full rounded border bg-background px-2" value={selected?.id||""} onChange={e=>{const r=requests.find(x=>x.id===e.target.value);if(r)void choose(r);}}><option value="">Select client request</option>{requests.map(r=><option value={r.id}>{r.full_name} · {r.request_summary||nice(r.category)}</option>)}</select><input className="h-10 w-full rounded border bg-background px-2" placeholder="Report title" value={reportTitle} onChange={e=>setReportTitle(e.target.value)}/><textarea className="w-full rounded border bg-background p-2" rows={2} placeholder="Executive summary" value={reportSummary} onChange={e=>setReportSummary(e.target.value)}/><textarea className="w-full rounded border bg-background p-2" rows={7} placeholder="Research, evidence, findings and analysis" value={reportBody} onChange={e=>setReportBody(e.target.value)}/><textarea className="w-full rounded border bg-background p-2" rows={2} placeholder="Methodology" value={methodology} onChange={e=>setMethodology(e.target.value)}/><textarea className="w-full rounded border bg-background p-2" rows={2} placeholder="Limitations and unconfirmed information" value={limitations} onChange={e=>setLimitations(e.target.value)}/><select className="h-10 w-full rounded border bg-background px-2" value={verification} onChange={e=>setVerification(e.target.value)}>{["confirmed","contradicted","unverified","inconclusive","requires_further_confirmation"].map(s=><option>{s}</option>)}</select><select className="h-10 w-full rounded border bg-background px-2" value={reportStatus} onChange={e=>setReportStatus(e.target.value)}><option value="draft">Draft</option><option value="review">Ready for review</option><option value="released">Release to workspace</option></select><Button onClick={saveReport} disabled={busy||!selected}>Save report</Button></CardContent></Card><Card><CardHeader><CardTitle>Existing reports</CardTitle></CardHeader><CardContent className="space-y-2">{reports.map(r=><div className="border-b pb-2"><b>{r.title}</b><p className="text-sm text-muted-foreground">{r.summary}</p><small>{nice(r.status)} · {nice(r.verification_status)} · {when(r.created_at)}</small></div>)}{!reports.length&&<p className="text-sm text-muted-foreground">No reports created.</p>}</CardContent></Card></div>}
+ {tab==="clients"&&<Card><CardHeader><CardTitle>Client records</CardTitle><CardDescription>Records assembled from actual service requests and registered profiles.</CardDescription></CardHeader><CardContent className="space-y-3">{clients.map(c=><div className="flex justify-between border-b pb-2"><div><b>{c.name}</b><p className="text-sm text-muted-foreground">{c.email||"No email"} · {c.count} service request(s)</p></div><small>{when(c.last)}</small></div>)}{!clients.length&&<p className="text-sm text-muted-foreground">No clients recorded.</p>}</CardContent></Card>}
+ {tab==="settings"&&<div className="grid gap-4 xl:grid-cols-2"><Card><CardHeader><CardTitle>Service operations</CardTitle><CardDescription>Current Info Solution operating model.</CardDescription></CardHeader><CardContent className="space-y-2 text-sm"><p><b>Service lines:</b> Trade & Supplier Intelligence; Info & Report Verification.</p><p><b>Request intake:</b> Direct online submission. Appointment booking remains a separate optional route.</p><p><b>Appointments:</b> Three selected weekdays per week, Monday–Friday only, generated by database rules.</p><p><b>Commercial model:</b> Individually quoted research and verification assignments; no SaaS or directory subscriptions.</p><p><b>Attachments:</b> Private Supabase Storage with signed access.</p></CardContent></Card><Card><CardHeader><CardTitle>AI & integrations</CardTitle><CardDescription>Credentials remain server-side.</CardDescription></CardHeader><CardContent className="space-y-2 text-sm"><p><b>Request briefs:</b> Existing infoservice-brief Edge Function.</p><p><b>Appointment notices:</b> Existing appointment-notifications Edge Function.</p><p><b>Email:</b> Resend credentials must be configured as Supabase Edge Function secrets.</p><p><b>Security:</b> No API keys or service-role keys are stored or displayed in this dashboard.</p></CardContent></Card></div>}
+ </main></div></div>;
+}
