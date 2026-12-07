@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.infoservice-attachment-upload]
 verify_jwt = false
+
+[functions.admin-desk]
+verify_jwt = false
