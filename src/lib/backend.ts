@@ -73,12 +73,12 @@ export const adminApi = {
   deskCode: ()=>{ try { return sessionStorage.getItem(DESK_KEY); } catch { return null; } },
   async unlock(code:string){ await desk("check",{},code.trim()); sessionStorage.setItem(DESK_KEY,code.trim()); },
   lock(){ try { sessionStorage.removeItem(DESK_KEY); } catch {} },
-  table<T=any>(table:string,query="select=*"):Promise<T[]>{ return adminApi.deskCode()?desk("rest",{method:"GET",table,query}):backend.table(table,query); },
-  update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return adminApi.deskCode()?desk("rest",{method:"PATCH",table,query:filters,values}):backend.update(table,filters,values); },
-  insert<T=any>(table:string,values:Record<string,unknown>):Promise<T[]>{ return adminApi.deskCode()?desk("rest",{method:"POST",table,query:"select=*",values}):backend.insert(table,values); },
-  async confirmPayment(invoiceId:string,reference:string){ if(adminApi.deskCode()) return desk("confirm_payment",{invoice_id:invoiceId,reference}); return backend.rpc("confirm_manual_invoice_payment",{p_invoice_id:invoiceId,p_provider_reference:reference}); },
-  async sign(path:string):Promise<string>{ if(adminApi.deskCode()) return (await desk<{url:string}>("sign_attachment",{path})).url; return backend.getInfoServiceAttachmentUrl(path,3600); },
-  send(payload:Record<string,unknown>){ return adminApi.deskCode()?desk("send_message",payload):backend.invoke("send-infoservice-email",payload); },
+  table<T=any>(table:string,query="select=*"):Promise<T[]>{ return desk("rest",{method:"GET",table,query}); },
+  update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"PATCH",table,query:filters,values}); },
+  insert<T=any>(table:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"POST",table,query:"select=*",values}); },
+  async confirmPayment(invoiceId:string,reference:string){ return desk("confirm_payment",{invoice_id:invoiceId,reference}); },
+  async sign(path:string):Promise<string>{ return (await desk<{url:string}>("sign_attachment",{path})).url; },
+  send(payload:Record<string,unknown>){ return desk("send_message",payload); },
 };
 export const backend = {
   configured: () => Boolean(BASE && KEY),
