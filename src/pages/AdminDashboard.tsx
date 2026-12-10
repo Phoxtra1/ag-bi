@@ -705,6 +705,7 @@ export default function AdminDashboard({ setNotice }: Props) {
 
   return (
     <AppShellFrame
+      lockViewport
       homeTo="/admin"
       headerTitle="System Manager"
       headerSubtitle={activeNavItem.label}
