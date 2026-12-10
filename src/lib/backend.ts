@@ -62,23 +62,31 @@ async function request(path:string,init:RequestInit={},useSession=true) {
   if(!response.ok) throw new Error(body?.msg||body?.message||body?.error_description||body?.error||`Request failed (${response.status})`);
   return body;
 }
-/** System Manager API. Every operation is authorised server-side using the signed-in Amineva Console session and its admin role. */
-async function desk<T=any>(action:string,payload:Record<string,unknown>={}):Promise<T>{
+const DESK_KEY = "amineva-system-manager-code";
+/** System Manager API. Authorises via either an authenticated staff/admin session or the System Manager access code. */
+async function desk<T=any>(action:string,payload:Record<string,unknown>={},explicitCode?:string):Promise<T>{
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),20000);
+  const storedCode = explicitCode ?? adminApi.deskCode();
+  const bodyPayload: Record<string, unknown> = { action, ...payload };
+  if (storedCode) bodyPayload.code = storedCode;
   try {
-    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload}),signal:controller.signal});
+    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify(bodyPayload),signal:controller.signal},!storedCode);
   } catch(error:any) {
-    if(controller.signal.aborted) throw new Error("System Manager connection timed out. Check the deployed admin-desk function and Amineva Console session.");
+    if(controller.signal.aborted) throw new Error("System Manager connection timed out. Check the deployed admin-desk function and network connection.");
     throw error;
   } finally { window.clearTimeout(timeout); }
 }
 export const adminApi = {
-  async authorize(){ return desk("authorize"); },
+  deskCode: ()=>{ try { return sessionStorage.getItem(DESK_KEY); } catch { return null; } },
+  async unlock(code:string){ const res = await desk<{ok:boolean;mode:string}>("authorize",{},code.trim()); sessionStorage.setItem(DESK_KEY,code.trim()); return res; },
+  lock(){ try { sessionStorage.removeItem(DESK_KEY); } catch {} },
+  async authorize(){ return desk<{ok:boolean;mode:string;user_id?:string|null}>("authorize"); },
   table<T=any>(table:string,query="select=*"):Promise<T[]>{ return desk("rest",{method:"GET",table,query}); },
   update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"PATCH",table,query:filters,values}); },
   insert<T=any>(table:string,values:Record<string,unknown>|Record<string,unknown>[]):Promise<T[]>{ return desk("rest",{method:"POST",table,query:"select=*",values}); },
   async confirmPayment(invoiceId:string,reference:string){ return desk("confirm_payment",{invoice_id:invoiceId,reference}); },
+  async grantEntitlement(payload:{user_id:string;product_id:string;amount?:number;currency?:string;duration_days?:number;reference?:string}){ return desk("grant_entitlement",payload); },
   async sign(path:string):Promise<string>{ return (await desk<{url:string}>("sign_attachment",{path})).url; },
   send(payload:Record<string,unknown>){ return desk("send_message",payload); },
 };
@@ -185,6 +193,20 @@ export const backend = {
   },
   async update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]> {
     return request(`/rest/v1/${table}?${filters}`,{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify(values)});
+  },
+  async remove(table:string,filters:string):Promise<void> {
+    await request(`/rest/v1/${table}?${filters}`,{method:"DELETE"});
+  },
+  async getReportFileUrl(storagePath:string,expiresIn=3600):Promise<string> {
+    const encodedPath=storagePath.split("/").map(encodeURIComponent).join("/");
+    const data=await request(`/storage/v1/object/sign/information-reports/${encodedPath}`,{
+      method:"POST",
+      body:JSON.stringify({expiresIn}),
+    });
+    const signed=data?.signedURL||data?.signedUrl;
+    if(!signed) throw new Error("Could not create a secure link for this report document.");
+    if(/^https?:\/\//i.test(signed)) return signed;
+    return `${BASE}/storage/v1${signed.startsWith("/")?signed:`/${signed}`}`;
   },
   async rpc<T=any>(fn:string,args:Record<string,unknown>):Promise<T> {
     return request(`/rest/v1/rpc/${fn}`,{method:"POST",body:JSON.stringify(args)});

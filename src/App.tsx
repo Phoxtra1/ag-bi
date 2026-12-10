@@ -1,342 +1,146 @@
-import React, { useEffect, useRef, useState } from "react";
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { CalendarDays, BadgeCheck, BookOpen, BriefcaseBusiness, Database, PackageCheck, Check, ChevronDown, CircleHelp, Compass, FileCheck2, FileSearch, FileText, Globe2, Layers3, LockKeyhole, LogIn, Menu, MessageCircle, Search, ShieldCheck, Sparkles, WalletCards, X, Clock3, ClipboardList, ChartNoAxesCombined, Download, ExternalLink, LoaderCircle, MapPin, Snowflake, Building2, Sprout, Factory, Ship, LineChart } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Compass, X } from "lucide-react";
 import { backend } from "@/lib/backend";
 import AdminDashboard from "@/pages/AdminDashboard";
-import { isTemporaryPublicRoute, localDateKey, slotFitsDuration } from "@/lib/bookingRules";
+import { HomeHeader, HomePage, PlatformFooter } from "@/components/platform/HomePage";
+import {
+  AuthPage,
+  ForgotPasswordPage,
+  RequireCustomer,
+  ResetPasswordPage,
+} from "@/components/platform/AuthPages";
+import { InformationDirectory } from "@/components/platform/InformationDirectory";
+import { CustomerDashboard } from "@/components/platform/CustomerDashboard";
+import type { Notice } from "@/components/platform/types";
 
-type Notice={kind:"success"|"error"|"info";text:string};
-const AUTH_ENABLED=false;
-
-const tradeServiceOptions=["Supplier Discovery & Research","Manufacturer Identification & Research","Wholesaler, Distributor & Warehouse Research","Product and Supply Market Research","Supplier Information Verification","Multi-Supplier / Multi-Country Research","Custom Trade & Supplier Intelligence"];
-const verificationServiceOptions=["Company / Entity Verification","Manufacturer / Supplier Verification","Document / Certificate Verification","Claims, Statistics & Report Verification","Background Research & Due Diligence","Business / Institutional Due Diligence","Professional Credentials Verification (with authorisation)","Other Information Verification"];
-const tradeProductCategories=["Agricultural Products","Fertilizers & Agricultural Inputs","Machinery & Equipment","Electronics & Electrical Products","Textiles, Clothing & Footwear","Vehicles & Automotive Products","Building & Construction Materials","General Wholesale & Commercial Goods"];
-function Button({children,onClick,type="button",variant="primary",disabled=false}:{children:React.ReactNode;onClick?:()=>void;type?:"button"|"submit";variant?:"primary"|"secondary"|"ghost";disabled?:boolean}){
- return <button type={type} disabled={disabled} onClick={onClick} className={`btn btn-${variant}`}>{children}</button>;
-}
-function Brand(){return <Link to="/" className="brand"><span className="brand-mark"><Compass size={22}/></span><span><b>Info Solutions</b><small>by Amineva Global</small></span></Link>}
-function Header(){return <header className="site-header simple-site-header"><div className="container header-inner"><Brand/><div className="header-actions"><Link className="btn btn-primary btn-small" to="/login">Get Started</Link></div></div></header>}
-function Footer(){return <footer className="simple-footer"><div className="container"><span>© {new Date().getFullYear()} · Powered by Amineva Global</span><span className="security-signal"><i/> Confidentiality protected</span></div></footer>}
-function NoticeBar({notice,clear}:{notice:Notice|null;clear:()=>void}){if(!notice)return null;return <div className={`notice notice-${notice.kind}`} role="status">{notice.text}<button onClick={clear} aria-label="Dismiss"><X size={15}/></button></div>}
-function Home(){return <main className="simple-directory-home">
- <section className="simple-directory-hero"><div className="container simple-directory-inner">
-  <div className="eyebrow eyebrow-light">AMINEVA GLOBAL · BUSINESS INFORMATION & INTELLIGENCE</div>
-  <h1>Find the information.<br/><em>Make the decision.</em></h1>
-  <p>Business intelligence, verified information and industry research to help organisations, investors and commercial professionals move forward with confidence.</p>
-  <div className="simple-directory-actions"><Link className="btn btn-accent" to="/login">Get Started <ArrowRight size={16}/></Link></div>
- </div></section>
- <section className="simple-directory-content"><div className="container">
-  <div className="simple-directory-heading"><span className="eyebrow">AMINEVA INFO SOLUTION</span><h2>Information that moves business forward.</h2></div>
-  <div className="simple-directory-grid"><article><span>01</span><h3>Business & Industry Intelligence</h3><p>Explore sector information, market context and evidence-led business insights.</p></article><article><span>02</span><h3>Trade & Supplier Information</h3><p>Discover manufacturers, suppliers, products and sourcing intelligence.</p></article><article><span>03</span><h3>Research & Verification</h3><p>Access available information or commission specialised research and verification.</p></article></div>
- </div></section>
- </main>}
-function Platform({user,setUser,setNotice}:{user:any;setUser:(u:any)=>void;setNotice:(n:Notice)=>void}){
- const location=useLocation();
- const [tab,setTab]=useState<"self-service"|"service-request"|"workspace">(new URLSearchParams(location.search).get("tab")==="service-request"?"service-request":"self-service");
- const [requestMode,setRequestMode]=useState<"direct"|"appointment">(new URLSearchParams(location.search).get("mode")==="appointment"?"appointment":"direct");
- const [sectors,setSectors]=useState<any[]>([]);
- const [records,setRecords]=useState<any[]>([]);
- const [products,setProducts]=useState<any[]>([]);
- const [search,setSearch]=useState("");
- const [sector,setSector]=useState("all");
- const [loading,setLoading]=useState(true),[buying,setBuying]=useState<string|null>(null);
- async function purchaseProduct(productId:string){if(!user){setNotice({kind:"info",text:"Sign in or create a customer account to purchase and receive information products."});return;}setBuying(productId);try{const result=await backend.invoke<any>("information-product-checkout",{product_id:productId});if(result?.already_owned){location.assign(result.access_url||"/workspace");return;}if(!result?.checkout_url)throw new Error("Stripe checkout did not return a secure payment link.");location.assign(result.checkout_url);}catch(e:any){setNotice({kind:"error",text:e.message||"Could not start Stripe Checkout."});}finally{setBuying(null);}}
- useEffect(()=>{const requested=new URLSearchParams(location.search).get("tab");if(requested==="service-request")setTab("service-request");if(new URLSearchParams(location.search).get("mode")==="appointment")setRequestMode("appointment");},[location.search]);
- useEffect(()=>{let active=true;setLoading(true);Promise.all([backend.table("published_intelligence_sectors","select=*&order=display_order.asc"),backend.table("published_intelligence_directory","select=*&order=published_at.desc&limit=500"),backend.table("information_products","select=id,title,slug,product_type,description,scope,sector_id,geography,currency,price,pricing_method,delivery_format,preview_content,published_at,product_status&product_status=eq.published&order=published_at.desc")]).then(([s,r,p]:any[])=>{if(active){setSectors(s||[]);setRecords(r||[]);setProducts(p||[]);}}).catch((e:any)=>{if(active)setNotice({kind:"error",text:e.message||"The public intelligence directory could not be loaded. Please try again later."});}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[]);
- const visible=records.filter(r=>(sector==="all"||r.sector_id===sector)&&[r.title,r.summary,r.sector_name,r.geography,r.country,r.record_type].join(" ").toLowerCase().includes(search.toLowerCase()));
- const visibleProducts=products.filter(p=>(sector==="all"||p.sector_id===sector)&&[p.title,p.description,p.scope,p.geography,p.product_type].join(" ").toLowerCase().includes(search.toLowerCase()));
- const [place,setPlace]=useState("");
- const icons=[Snowflake,Building2,Sprout,Factory,Ship,LineChart];
- const countFor=(id:string)=>records.filter(r=>r.sector_id===id).length+products.filter(p=>p.sector_id===id).length;
- const placeOk=(t:string)=>!place||t.toLowerCase().includes(place.toLowerCase());
- return <div className="dir-page"><section className="dir-hero"><div className="dir-stars"/><div className="container dir-hero-inner"><div className="dir-kicker">AMINEVA INFO SOLUTION DIRECTORY</div><h1>Discover verified business information, suppliers and market intelligence</h1><p>Search trusted, evidence-backed records across industries — or commission research when what you need isn't listed yet.</p><form className="dir-search" onSubmit={e=>{e.preventDefault();document.getElementById("dir-results")?.scrollIntoView({behavior:"smooth"});}}><label className="dir-field"><Search size={16}/><input aria-label="Keyword or information" placeholder="Supplier, product, company or market" value={search} onChange={e=>setSearch(e.target.value)}/></label><label className="dir-field dir-field-sm"><MapPin size={16}/><input aria-label="Location" placeholder="Country or region" value={place} onChange={e=>setPlace(e.target.value)}/></label><select aria-label="Filter by industry" className="dir-select" value={sector} onChange={e=>setSector(e.target.value)}><option value="all">All industries</option>{sectors.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select><button className="dir-btn" type="submit">Search</button></form><div className="dir-popular"><span>Popular searches:</span>{["Suppliers","Manufacturers","Importers","Market prices"].map(t=><button type="button" key={t} onClick={()=>setSearch(t.toLowerCase().replace(/s$/,""))}>{t}</button>)}</div></div></section>
- <section className="dir-cats"><div className="container"><div className="dir-cats-head"><h2>Popular Industries</h2><div className="flex gap-4"><button className="dir-link" onClick={()=>setSector("all")}>View all</button><Link className="dir-link" to="/platform?tab=service-request">Request research</Link></div></div>{sectors.length?<div className="dir-cat-grid">{sectors.map((x,n)=>{const I=icons[n%icons.length];return <button key={x.id} className={"dir-cat"+(sector===x.id?" active":"")} onClick={()=>setSector(sector===x.id?"all":x.id)}><span className={"dir-cat-icon c"+(n%5)}><I size={22}/></span><b>{x.name}</b><small>{countFor(x.id)} listing{countFor(x.id)===1?"":"s"}</small></button>})}</div>:!loading&&<div className="empty-state"><Database size={22}/><p>Industries will appear here once they are set up.</p></div>}</div></section>
- <div className="container" id="dir-results" style={{paddingBottom:56}}><div className="mt-7"><div className="section-row"><h3>Information Products</h3><span className="text-sm text-muted-foreground">{loading?"Loading…":visibleProducts.length+" published products"}</span></div>{loading?<div className="loading"><LoaderCircle className="spin"/> Loading products…</div>:visibleProducts.length?<div className="grid gap-4 md:grid-cols-2">{visibleProducts.filter(p=>placeOk(p.geography||"")).map(p=><article key={p.id} className="rounded-xl border bg-card p-5"><div className="eyebrow">{p.product_type.replaceAll("_"," ")} · {p.geography||"Market coverage"}</div><h3 className="mt-2 text-lg font-semibold">{p.title}</h3><p className="mt-2 text-sm text-muted-foreground">{p.description}</p>{p.scope&&<p className="mt-2 text-sm">{p.scope}</p>}<div className="mt-4 flex flex-wrap items-center justify-between gap-3"><b>{p.pricing_method==="quote"?"Quotation required":p.currency+" "+Number(p.price).toFixed(2)}</b><div className="flex gap-2"><Link className="btn btn-secondary btn-small" to="/platform?tab=service-request">Service Request</Link>{p.pricing_method==="quote"?<Link className="btn btn-primary btn-small" to="/platform?tab=service-request">Request a Quote</Link>:<button className="btn btn-primary btn-small" disabled={buying===p.id} onClick={()=>purchaseProduct(p.id)}>{buying===p.id?"Connecting to Stripe…":"Purchase Information"}</button>}</div></div></article>)}</div>:<div className="empty-state"><PackageCheck size={24}/><p>No information products have been published for sale yet.</p></div>}<div className="section-row mt-8"><h3>Available information records</h3><span className="text-sm text-muted-foreground">{loading?"Loading…":visible.length+" published records"}</span></div>{loading?<div className="loading"><LoaderCircle className="spin"/> Loading directory…</div>:visible.length?<div className="grid gap-4 md:grid-cols-2">{visible.filter(r=>placeOk([r.geography,r.country].join(" "))).map(r=><article key={r.id} className="rounded-xl border bg-card p-5"><div className="eyebrow">{r.sector_name} · {String(r.record_type||"").replaceAll("_"," ")}</div><h3 className="mt-2 text-lg font-semibold">{r.title}</h3>{r.summary&&<p className="mt-2 text-sm text-muted-foreground">{r.summary}</p>}<div className="mt-3 text-xs text-muted-foreground">{r.geography||""} {r.country||""}</div>{r.public_content&&Object.keys(r.public_content).length>0&&<details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-primary">View details</summary><pre className="mt-2 whitespace-pre-wrap text-sm">{JSON.stringify(r.public_content,null,2)}</pre></details>}</article>)}</div>:<div className="empty-state"><Database size={24}/><p>{records.length===0?"No approved information has been published yet.":"No records match this search."}</p></div>}</div></div></div>;
-}
-function ServiceRequestPage({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}){
- const [mode,setMode]=useState<"direct"|"appointment">(new URLSearchParams(location.search).get("mode")==="appointment"?"appointment":"direct");
- return <div className="page-wrap"><div className="container"><div className="workspace-head"><div><div className="eyebrow">INFORMATION DIRECTORY</div><h1>Service Request</h1><p>Use this form to request information, research, verification or a service that requires direct engagement with Amineva Global. If you need to meet us, book an appointment here.</p></div><Link className="btn btn-secondary" to="/workspace">Customer Dashboard</Link></div><section className="panel mt-6"><div className="discovery-mode-grid"><button className={mode==="direct"?"discovery-mode-card active":"discovery-mode-card"} onClick={()=>setMode("direct")}><b>Submit a request</b><span>Send your information or service request directly to Amineva Global for review and follow-up.</span></button><button className={mode==="appointment"?"discovery-mode-card active":"discovery-mode-card"} onClick={()=>setMode("appointment")}><b>Book an appointment</b><span>Arrange a meeting or consultation by selecting an available date and time.</span></button></div><div className="mt-6">{mode==="direct"?<InfoService user={user} setNotice={setNotice}/>:<Booking setNotice={setNotice}/>}</div></section></div></div>;
+function NoticeBar({ notice, clear }: { notice: Notice | null; clear: () => void }) {
+  if (!notice) return null;
+  return (
+    <div className={`notice notice-${notice.kind}`} role="status">
+      {notice.text}
+      <button onClick={clear} aria-label="Dismiss">
+        <X size={15} />
+      </button>
+    </div>
+  );
 }
 
-function PageIntro({eyebrow,title,desc}:{eyebrow:string;title:string;desc:string}){return <div className="page-intro"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1>{desc&&<p>{desc}</p>}</div>}
-function Field({label,children,required=false,hint}:{label:string;children:React.ReactNode;required?:boolean;hint?:string}){return <label className="field"><span>{label}{required&&<b> *</b>}</span>{children}{hint&&<small>{hint}</small>}</label>}
-function Discover({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
- const loc=useLocation();
- const [question,setQuestion]=useState("");
- const [discoveryMode,setDiscoveryMode]=useState<"general"|"sensitive"|"classified"|"conspiracy">("general");
- const discoveryTabs=["general","sensitive","classified","conspiracy"] as const;
- function handleDiscoveryTabKeyDown(event:React.KeyboardEvent<HTMLButtonElement>){
-  const currentIndex=discoveryTabs.indexOf(discoveryMode);
-  let nextIndex=currentIndex;
-  if(event.key==="ArrowRight")nextIndex=(currentIndex+1)%discoveryTabs.length;
-  else if(event.key==="ArrowLeft")nextIndex=(currentIndex-1+discoveryTabs.length)%discoveryTabs.length;
-  else if(event.key==="Home")nextIndex=0;
-  else if(event.key==="End")nextIndex=discoveryTabs.length-1;
-  else return;
-  event.preventDefault();
-  const nextMode=discoveryTabs[nextIndex];
-  setDiscoveryMode(nextMode);
-  document.getElementById(`discovery-tab-${nextMode}`)?.focus();
- }
- const [busy,setBusy]=useState(false);
- const [result,setResult]=useState<any>(null);
- const [showFull,setShowFull]=useState(false); const [showPricing,setShowPricing]=useState(false);
- async function run(e:React.FormEvent){
-  e.preventDefault();
-  if(question.trim().length<2){setNotice({kind:"error",text:"Enter what you want to find out."});return;}
-  if(discoveryMode==="classified"||discoveryMode==="conspiracy"){setNotice({kind:"info",text:"Search for this section will be configured in a later update."});return;}
-  if(!user){setNotice({kind:"error",text:"The public testing session is not ready. Refresh the page and try again."});return;}
-  setBusy(true);setResult(null);setShowFull(false);
-  try{const data=await backend.discover({question:question.trim(),mode:discoveryMode==="sensitive"?"sensitive":"general"});setResult({...data,discovery_mode:discoveryMode});setShowPricing(true);setNotice({kind:"success",text:"Your information overview is ready."});}
-  catch(err:any){setNotice({kind:"error",text:err.message||"The discovery could not be completed. Please try again."});}
-  finally{setBusy(false);}
- }
- async function unlock(){
-  if(!result?.run_id){setNotice({kind:"error",text:"This report does not have a valid discovery reference."});return;}
-  setBusy(true);
-  try{const data=await backend.unlockDiscovery(result.run_id);if(data?.checkout_url)location.assign(data.checkout_url);else if(data?.report){setResult((r:any)=>({...r,report:data.report,full_access:true}));setShowFull(true);}else setNotice({kind:"info",text:data?.message||"Payment checkout is not configured yet."});}
-  catch(e:any){setNotice({kind:"error",text:e.message||"Could not open report checkout."});}
-  finally{setBusy(false);}
- }
- useEffect(()=>{
-  const runId=new URLSearchParams(loc.search).get("run");
-  if(!user||!runId)return;
-  backend.table("discovery_runs",`select=*&id=eq.${runId}&user_id=eq.${user.id}&limit=1`).then(async(rows:any[])=>{
-   const row=rows[0];if(!row)return;
-   setQuestion(row.question||"");
-   setDiscoveryMode(row.discovery_mode==="sensitive"?"sensitive":"general");
-   setResult({run_id:row.id,title:row.title,preview:row.preview,recommendations:row.recommendations||[],price:row.price,currency:row.currency,payment_status:row.payment_status,pricing_tier:row.pricing_tier,discovery_mode:row.discovery_mode||"general"}); if(row.payment_status!=="paid")setShowPricing(true);
-   if(row.payment_status==="paid"||new URLSearchParams(loc.search).get("payment")==="success"){
-    const unlocked=await backend.unlockDiscovery(row.id);
-    if(unlocked?.report)setResult((old:any)=>({...old,...unlocked}));
-   }
-  }).catch((e:any)=>setNotice({kind:"error",text:e.message||"Could not load this discovery."}));
- },[user?.id,loc.search]);
- const recommendations=(result?.recommendations||[]).filter((p:any)=>["AgroClimate","Adesua","Inventra","SikaSem","DataLens"].includes(p.name));
- return <div className="page-wrap"><div className="container">
-  <section className="discovery-experience-shell"><PageIntro eyebrow="INFO DISCOVERY" title="A world of information." desc=""/>
-  <div className="discovery-mode-grid" role="tablist" aria-label="Self-Service sections">
-   <button type="button" id="discovery-tab-general" role="tab" aria-controls="discovery-search-panel" aria-selected={discoveryMode==="general"} tabIndex={discoveryMode==="general"?0:-1} className={discoveryMode==="general"?"discovery-mode-card active":"discovery-mode-card"} onClick={()=>setDiscoveryMode("general")} onKeyDown={handleDiscoveryTabKeyDown}><b>Discovery</b><span>Explore topics and discover useful information from a wide range of sources.</span></button>
-   <button type="button" id="discovery-tab-sensitive" role="tab" aria-controls="discovery-search-panel" aria-selected={discoveryMode==="sensitive"} tabIndex={discoveryMode==="sensitive"?0:-1} className={discoveryMode==="sensitive"?"discovery-mode-card active":"discovery-mode-card"} onClick={()=>setDiscoveryMode("sensitive")} onKeyDown={handleDiscoveryTabKeyDown}><b>Sensitive</b><span>Examine sensitive public-interest subjects with context and evidence.</span></button>
-   <button type="button" id="discovery-tab-classified" role="tab" aria-controls="discovery-search-panel" aria-selected={discoveryMode==="classified"} tabIndex={discoveryMode==="classified"?0:-1} className={discoveryMode==="classified"?"discovery-mode-card active":"discovery-mode-card"} onClick={()=>setDiscoveryMode("classified")} onKeyDown={handleDiscoveryTabKeyDown}><b>Classified</b><span>Explore declassified records and lawful public information about classified subjects.</span></button>
-   <button type="button" id="discovery-tab-conspiracy" role="tab" aria-controls="discovery-search-panel" aria-selected={discoveryMode==="conspiracy"} tabIndex={discoveryMode==="conspiracy"?0:-1} className={discoveryMode==="conspiracy"?"discovery-mode-card active":"discovery-mode-card"} onClick={()=>setDiscoveryMode("conspiracy")} onKeyDown={handleDiscoveryTabKeyDown}><b>Conspiracy</b><span>Investigate claims, their origins, available evidence and counter-evidence.</span></button>
-  </div>
-  <div className="discovery-search-hero">
-   <form id="discovery-search-panel" className="panel discovery-search" role="tabpanel" aria-labelledby={`discovery-tab-${discoveryMode}`} tabIndex={0} onSubmit={run}>
-    <label className="discovery-query-label" htmlFor="discovery-question">{discoveryMode==="sensitive"?"What would you like to investigate?":"What do you want to discover?"}</label>
-    <textarea id="discovery-question" value={question} onChange={e=>setQuestion(e.target.value)} rows={3} maxLength={10000} placeholder={discoveryMode==="sensitive"?"Try: Explore a company’s public ownership, major contracts and regulatory history.":"Ask anything. Explore a topic. Find the information you need…"} autoFocus/>
-    <div className="discovery-form-bottom"><span><ShieldCheck size={15}/> {discoveryMode==="sensitive"?"Public-interest research. Evidence-led findings.":"Discover · Analyze · Verify · Connect · Understand"}</span><Button type="submit" disabled={busy}>{busy?<><LoaderCircle className="spin"/> Exploring</>:<>Discover </>}</Button></div>
-   </form>
-  </div>
-  </section>  {result&&showPricing&&!result.full_access&&<div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Report access"><div className="pricing-modal"><button className="modal-close" onClick={()=>setShowPricing(false)} aria-label="Close"><X/></button><div className="eyebrow">YOUR REPORT IS READY</div><h2>{result.pricing_tier||"Report"} access</h2><p>Your findings are prepared. Unlock the complete report to view, print or download it.</p><div className="modal-price">{result.currency||"USD"} {Number(result.price||0).toFixed(2)} <small>one-time payment</small></div><div className="modal-actions"><Button onClick={()=>{setShowPricing(false);unlock();}} disabled={busy}>Unlock report </Button><Button variant="ghost" onClick={()=>setShowPricing(false)}>Not now</Button></div></div></div>}
-  {result&&<section className="discovery-results">
-   <div className="results-heading"><div><div className="eyebrow">{result.discovery_mode==="sensitive"?"SENSITIVE INFO":"DISCOVERY RESULTS"}</div><h2>{result.title||"Information overview"}</h2><p>{result.preview?.summary||result.summary||""}</p></div><span className="review-badge"><FileCheck2 size={15}/> Overview ready</span></div>
-   <div className="review-panel">
-    <div className="review-label">OVERVIEW</div>
-    <div className="finding-section"><p>{result.preview?.overview||result.preview?.content||result.preview?.sections?.map((s:any)=>s.content||s.text||"").filter(Boolean).join("\n\n")||"Your overview is ready. Unlock the full document to access the complete organized information."}</p></div>
-    <div className="preview-lock"><div><LockKeyhole size={20}/><span><b>Complete information document</b><small>Access the full research, analysis, verification, organized findings and connected information.</small></span></div>{result.full_access||showFull?<Button variant="secondary" onClick={()=>window.print()}><Download size={16}/> Print / Save document</Button>:<Button onClick={unlock} disabled={busy}>{busy?<LoaderCircle className="spin"/>:null} Access full document{result.price!=null?` · ${result.currency||"USD"} ${Number(result.price).toFixed(2)}`:""} </Button>}</div>
-    {result.full_access&&<div className="full-report">{result.report?.content||result.report?.body||result.report_content||""}</div>}
-   </div>
-   {recommendations.length>0&&<div className="product-recommendations"><div className="eyebrow">RELATED AMINEVA SERVICES</div><div className="recommendation-grid">{recommendations.map((p:any,i:number)=><article className="recommendation-card" key={p.name||i}><span className="service-icon"><Sparkles size={20}/></span><h4>{p.name}</h4><p>{p.reason||""}</p>{p.url&&<a className="text-link" href={p.url} target="_blank" rel="noreferrer">Explore {p.name} <ExternalLink size={15}/></a>}</article>)}</div></div>}
-  </section>}
- </div></div>;
-}
+function AppShell() {
+  const location = useLocation();
+  const [user, setUser] = useState<any>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [boot, setBoot] = useState(true);
 
-function InfoService({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}) {
- const [category,setCategory]=useState("trade_supplier_verification");
- const [tradeMarket,setTradeMarket]=useState("");const [tradeQuantity,setTradeQuantity]=useState("");const [tradeSpecifications,setTradeSpecifications]=useState("");const [tradeStandards,setTradeStandards]=useState("");const [tradeTimeline,setTradeTimeline]=useState("");
- const [clientType,setClientType]=useState("Individual");const [organization,setOrganization]=useState("");const [preferredContact,setPreferredContact]=useState("Email");
- const [verificationSubject,setVerificationSubject]=useState("");const [verificationJurisdiction,setVerificationJurisdiction]=useState("");const [verificationReference,setVerificationReference]=useState("");const [verificationPurpose,setVerificationPurpose]=useState("");const [credentialConsent,setCredentialConsent]=useState(false);
- const [requestType,setRequestType]=useState("");
- const [productCategory,setProductCategory]=useState("");
- const [requestSummary,setRequestSummary]=useState("");
- const [detail,setDetail]=useState("");
- const [name,setName]=useState(user?.user_metadata?.full_name||"");
- const [email,setEmail]=useState(user?.email||"");
- const [phone,setPhone]=useState("");
- const [tradeTermsAccepted,setTradeTermsAccepted]=useState(false);
- const [attachments,setAttachments]=useState<File[]>([]);
- const [submitting,setSubmitting]=useState(false);
- const [done,setDone]=useState(false);
- const [createdRequest,setCreatedRequest]=useState<any>(null);
- const maxFiles=5,maxFileSize=15*1024*1024;
- const allowedMimeTypes=new Set(["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","image/jpeg","image/png","image/webp","image/heic","image/heif"]);
- const allowedFileName=/\.(pdf|doc|docx|jpe?g|png|webp|heic|heif)$/i;
- const categoryOptions=[
-  {value:"trade_supplier_verification",title:"Trade & Supplier Intelligence"},
-  {value:"info_report_verification",title:"Info & Report Verification"},
- ];
- const isTrade=category==="trade_supplier_verification";
- const serviceOptions=isTrade?tradeServiceOptions:verificationServiceOptions;
- function changeCategory(value:string){setCategory(value);setRequestType("");setProductCategory("");setRequestSummary("");setTradeTermsAccepted(false);setTradeMarket("");setTradeQuantity("");setTradeSpecifications("");setTradeStandards("");setTradeTimeline("");setClientType("Individual");setOrganization("");setPreferredContact("Email");setVerificationSubject("");setVerificationJurisdiction("");setVerificationReference("");setVerificationPurpose("");setCredentialConsent(false);}
- function addAttachments(event:React.ChangeEvent<HTMLInputElement>){
-  const incoming=Array.from(event.target.files||[]);event.target.value="";
-  if(!incoming.length)return;
-  const accepted:File[]=[],rejected:string[]=[];
-  for(const file of incoming){
-   if(!(allowedMimeTypes.has(file.type)||allowedFileName.test(file.name))){rejected.push(file.name+" (unsupported format)");continue;}
-   if(file.size>maxFileSize){rejected.push(file.name+" (over 15 MB)");continue;}
-   accepted.push(file);
+  useEffect(() => {
+    backend
+      .user()
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setBoot(false));
+  }, []);
+
+  const showNotice = useCallback((n: Notice) => {
+    setNotice(n);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  if (boot) {
+    return (
+      <div className="boot-screen">
+        <div className="brand-mark">
+          <Compass />
+        </div>
+        <span>Amineva Info Solution</span>
+      </div>
+    );
   }
-  setAttachments(current=>{
-   const next=[...current];
-   for(const file of accepted){
-    if(next.length>=maxFiles){rejected.push(file.name+" (maximum of 5 files)");continue;}
-    if(!next.some(existing=>existing.name===file.name&&existing.size===file.size&&existing.lastModified===file.lastModified))next.push(file);
-   }
-   return next;
-  });
-  if(rejected.length)setNotice({kind:"error",text:"Some files were not added: "+rejected.join(", ")+ "."});
- }
- function formatFileSize(size:number){return size<1024*1024?Math.max(1,Math.round(size/1024))+" KB":(size/(1024*1024)).toFixed(1)+" MB";}
- function removeAttachment(index:number){setAttachments(current=>current.filter((_,i)=>i!==index));}
- async function submit(e:React.FormEvent){
-  e.preventDefault();
-  if(!requestType){setNotice({kind:"error",text:"Select the service you need."});return;}
-  if(isTrade&&!productCategory){setNotice({kind:"error",text:"Select the relevant product or supply category."});return;}
-  if(isTrade&&!tradeTermsAccepted){setNotice({kind:"error",text:"Please acknowledge the trade service scope before submitting."});return;}
-  if(!isTrade&&requestType.toLowerCase().includes("professional credentials")&&!credentialConsent){setNotice({kind:"error",text:"Confirm that you have the individual’s consent or other lawful authority for this credentials check."});return;}
-  if(!requestSummary.trim()){setNotice({kind:"error",text:"Briefly state what you need us to source or verify."});return;}
-  if(requestSummary.trim().length>50){setNotice({kind:"error",text:"The short request field must be 50 characters or fewer."});return;}
-  if(detail.trim().length<20){setNotice({kind:"error",text:"Please describe the support you need in at least 20 characters."});return;}
-  if(!name.trim()||!email.trim()){setNotice({kind:"error",text:"Enter your name and email address."});return;}
-  if(clientType!=="Individual"&&!organization.trim()){setNotice({kind:"error",text:"Enter your business or organisation name."});return;}
-  if(preferredContact!=="Email"&&!phone.trim()){setNotice({kind:"error",text:"Enter a phone number for your selected contact preference."});return;}
-  setSubmitting(true);
-  try{
-   const shortRequest=requestSummary.trim();
-   const requestDetails=[
-    "Client type: "+clientType,
-    organization.trim()?"Organisation: "+organization.trim():"",
-    "Preferred contact method: "+preferredContact,
-    "Service requested: "+requestType,
-    isTrade?"Product or supply category: "+productCategory:"",
-    isTrade&&tradeMarket.trim()?"Target country / market: "+tradeMarket.trim():"",
-    isTrade&&tradeQuantity.trim()?"Quantity / expected scale: "+tradeQuantity.trim():"",
-    isTrade&&tradeSpecifications.trim()?"Product specifications: "+tradeSpecifications.trim():"",
-    isTrade&&tradeStandards.trim()?"Required certifications / standards: "+tradeStandards.trim():"",
-    isTrade&&tradeTimeline.trim()?"Required timeframe: "+tradeTimeline.trim():"",
-    !isTrade&&verificationSubject.trim()?"Entity / person / document / report to verify: "+verificationSubject.trim():"",
-    !isTrade&&verificationJurisdiction.trim()?"Country / jurisdiction: "+verificationJurisdiction.trim():"",
-    !isTrade&&verificationReference.trim()?"Website / registration number / document reference: "+verificationReference.trim():"",
-    !isTrade&&verificationPurpose.trim()?"Purpose of verification: "+verificationPurpose.trim():"",
-    !isTrade&&requestType.toLowerCase().includes("professional credentials")?"Client confirms lawful authority / consent for this personal credentials check.":"",
-    "Request detail: "+shortRequest,
-    "Describe the support you need:",
-    detail.trim(),
-    isTrade?"Customer acknowledged that Amineva provides independent supplier and market research, information verification and reports only. Amineva does not buy or sell goods, broker transactions, negotiate on behalf of either party or handle buyer-supplier payments. The customer makes the final purchasing decision and deals directly with the supplier. Research findings do not guarantee supplier performance, product quality or delivery.":""
-   ].filter(Boolean).join("\n\n");
-   const createdId=await backend.rpc<string>("submit_infoservice_request",{p_full_name:name.trim(),p_email:email.trim(),p_category:category,p_request_details:requestDetails,p_request_type:requestType,p_request_summary:shortRequest,p_phone:phone.trim()||null});
-   if(!createdId)throw new Error("The request was saved without a reference. Please contact support before submitting it again.");
-   const failedFiles:string[]=[];
-   for(const file of attachments){
-    try{await backend.uploadInfoServiceGuestAttachment(createdId,email.trim().toLowerCase(),file);}
-    catch(error:any){failedFiles.push(file.name);console.error("InfoService attachment upload failed",file.name,error);}
-   }
-   let publicReference=createdId;try{publicReference=await backend.rpc<string>("get_infoservice_request_reference",{p_request_id:createdId,p_email:email.trim().toLowerCase()})||createdId;}catch{/* Keep the UUID fallback until the reference lookup is deployed. */}
-   setCreatedRequest({id:createdId,reference:publicReference});
-   setDone(true);setAttachments([]);
-   if(failedFiles.length)setNotice({kind:"error",text:"Your request was received, but these files could not be uploaded: "+failedFiles.join(", ")+". Please contact support and quote request "+createdId+"."});
-   else setNotice({kind:"success",text:"Your Service Request request has been received for assessment."});
-  }catch(err:any){setNotice({kind:"error",text:err.message||"Could not submit your request."});}
-  finally{setSubmitting(false);}
- }
- return <div className="page-wrap"><div className="container">
-  <PageIntro eyebrow="PROFESSIONAL INFORMATION SERVICES" title="Submit a Service Request" desc="Tell us what your business needs. We will review the request, confirm scope and provide a quotation before work begins. Individuals, businesses and institutions can submit requests directly."/>
-  <div className="info-service-layout">
-   <div className="service-area-list"><h2>Our services</h2>
-    <div className="service-area-row"><span><BriefcaseBusiness size={20}/></span><div><h3>Trade & Supplier Intelligence</h3><p>Research to identify relevant manufacturers, wholesalers, distributors, warehouses and suppliers, supported by evidence-led supplier profiles and product intelligence.</p><p>{tradeServiceOptions.join(" · ")}</p><p><b>Product categories:</b> {tradeProductCategories.join(" · ")}</p></div></div>
-    <div className="service-area-row"><span><FileCheck2 size={20}/></span><div><h3>Info & Report Verification</h3><p>{verificationServiceOptions.join(" · ")}</p></div></div>
-    <div className="process-box"><b>How requests proceed</b><p>Request → Assessment → Scope and quotation → Client approval and payment → Research and verification → Quality review → Report delivery.</p><small>Amineva provides independent research and information. We do not buy or sell goods, broker transactions, negotiate on behalf of either party or handle buyer–supplier payments. Clients deal directly with suppliers. Findings distinguish verified evidence from supplier claims and information that remains unconfirmed.</small></div>
-   </div>
-   <form className="panel form-panel" onSubmit={submit}>
-    {done?<div className="success-state"><span><Check size={28}/></span><h2>Request received</h2><p>Your request has been submitted successfully. Keep this reference for follow-up:</p><div className="note-box"><b>Request reference</b><p>{createdRequest?.reference||createdRequest?.id}</p></div><p>Our team will review your request and contact you by email about the scope and next steps.</p>{user&&<Link className="btn btn-primary" to={"/workspace?request="+encodeURIComponent(createdRequest?.id||"")}>View request history</Link>}</div>:<>
-     <div className="form-title"><h2>Send a request directly to our team</h2><p>No account is required. Complete this form and our team will contact you.</p></div>
-     <Field label="Service area" required><select value={category} onChange={e=>changeCategory(e.target.value)}>{categoryOptions.map(a=><option value={a.value} key={a.value}>{a.title}</option>)}</select></Field>
-     <Field label="Who is submitting this request?" required><select value={clientType} onChange={e=>setClientType(e.target.value)}><option>Individual</option><option>Business</option><option>Institution / NGO</option><option>Other organisation</option></select></Field>{clientType!=="Individual"&&<Field label="Business / organisation name" required><input value={organization} onChange={e=>setOrganization(e.target.value)} required placeholder="Registered or operating name"/></Field>}<Field label="Preferred contact method"><select value={preferredContact} onChange={e=>setPreferredContact(e.target.value)}><option>Email</option><option>Phone</option><option>Email or phone</option></select></Field>
-     <Field label="Service required" required><select value={requestType} onChange={e=>setRequestType(e.target.value)} required><option value="">Select a service</option>{serviceOptions.map(x=><option key={x}>{x}</option>)}</select></Field>
-     {isTrade&&<Field label="Product or supply category" required><select value={productCategory} onChange={e=>setProductCategory(e.target.value)} required><option value="">Select a product category</option>{tradeProductCategories.map(x=><option key={x}>{x}</option>)}</select></Field>}
-     <Field label={isTrade?"What are you looking to source?":"What would you like us to verify?"} required hint="Maximum 50 characters."><input value={requestSummary} onChange={e=>setRequestSummary(e.target.value.slice(0,50))} maxLength={50} required placeholder={isTrade?"e.g. wholesale footwear from Turkey":"e.g. verify a company registration"}/></Field>
-     {isTrade?<><Field label="Target country / market"><input value={tradeMarket} onChange={e=>setTradeMarket(e.target.value)} placeholder="e.g. Ghana, Türkiye, UAE or open to options"/></Field><Field label="Quantity / expected scale"><input value={tradeQuantity} onChange={e=>setTradeQuantity(e.target.value)} placeholder="e.g. 500 units, 20 tonnes or ongoing supply"/></Field><Field label="Product specifications"><textarea rows={3} value={tradeSpecifications} onChange={e=>setTradeSpecifications(e.target.value)} placeholder="Model, grade, material, size, packaging, capacity or technical requirements."/></Field><Field label="Required certifications / standards"><input value={tradeStandards} onChange={e=>setTradeStandards(e.target.value)} placeholder="Relevant quality, safety or industry standards"/></Field><Field label="Required timeframe"><input value={tradeTimeline} onChange={e=>setTradeTimeline(e.target.value)} placeholder="When do you need the research or report?"/></Field></>:<><Field label="Entity, individual, document or report name" required><input value={verificationSubject} onChange={e=>setVerificationSubject(e.target.value)} required placeholder="Name of the company, supplier, person, certificate or report"/></Field><Field label="Country / jurisdiction"><input value={verificationJurisdiction} onChange={e=>setVerificationJurisdiction(e.target.value)} placeholder="Where the entity is registered or document issued"/></Field><Field label="Website, registration number or document reference"><input value={verificationReference} onChange={e=>setVerificationReference(e.target.value)} placeholder="Website, registration number or document reference"/></Field><Field label="Purpose of verification"><input value={verificationPurpose} onChange={e=>setVerificationPurpose(e.target.value)} placeholder="e.g. procurement, partnership, recruitment or due diligence"/></Field>{requestType.toLowerCase().includes("professional credentials")&&<div className="form-consent"><label><input type="checkbox" checked={credentialConsent} onChange={e=>setCredentialConsent(e.target.checked)}/><span>I confirm that I have the individual’s consent or another lawful basis/authority to request this personal credentials verification.</span></label></div>}</>}
-     <Field label="Full name" required><input value={name} onChange={e=>setName(e.target.value)} required autoComplete="name" placeholder="Your full name"/></Field>
-     <Field label="Email address" required><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email" placeholder="you@example.com"/></Field>
-     <Field label="Phone number" required={preferredContact!=="Email"} hint={preferredContact==="Email"?"Optional when email is your preferred contact method.":"Required for your selected contact preference."}><input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} required={preferredContact!=="Email"} autoComplete="tel" placeholder="+233 ..."/></Field>
-     <Field label="Describe what you need" required><textarea rows={6} minLength={20} maxLength={5000} value={detail} onChange={e=>setDetail(e.target.value)} required placeholder={isTrade?"Tell us the product, quantity, preferred country or market, quality requirements, budget or target price, and any delivery preferences.":"Tell us what needs to be checked, the purpose of the verification and any relevant background or deadlines."}/></Field>
-     {isTrade&&<div className="form-consent"><label><input type="checkbox" checked={tradeTermsAccepted} onChange={e=>setTradeTermsAccepted(e.target.checked)}/><span>I understand that Amineva Global provides independent supplier and market research, information verification and reports only. Amineva Global does not buy or sell goods, act as a broker or intermediary, negotiate on behalf of either party, handle buyer–supplier payments or guarantee supplier performance, product quality or delivery. I make the final purchasing decision and deal directly with the supplier.</span></label></div>}
-     <Field label="Supporting documents or images" hint="Optional · No account required · Up to 5 files · PDF, Word documents or clear document images · Maximum 15 MB per file"><div className="attachment-picker"><input type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" onChange={addAttachments}/><p>Attach quotations, product specifications, company documents or reports relevant to your request.</p></div>{attachments.length>0&&<ul className="selected-attachments">{attachments.map((file,index)=><li key={file.name+"-"+file.size+"-"+file.lastModified}><span className="selected-attachment-icon"><FileText size={16}/></span><span className="selected-attachment-name"><b>{file.name}</b><small>{formatFileSize(file.size)}</small></span><button type="button" onClick={()=>removeAttachment(index)} aria-label={"Remove "+file.name}><X size={16}/></button></li>)}</ul>}</Field>
-     <div className="form-foot"><span><LockKeyhole size={14}/> Your request is handled confidentially.</span><Button type="submit" disabled={submitting}>{submitting?<><LoaderCircle className="spin"/> Submitting</>:<>Submit request</>}</Button></div>
-    </>}
-   </form>
-  </div>
-  <section className="booking-tab-section"><p className="booking-intro">Prefer to discuss your request in person? You can reserve an appointment separately.</p><Link className="btn btn-secondary" to="/booking">Book an appointment</Link></section>
- </div></div>;
+
+  const path = location.pathname;
+  const isHome = path === "/";
+  const isAuth = ["/login", "/signup", "/forgot-password", "/reset-password"].includes(path);
+  const isSystemManager = path === "/admin";
+  const isDirectoryOrDashboard = ["/directory", "/platform", "/dashboard", "/workspace", "/reports"].includes(path);
+
+  return (
+    <>
+      {isHome && <HomeHeader user={user} />}
+      {isAuth && <HomeHeader user={user} />}
+      <NoticeBar notice={notice} clear={() => setNotice(null)} />
+
+      <Routes>
+        <Route path="/" element={<HomePage user={user} />} />
+
+        {/* Required Customer Authentication before entering Information Directory */}
+        <Route path="/login" element={<AuthPage mode="login" user={user} setUser={setUser} setNotice={showNotice} />} />
+        <Route path="/signup" element={<AuthPage mode="signup" user={user} setUser={setUser} setNotice={showNotice} />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage setNotice={showNotice} />} />
+        <Route path="/reset-password" element={<ResetPasswordPage setNotice={showNotice} />} />
+
+        {/* Environment A: Information Directory (protected behind account sign-in) */}
+        <Route
+          path="/directory"
+          element={
+            <RequireCustomer user={user}>
+              <InformationDirectory user={user} setUser={setUser} setNotice={showNotice} />
+            </RequireCustomer>
+          }
+        />
+        <Route
+          path="/platform"
+          element={
+            <RequireCustomer user={user}>
+              <InformationDirectory user={user} setUser={setUser} setNotice={showNotice} />
+            </RequireCustomer>
+          }
+        />
+
+        {/* Environment B: Customer Dashboard */}
+        <Route
+          path="/dashboard"
+          element={
+            <RequireCustomer user={user}>
+              <CustomerDashboard user={user} setUser={setUser} setNotice={showNotice} />
+            </RequireCustomer>
+          }
+        />
+        {/* Backward-compatible redirects (never expose "workspace" branding) */}
+        <Route path="/workspace" element={<Navigate to={"/dashboard" + location.search} replace />} />
+        <Route path="/reports" element={<Navigate to="/dashboard?tab=my-reports" replace />} />
+        <Route path="/infoservice" element={<Navigate to="/directory?tab=service-request" replace />} />
+        <Route path="/booking" element={<Navigate to="/directory?tab=service-request&mode=appointment" replace />} />
+        <Route path="/discover" element={<Navigate to="/directory" replace />} />
+
+        {/* Environment C: System Manager */}
+        <Route path="/admin" element={<AdminDashboard setNotice={showNotice} />} />
+
+        <Route
+          path="*"
+          element={
+            <div className="page-wrap">
+              <div className="container">
+                <div className="empty-state large">
+                  <h2>Page not found</h2>
+                  <Link to="/" className="btn btn-primary">
+                    Return home
+                  </Link>
+                </div>
+              </div>
+            </div>
+          }
+        />
+      </Routes>
+
+      {!isSystemManager && !isDirectoryOrDashboard && <PlatformFooter />}
+      {isDirectoryOrDashboard && <PlatformFooter />}
+    </>
+  );
 }
 
-function Booking({setNotice}:{setNotice:(n:Notice)=>void}){
- const bookingLocation=useLocation();const formStarted=useRef(false);const paymentReturned=new URLSearchParams(bookingLocation.search).get("payment")==="return";
- const [month,setMonth]=useState(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1)});
- const [slots,setSlots]=useState<any[]>([]),[selectedDate,setSelectedDate]=useState(""),[selectedSlot,setSelectedSlot]=useState<any>(null);
- const [type,setType]=useState("request_submission"),[duration,setDuration]=useState(60),[category,setCategory]=useState("trade_supplier_verification"),[requestType,setRequestType]=useState(""),[productCategory,setProductCategory]=useState(""),[meetingPurpose,setMeetingPurpose]=useState("Discuss a new service request");
- const [name,setName]=useState(""),[email,setEmail]=useState(""),[phone,setPhone]=useState(""),[description,setDescription]=useState(""),[extra,setExtra]=useState(""),[relatedRequestReference,setRelatedRequestReference]=useState(""),[busy,setBusy]=useState(false),[complete,setComplete]=useState(false),[bookingReference,setBookingReference]=useState(""),[emailQueued,setEmailQueued]=useState(false);
- const categories=[{value:"trade_supplier_verification",title:"Trade & Supplier Intelligence"},{value:"info_report_verification",title:"Info & Report Verification"}];
- const types=category==="trade_supplier_verification"?tradeServiceOptions:verificationServiceOptions;
- async function load(){try{const from=new Date().toISOString(),to=new Date(Date.now()+75*86400000).toISOString();const rows=await backend.rpc<any[]>("get_public_appointment_slots",{p_from:from,p_to:to});const available=(Array.isArray(rows)?rows:[]).filter(s=>{return slotFitsDuration(s,type==="consultation"?duration:60);});setSlots(available);window.__lovableEvents?.track?.("project.appointment_availability_viewed",{booking_type:type,available_slots:available.length});if(available.length){const first=available[0];setSelectedDate(localDateKey(first.starts_at));setSelectedSlot(first);const d=new Date(first.starts_at);setMonth(new Date(d.getFullYear(),d.getMonth(),1));}}catch(e:any){setNotice({kind:"error",text:e.message||"Appointment availability could not be loaded."});}}
- useEffect(()=>{void load();},[]);
- const dateKey=localDateKey;
- const availableDates=new Set(slots.map(s=>dateKey(s.starts_at)));
- const days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),offset=(new Date(month.getFullYear(),month.getMonth(),1).getDay()+6)%7;
- const monthSlots=slots.filter(s=>dateKey(s.starts_at)===selectedDate&&slotFitsDuration(s,type==="consultation"?duration:60));
- async function submit(e:React.FormEvent){e.preventDefault();if(!selectedSlot){setNotice({kind:"error",text:"Choose an available appointment time."});return;}if(!requestType){setNotice({kind:"error",text:"Select the service you need."});return;}if(category==="trade_supplier_verification"&&!productCategory){setNotice({kind:"error",text:"Select the relevant product or supply category."});return;}setBusy(true);try{
-  const result=await backend.rpc<any>("create_appointment",{p_slot_id:selectedSlot.id,p_booking_type:type,p_duration_minutes:type==="consultation"?duration:60,p_full_name:name,p_email:email,p_phone:phone,p_service_category:category,p_request_type:requestType||null,p_description:description,p_additional_information:["Meeting purpose: "+meetingPurpose,relatedRequestReference.trim()?"Related request/report reference: "+relatedRequestReference.trim():"",category==="trade_supplier_verification"?"Product or supply category: "+productCategory:"",extra].filter(Boolean).join("\n\n")||null});
-  const appointment=Array.isArray(result)?result[0]:result;
-  window.__lovableEvents?.track?.("project.appointment_booked",{booking_type:type,duration_minutes:type==="consultation"?duration:60,payment_required:appointment?.payment_required===true});if(appointment?.payment_required){const pay=await backend.invoke("appointment-payment",{appointment_id:appointment.appointment_id});if(!pay?.checkout_url)throw new Error("Payment checkout could not be created.");location.assign(pay.checkout_url);return;}
-  if(!appointment?.appointment_id)throw new Error("The appointment was created but no confirmation reference was returned.");
-  let queued=false;try{const mail=await backend.invoke<any>("appointment-notifications",{action:"confirmation",appointment_id:appointment.appointment_id,email:email.trim().toLowerCase()});queued=mail.queued===true;}catch{/* Saved bookings are retried by the notification scheduler. */}
-  setBookingReference(appointment.appointment_id);setEmailQueued(queued);setComplete(true);setNotice({kind:"success",text:queued?"Your appointment is booked and its confirmation email is queued.":"Your appointment is booked. Email delivery is awaiting sender setup; keep the reference below."});
- }catch(e:any){setNotice({kind:"error",text:e.message||"Your appointment could not be booked."});}finally{setBusy(false);}}
- return <div className="page-wrap booking-page"><div className="container">
-  {paymentReturned&&<div className="notice notice-info">Paystack has returned you to Amineva Global. Your appointment will be confirmed once the secure payment notification is verified. You may contact our team if your confirmation does not arrive.</div>}
-  <div className="booking-hero"><div className="booking-hero-copy"><span className="eyebrow eyebrow-light">AMINEVA GLOBAL · APPOINTMENT DESK</span><h1>Make time for a<br/><em>meaningful conversation.</em></h1><p>Book a meeting with an Amineva Global representative. Choose your appointment, select an available time and confirm your visit.</p><div className="booking-trust"><span><ShieldCheck/> Private appointment details</span><span><CalendarDays/> Three published weekdays each week</span></div></div><div className="booking-hero-art"><div className="booking-orbit"/><div className="booking-art-card"><span><Compass/></span><b>AMINEVA GLOBAL</b><small>Appointments · Information · Guidance</small><div className="booking-art-line"/></div></div></div>
-  {complete?<div className="booking-complete panel"><span><Check size={30}/></span><h2>Appointment booked</h2><p>Your appointment is reserved for {selectedSlot?new Date(selectedSlot.starts_at).toLocaleString():"your selected time"}.</p><p><b>Booking reference:</b> {bookingReference}</p><p>{emailQueued?"Your confirmation email is queued. A reminder will follow before your appointment.":"Email delivery is awaiting sender setup. Keep this reference and your appointment time."}</p><Link className="btn btn-primary" to="/infoservice">Return to Service Request</Link></div>:<div className="booking-layout">
-   <section className="booking-calendar-card panel"><div className="booking-section-kicker">01 · SELECT A DATE</div><div className="calendar-head"><div><h2>Choose your day</h2><p>Availability is generated automatically. Times are shown in your local time zone.</p></div><div className="calendar-nav"><button type="button" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()-1,1))} aria-label="Previous month">‹</button><button type="button" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()+1,1))} aria-label="Next month">›</button></div></div><div className="calendar-month">{month.toLocaleDateString(undefined,{month:"long",year:"numeric"})}</div><div className="calendar-grid">{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=><b key={d}>{d}</b>)}{Array.from({length:offset},(_,i)=><span className="calendar-empty" key={"e"+i}/>)}{Array.from({length:days},(_,i)=>{const date=new Date(month.getFullYear(),month.getMonth(),i+1),key=localDateKey(date),weekday=date.getDay(),available=availableDates.has(key),active=selectedDate===key;return <button type="button" key={key} disabled={!available||date<new Date(new Date().setHours(0,0,0,0))} className={(available?"calendar-day available":"calendar-day")+(active?" selected":"")} onClick={()=>{setSelectedDate(key);setSelectedSlot(null);}}>{i+1}{available&&<i/>}</button>;})}</div><div className="calendar-legend"><span><i/> Available</span><span><i/> Unavailable</span></div>
-   <div className="booking-slots"><div className="booking-section-kicker">02 · SELECT A TIME</div><h3>{selectedDate?new Date(selectedDate+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}):"Available times"}</h3>{!selectedDate?<p>Select a highlighted date to see appointment times.</p>:monthSlots.length?<div className="slot-grid">{monthSlots.map(s=><button type="button" key={s.id} className={selectedSlot?.id===s.id?"slot-option active":"slot-option"} onClick={()=>setSelectedSlot(s)}><Clock3 size={15}/>{new Date(s.starts_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}<small>{s.remaining} spot{s.remaining===1?"":"s"}</small></button>)}</div>:<p>No times are currently available for this date.</p>}</div>
-  </section>
-  <form className="booking-form-card panel" onSubmit={submit} onFocusCapture={()=>{if(formStarted.current)return;formStarted.current=true;window.__lovableEvents?.track?.("project.booking_form_started",{booking_type:type});}}><div className="booking-section-kicker">03 · APPOINTMENT DETAILS</div><h2>What brings you in?</h2><div className="booking-type-grid"><button type="button" className={type==="request_submission"?"booking-type selected":"booking-type"} onClick={()=>setType("request_submission")}><span>FREE VISIT</span><b>Request submission</b><small>Reserve a free in-person appointment to discuss a new request, an existing assignment or a completed report. Submitting a service request online is always available and does not require a meeting.</small><strong>Free</strong></button><button type="button" className={type==="consultation"?"booking-type selected":"booking-type"} onClick={()=>setType("consultation")}><span>PAID SESSION · US${({30:25,60:50,90:75,120:100}[duration])}</span><b>Professional consultation</b><small>A scheduled one-on-one session for discussion, explanations and professional guidance. It does not include research, verification work or document preparation.</small><strong>US${({30:25,60:50,90:75,120:100}[duration])}</strong></button></div>
-  {type==="consultation"&&<div className="consultation-price-box"><div><b>Consultation rate</b><small>US$50 per hour, calculated proportionally by duration · Pay before your appointment is confirmed.</small></div><select value={duration} onChange={e=>setDuration(Number(e.target.value))}><option value={30}>30 minutes · US$25</option><option value={60}>1 hour · US$50</option><option value={90}>90 minutes · US$75</option><option value={120}>2 hours · US$100</option></select><p>Consultation covers conversation and professional guidance only. Research, verification and document preparation are separate, quotation-based Service Request engagements.</p></div>}
-  <div className="booking-section-kicker">04 · MEETING PURPOSE</div><Field label="What would you like this appointment to cover?" required><select value={meetingPurpose} onChange={e=>setMeetingPurpose(e.target.value)}><option>Discuss a new service request</option><option>Discuss an existing request or research assignment</option><option>Review or receive a completed report</option><option>General information and guidance</option></select></Field><Field label="Existing request / report reference (optional)" hint="Add this if the appointment concerns a request or report you have already submitted."><input value={relatedRequestReference} onChange={e=>setRelatedRequestReference(e.target.value)} placeholder="AGBI-… or your request reference"/></Field><div className="booking-section-kicker">05 · YOUR DETAILS</div><div className="booking-fields"><Field label="Full name" required><input value={name} onChange={e=>setName(e.target.value)} required autoComplete="name" placeholder="Your full name"/></Field><Field label="Email address" required><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email" placeholder="you@example.com"/></Field><Field label="Phone number" required><input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} required placeholder="+233 ..."/></Field></div>
-  <Field label="Service area" required><select value={category} onChange={e=>{setCategory(e.target.value);setRequestType("");setProductCategory("");}}>{categories.map(c=><option key={c.value} value={c.value}>{c.title}</option>)}</select></Field><Field label="Service required" required><select value={requestType} onChange={e=>setRequestType(e.target.value)} required><option value="">Select a service</option>{types.map(t=><option key={t}>{t}</option>)}</select></Field>{category==="trade_supplier_verification"&&<Field label="Product or supply category" required><select value={productCategory} onChange={e=>setProductCategory(e.target.value)} required><option value="">Select a product category</option>{tradeProductCategories.map(x=><option key={x}>{x}</option>)}</select></Field>}
-  <Field label={type==="consultation"?"What would you like to discuss?":"Briefly describe the request you intend to submit"} required><textarea rows={4} minLength={10} maxLength={2500} value={description} onChange={e=>setDescription(e.target.value)} required placeholder="Give our representative a short overview so we can prepare for your meeting."/></Field><Field label="Additional information (optional)"><textarea rows={2} value={extra} onChange={e=>setExtra(e.target.value)} placeholder="Anything else we should know?"/></Field>
-  <div className="booking-summary"><div><span>Service requested</span><b>{requestType||"Select a service"}</b></div><div><span>Appointment</span><b>{type==="consultation"?"Professional consultation":"Free appointment"}</b></div><div><span>Meeting purpose</span><b>{meetingPurpose}</b></div><div><span>Selected time</span><b>{selectedSlot?new Date(selectedSlot.starts_at).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"Choose a date and time"}</b></div><div><span>Total due</span><b>{type==="consultation"?"US$"+({30:25,60:50,90:75,120:100}[duration]).toFixed(2):"Free"}</b></div></div>
-  <Button type="submit" disabled={busy||!selectedSlot}>{busy?<><LoaderCircle className="spin"/> Processing</>:type==="consultation"?"Continue to secure payment":"Confirm free appointment"} </Button><p className="booking-secure-note"><LockKeyhole size={14}/> Consultation bookings are confirmed only after Paystack verifies payment. Free request-submission visits do not require payment.</p></form>
- </div>}
- </div></div>;
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppShell />
+    </BrowserRouter>
+  );
 }
-
-function AuthPage({mode,setNotice}:{mode:"login"|"signup";setNotice:(n:Notice)=>void}){
- const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[name,setName]=useState("");const [show,setShow]=useState(false);
- async function submit(e:React.FormEvent){e.preventDefault();setNotice({kind:"info",text:"User account access is not activated yet. Sign-in and account creation are not enabled in this account configuration yet."});}
- return <div className="auth-page"><div className="auth-card"><Brand/><div className="auth-heading"><div className="eyebrow">{mode==="login"?"WELCOME BACK":"CREATE YOUR ACCOUNT"}</div><h1>{mode==="login"?"Sign in to continue.":"Create your account."}</h1><p>{mode==="login"?"Access your requests, reports and service updates.":"Access your registered account."}</p></div><form onSubmit={submit} className="auth-form">{mode==="signup"&&<Field label="Full name" required><input value={name} onChange={e=>setName(e.target.value)} required autoComplete="name" placeholder="Your full name"/></Field>}<Field label="Email address" required><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email" placeholder="you@example.com"/></Field><Field label="Password" required><div className="password-wrap"><input type={show?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} required minLength={8} autoComplete={mode==="login"?"current-password":"new-password"} placeholder="At least 8 characters"/><button type="button" onClick={()=>setShow(!show)}>{show?"Hide":"Show"}</button></div></Field><Button type="submit">{mode==="login"?"Sign in":"Create account"}</Button></form>{mode==="login"&&<p className="auth-switch"><Link to="/forgot-password">Forgot your password?</Link></p>}<p className="auth-switch">{mode==="login"?"New here?":"Already have an account?"} <Link to={mode==="login"?"/signup":"/login"}>{mode==="login"?"Create Account":"Sign in"}</Link></p><p className="auth-privacy"><LockKeyhole size={13}/> Your account information is protected.</p></div></div>
-}
-function ForgotPassword({setNotice}:{setNotice:(n:Notice)=>void}){const [email,setEmail]=useState("");const [loading,setLoading]=useState(false);const [sent,setSent]=useState(false);async function submit(e:React.FormEvent){e.preventDefault();setNotice({kind:"info",text:"Account recovery will be activated together with user sign-in and registration."});}return <div className="auth-page"><div className="auth-card"><Brand/><div className="auth-heading"><div className="eyebrow">ACCOUNT RECOVERY</div><h1>Reset your password.</h1><p>Enter the email address associated with your account.</p></div>{sent?<div className="success-state"><span><Check/></span><h2>Check your email</h2><p>Follow the secure link to choose a new password.</p><Link to="/login" className="btn btn-primary">Back to sign in</Link></div>:<form className="auth-form" onSubmit={submit}><Field label="Email address" required><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required placeholder="you@example.com"/></Field><Button type="submit" disabled={loading}>{loading?<><LoaderCircle className="spin"/> Sending</>:"Send reset link"}</Button></form>}<p className="auth-switch"><Link to="/login">Return to sign in</Link></p></div></div>}
-function ResetPassword({setUser,setNotice}:{setUser:(u:any)=>void;setNotice:(n:Notice)=>void}){const nav=useNavigate();const [password,setPassword]=useState(""),[confirm,setConfirm]=useState(""),[loading,setLoading]=useState(false);async function submit(e:React.FormEvent){e.preventDefault();setNotice({kind:"info",text:"Password updates will be activated together with user sign-in and registration."});}return <div className="auth-page"><div className="auth-card"><Brand/><div className="auth-heading"><div className="eyebrow">SECURE ACCOUNT UPDATE</div><h1>Choose a new password.</h1><p>Set a new password for your Info Solutions account.</p></div><form className="auth-form" onSubmit={submit}><Field label="New password" required><input type="password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} required/></Field><Field label="Confirm new password" required><input type="password" minLength={8} value={confirm} onChange={e=>setConfirm(e.target.value)} required/></Field><Button type="submit" disabled={loading}>{loading?<><LoaderCircle className="spin"/> Updating</>:"Update password"}</Button></form></div></div>}
-function Workspace({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}){
- const [discovery,setDiscovery]=useState<any[]>([]),[services,setServices]=useState<any[]>([]),[reports,setReports]=useState<any[]>([]),[invoices,setInvoices]=useState<any[]>([]),[purchases,setPurchases]=useState<any[]>([]),[openedProduct,setOpenedProduct]=useState<any>(null),[opening,setOpening]=useState<string|null>(null),[loading,setLoading]=useState(true);
- async function load(){if(!user)return;setLoading(true);try{const q=`select=*&user_id=eq.${user.id}&order=created_at.desc`;const [d,s,r,i,p]=await Promise.all([backend.table("discovery_runs",q),backend.table("infoservice_requests",q),backend.table("reports",q),backend.table("invoices",q),backend.table("information_product_orders","select=*,information_products(id,title,description,delivery_format)&user_id=eq."+user.id+"&order=created_at.desc")]);setDiscovery(d);setServices(s);setReports(r);setInvoices(i);setPurchases(p);}catch(e:any){setNotice({kind:"error",text:e.message||"Could not load your workspace."});}finally{setLoading(false);}}
- useEffect(()=>{load();},[user?.id]);
- async function openPurchasedProduct(productId:string){setOpening(productId);try{const result=await backend.invoke<any>("information-product-access",{product_id:productId});setOpenedProduct(result.product);setNotice({kind:"success",text:"Purchased information is now available in your dashboard."});}catch(e:any){setNotice({kind:"error",text:e.message||"Could not access purchased information."});}finally{setOpening(null);}}
- return <div className="page-wrap"><div className="container"><div className="workspace-head"><div><div className="eyebrow">YOUR ACCOUNT</div><h1>Customer Dashboard</h1><p>Welcome back{user?.user_metadata?.full_name?", "+user.user_metadata.full_name:""}. Access purchased information, track commissioned research, review invoices and manage your account.</p></div><Link className="btn btn-primary" to="/platform?tab=service-request">New Service Request </Link></div>{loading?<div className="loading"><LoaderCircle className="spin"/> Loading your workspace…</div>:<><div className="workspace-section"><div className="section-row"><h2>Purchased Information</h2><Link to="/platform">Information Directory </Link></div>{purchases.filter(x=>x.payment_status==="paid").length?<div className="report-list">{purchases.filter(x=>x.payment_status==="paid").map(x=><article className="report-card report-card-full" key={x.id}><div className="report-card-head"><PackageCheck/><div><b>{x.information_products?.title||"Purchased information product"}</b><small>Payment confirmed · {x.currency} {Number(x.amount).toFixed(2)} · {x.paid_at?new Date(x.paid_at).toLocaleDateString():""}</small><p>{x.information_products?.description||"Your purchased information is available to your account."}</p></div></div><button className="btn btn-primary btn-small" onClick={()=>openPurchasedProduct(x.product_id)} disabled={opening===x.product_id}>{opening===x.product_id?"Loading information…":"Access Purchased Information"}</button></article>)}</div>:<div className="empty-state"><PackageCheck size={22}/><p>Your paid information products will appear here after Stripe confirms payment.</p></div>}{openedProduct&&<article className="panel mt-4"><div className="section-row"><h3>{openedProduct.title}</h3><button className="btn btn-secondary btn-small" onClick={()=>setOpenedProduct(null)}>Close</button></div><p>{openedProduct.description}</p><div className="report-body mt-4">{typeof openedProduct.content==="string"?openedProduct.content:<pre className="whitespace-pre-wrap text-sm">{JSON.stringify(openedProduct.content,null,2)}</pre>}</div></article>}</div><div className="workspace-section"><div className="section-row"><h2>My Information</h2><Link to="/platform">Information Directory </Link></div><DiscoveryRunTable items={discovery}/></div><div className="workspace-section"><div className="section-row"><h2>My Service Requests</h2><Link to="/platform?tab=service-request">Submit another request </Link></div><RequestTable items={services} kind="service"/></div><div className="workspace-section"><div className="section-row"><h2>Payments & Transactions</h2></div><InvoiceList invoices={invoices}/></div><div className="workspace-section"><div className="section-row"><h2>My reports</h2><Link to="/reports">View all </Link></div><ReportList reports={reports}/></div></>}</div></div>
-}
-function Status({value}:{value:string}){const v=(value||"submitted").toLowerCase().replaceAll("_"," ");return <span className={`status status-${v.replaceAll(" ","-")}`}>{v}</span>}
-function RequestTable({items,kind}:{items:any[];kind:string}){if(!items.length)return <div className="empty-state"><FileSearch size={22}/><p>No {kind==="discovery"?"self-service":"service"} requests yet.</p></div>;return <div className="table-wrap"><table><thead><tr><th>Request</th><th>Submitted</th><th>Status</th></tr></thead><tbody>{items.map(x=><tr key={x.id}><td><b>{kind==="discovery"?(x.question||"Information request").slice(0,90):x.category?.replaceAll("_"," ")}</b><small>{kind==="discovery"?x.category?.replaceAll("_"," "):x.request_details?.slice(0,100)}</small>{kind==="discovery"&&x.preview_text&&<small className="customer-preview">Preview: {x.preview_text}</small>}</td><td>{x.created_at?new Date(x.created_at).toLocaleDateString():"—"}</td><td><Status value={x.status}/></td></tr>)}</tbody></table></div>}
-function DiscoveryRunTable({items}:{items:any[]}){if(!items.length)return <div className="empty-state"><Compass size={22}/><p>Your completed information discoveries will appear here.</p></div>;return <div className="report-list">{items.map(x=><article className="report-card report-card-full" key={x.id}><div className="report-card-head"><Compass/><div><b>{x.title||x.question||"Information discovery"}</b><small>{x.created_at?new Date(x.created_at).toLocaleDateString():""} · {x.payment_status==="paid"?"Full report unlocked":"Review available"}</small></div></div><p>{x.preview?.summary||"Your discovery review is ready."}</p><div className="section-row"><span className="status">{x.currency||"GHS"} {x.price==null?"Price shown at unlock":Number(x.price).toFixed(2)}</span><Link className="text-link" to={`/discover?run=${x.id}`}>Open discovery </Link></div></article>)}</div>}
-function InvoiceList({invoices}:{invoices:any[]}){if(!invoices.length)return <div className="empty-state"><WalletCards size={22}/><p>Invoices will appear here when a quotation is approved and issued.</p></div>;return <div className="table-wrap"><table><thead><tr><th>Invoice</th><th>Amount</th><th>Status</th><th>Issued</th></tr></thead><tbody>{invoices.map(x=><tr key={x.id}><td><b>{x.invoice_number}</b><small>{x.description}</small></td><td><b>{x.currency} {Number(x.amount).toFixed(2)}</b></td><td><Status value={x.status}/></td><td>{x.created_at?new Date(x.created_at).toLocaleDateString():"—"}</td></tr>)}</tbody></table></div>}
-function ReportList({reports}:{reports:any[]}){const ready=reports.filter(r=>r.status==="released");if(!ready.length)return <div className="empty-state"><FileText size={22}/><p>Your completed reports will appear here when they are released.</p></div>;return <div className="report-list">{ready.map(r=><article className="report-card report-card-full" key={r.id}><div className="report-card-head"><FileText/><div><b>{r.title||"Information report"}</b><small>{r.created_at?new Date(r.created_at).toLocaleDateString():""}{r.verification_status?" · "+r.verification_status.replaceAll("_"," "):""}</small></div></div>{r.summary&&<p>{r.summary}</p>}{r.methodology&&<p><b>Methodology:</b> {r.methodology}</p>}{r.limitations&&<p><b>Limitations:</b> {r.limitations}</p>}{r.report_content?.body&&<details><summary>Read report</summary><div className="report-body">{r.report_content.body}</div></details>}{r.storage_path?<span className="report-file-note">A document file is attached to this report.</span>:null}</article>)}</div>}
-function Reports({user,setNotice}:{user:any;setNotice:(n:Notice)=>void}){const [reports,setReports]=useState<any[]>([]);useEffect(()=>{if(user)backend.table("reports",`select=*&user_id=eq.${user.id}&status=eq.released&order=created_at.desc`).then(setReports).catch(e=>setNotice({kind:"error",text:e.message}));},[user?.id]);return <div className="page-wrap"><div className="container"><PageIntro eyebrow="YOUR DELIVERABLES" title="My reports" desc="Access the reports and deliverables that have been completed and released to your account."/><ReportList reports={reports}/></div></div>}
-function HowItWorks(){return <div className="page-wrap"><div className="container"><PageIntro eyebrow="A CLEAR PROCESS" title="From question to useful information." desc="Use Self-Service to explore available business intelligence. Use Service Request for specialised research, verification, sourcing support or appointments."/><div className="how-grid">{[{n:"01",t:"Tell us what you need",d:"Explore the published directory, or submit a Service Request from the same platform."},{n:"02",t:"Assessment and scope",d:"The request is reviewed to determine the information required, evidence available and appropriate deliverable."},{n:"03",t:"Review the proposal",d:"Review available information or receive an individual scope and quotation for specialised work."},{n:"04",t:"Payment and delivery",d:"Purchased information and completed service deliverables are made available through your workspace."}].map(x=><div className="how-card" key={x.n}><b>{x.n}</b><h3>{x.t}</h3><p>{x.d}</p></div>)}</div><div className="note-box"><ShieldCheck/><p>Verification findings are described according to available evidence. A result may be confirmed, contradicted, unverified, inconclusive or require further confirmation.</p></div></div></div>}
-function About(){return <div className="page-wrap"><div className="container narrow"><PageIntro eyebrow="ABOUT THE PLATFORM" title="Information, made useful." desc="Info Solutions is a service platform by Amineva Global, built to help individuals and organisations discover, assess, verify and use relevant information."/><div className="prose"><h2>Our approach</h2><p>We start with the question that needs answering. We identify the relevant information, consider its context and reliability, organize the findings and make clear what the evidence supports.</p><p>Where additional expertise or direct engagement is needed, Service Request provides a route to tailored professional support.</p><h2>Clarity and evidence</h2><p>We distinguish between established facts, supported findings, claims that are contradicted, and matters that remain uncertain. We do not present an unverified claim as a confirmed fact.</p></div></div></div>}
-function Contact(){return <div className="page-wrap"><div className="container narrow"><PageIntro eyebrow="GET IN TOUCH" title="Talk to our team." desc="For general enquiries about Info Solutions, partnerships or support, contact the Amineva Global team."/><div className="panel contact-panel"><div className="service-icon"><MessageCircle/></div><h2>How can we help?</h2><p>Use the platform directory for available business intelligence. For specialised research, verification or sourcing support, submit a Service Request or book an appointment.</p><div className="contact-links"><Link className="btn btn-primary" to="/login">Get Started </Link><Link className="btn btn-secondary" to="/platform?tab=service-request">Service Request </Link></div></div></div></div>}
-function RequireUser({user,children}:{user:any;children:React.ReactNode}){const loc=useLocation();if(AUTH_ENABLED&&!user&&!isTemporaryPublicRoute(loc.pathname))return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname+loc.search)}`} replace/>;return <>{children}</> }
-function AuthModal({setUser,setNotice}:{setUser:(u:any)=>void;setNotice:(n:Notice)=>void}){const [mode,setMode]=useState<"login"|"signup">("login"),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[name,setName]=useState(""),[busy,setBusy]=useState(false);const loc=useLocation(),nav=useNavigate();async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);try{const r=mode==="signup"?await backend.signUp(email,password,name):await backend.signIn(email,password);if(!r.access_token){setNotice({kind:"success",text:"Account created. Check your email to confirm, then sign in."});setMode("login");return;}setUser(r.user);setNotice({kind:"success",text:"You are signed in."});nav("/platform",{replace:true});}catch(err:any){setNotice({kind:"error",text:err.message||"Authentication failed."});}finally{setBusy(false);}}return <div className="modal-backdrop auth-backdrop" role="dialog" aria-modal="true"><div className="auth-modal"><div className="auth-modal-head"><Brand/><h2>{mode==="login"?"Welcome back":"Create your account"}</h2></div><form className="auth-form" onSubmit={submit}>{mode==="signup"&&<Field label="Full name" required><input value={name} onChange={e=>setName(e.target.value)} required autoComplete="name"/></Field>}<Field label="Email address" required><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/></Field><Field label="Password" required><input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required autoComplete={mode==="login"?"current-password":"new-password"}/></Field><Button type="submit" disabled={busy}>{busy?<LoaderCircle className="spin"/>:mode==="login"?"Sign in":"Create account"}</Button></form><p className="auth-switch">{mode==="login"?"New here?":"Already registered?"} <button type="button" onClick={()=>setMode(mode==="login"?"signup":"login")}>{mode==="login"?"Create account":"Sign in"}</button></p></div></div>}
-function AccessGate({user,children,setUser,setNotice}:{user:any;children:React.ReactNode;setUser:(u:any)=>void;setNotice:(n:Notice)=>void}){return !AUTH_ENABLED||user?<>{children}</>:<AuthModal setUser={setUser} setNotice={setNotice}/>}
-function AppShell(){const location=useLocation();const [user,setUser]=useState<any>(null),[notice,setNotice]=useState<Notice|null>(null),[boot,setBoot]=useState(true);useEffect(()=>{backend.user().then(setUser).catch(()=>setUser(null)).finally(()=>setBoot(false));},[]);const set=(n:Notice)=>{setNotice(n);window.scrollTo({top:0,behavior:"smooth"});};if(boot)return <div className="boot-screen"><div className="brand-mark"><Compass/></div><span>Info Solutions</span></div>;const isSystemManager=location.pathname==="/admin";return <>{!isSystemManager&&<Header/>}<NoticeBar notice={notice} clear={()=>setNotice(null)}/><Routes><Route path="/" element={<Home/>}/><Route path="/platform" element={<AccessGate user={user} setUser={setUser} setNotice={set}><Platform user={user} setUser={setUser} setNotice={set}/></AccessGate>}/><Route path="/discover" element={<Navigate to="/platform" replace/>}/><Route path="/infoservice" element={<Navigate to="/platform?tab=service-request" replace/>}/><Route path="/booking" element={<Navigate to="/platform?tab=service-request&mode=appointment" replace/>}/><Route path="/login" element={AUTH_ENABLED?<AuthModal setUser={setUser} setNotice={set}/>:<Navigate to="/platform" replace/>}/><Route path="/signup" element={AUTH_ENABLED?<AuthModal setUser={setUser} setNotice={set}/>:<Navigate to="/platform" replace/>}/><Route path="/forgot-password" element={<ForgotPassword setNotice={set}/>}/><Route path="/reset-password" element={<ResetPassword setUser={setUser} setNotice={set}/>}/><Route path="/workspace" element={<RequireUser user={user}><Workspace user={user} setNotice={set}/></RequireUser>}/><Route path="/reports" element={<RequireUser user={user}><Reports user={user} setNotice={set}/></RequireUser>}/><Route path="/admin" element={<AdminDashboard setNotice={set}/>}/><Route path="*" element={<div className="page-wrap"><div className="container"><div className="empty-state large"><h2>Page not found</h2><Link to="/" className="btn btn-primary">Return home</Link></div></div></div>}/></Routes>{!isSystemManager&&<Footer/>}</>}
-export default function App(){return <BrowserRouter><AppShell/></BrowserRouter>}

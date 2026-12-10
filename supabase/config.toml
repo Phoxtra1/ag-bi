@@ -17,3 +17,12 @@ verify_jwt = false
 
 [functions.stripe-information-products]
 verify_jwt = false
+
+[functions.information-product-checkout]
+verify_jwt = false
+
+[functions.information-product-access]
+verify_jwt = false
+
+[functions.invoice-checkout]
+verify_jwt = false

@@ -1,54 +1,1482 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, CalendarDays, ClipboardList, Database, FileText, Mail, PackageCheck, RefreshCw, Search, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  Activity,
+  CalendarDays,
+  ClipboardList,
+  Compass,
+  Database,
+  FileText,
+  KeyRound,
+  Lock,
+  Mail,
+  PackageCheck,
+  RefreshCw,
+  Search,
+  Settings,
+  ShieldCheck,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { adminApi } from "@/lib/backend";
+import { Input } from "@/components/ui/input";
+import { adminApi, backend } from "@/lib/backend";
 import IntelligenceManager from "@/components/admin/IntelligenceManager";
 import ProductManager from "@/components/admin/ProductManager";
 
-type Props={setNotice:(n:{kind:"success"|"error"|"info";text:string})=>void};
-type Tab="overview"|"intelligence"|"products"|"requests"|"appointments"|"quotations"|"payments"|"reports"|"clients"|"settings";
-const nav:{id:Tab;label:string;icon:any}[]=[{id:"overview",label:"Overview",icon:Activity},{id:"intelligence",label:"Information & Data",icon:Database},{id:"products",label:"Information Products",icon:PackageCheck},{id:"requests",label:"Service Requests",icon:ClipboardList},{id:"appointments",label:"Appointments",icon:CalendarDays},{id:"quotations",label:"Quotations & invoices",icon:FileText},{id:"payments",label:"Payments",icon:Wallet},{id:"reports",label:"Research & reports",icon:Search},{id:"clients",label:"Clients",icon:Users},{id:"settings",label:"Platform settings",icon:Settings}];
-const statuses=["submitted","under_review","awaiting_customer","quoted","approved","in_progress","awaiting_payment","paid","completed","released","declined","cancelled"];
-const nice=(s:any)=>String(s||"—").replaceAll("_"," ");
-const when=(s:any)=>s?new Date(s).toLocaleString():"—";
-const cash=(n:any,c="GHS")=>new Intl.NumberFormat(undefined,{style:"currency",currency:c||"GHS"}).format(Number(n||0));
-export default function AdminDashboard({setNotice}:Props){const [role,setRole]=useState<string|null>(null),[tab,setTab]=useState<Tab>("overview"),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[loadError,setLoadError]=useState("");
- const [requests,setRequests]=useState<any[]>([]),[appointments,setAppointments]=useState<any[]>([]),[slots,setSlots]=useState<any[]>([]),[invoices,setInvoices]=useState<any[]>([]),[payments,setPayments]=useState<any[]>([]),[reports,setReports]=useState<any[]>([]),[profiles,setProfiles]=useState<any[]>([]);
- const [selected,setSelected]=useState<any>(null),[filter,setFilter]=useState("all"),[search,setSearch]=useState(""),[attachments,setAttachments]=useState<any[]>([]);
- const [requestStatus,setRequestStatus]=useState("submitted"),[notes,setNotes]=useState(""),[amount,setAmount]=useState(""),[currency,setCurrency]=useState("GHS"),[description,setDescription]=useState("Research, verification and agreed report deliverables"),[terms,setTerms]=useState("Payment terms as agreed in this quotation.");
- const [reportTitle,setReportTitle]=useState(""),[reportSummary,setReportSummary]=useState(""),[reportBody,setReportBody]=useState(""),[methodology,setMethodology]=useState(""),[limitations,setLimitations]=useState(""),[verification,setVerification]=useState("unverified"),[reportStatus,setReportStatus]=useState("draft");
- const load=useCallback(async()=>{setLoading(true);setLoadError("");try{await adminApi.authorize();setRole("System Manager");const [a,b,c,d,e,f,g]=await Promise.all([adminApi.table<any>("infoservice_requests","select=*&order=created_at.desc&limit=300"),adminApi.table<any>("appointments","select=*&order=created_at.desc&limit=300"),adminApi.table<any>("appointment_slots","select=*&order=starts_at.asc&limit=500"),adminApi.table<any>("invoices","select=*&order=created_at.desc&limit=300"),adminApi.table<any>("payment_records","select=*&order=created_at.desc&limit=300"),adminApi.table<any>("reports","select=*&order=created_at.desc&limit=300"),adminApi.table<any>("profiles","select=*&order=created_at.desc&limit=500")]);setRequests(a);setAppointments(b);setSlots(c);setInvoices(d);setPayments(e);setReports(f);setProfiles(g);}catch(e:any){const message=e.message||"Could not load dashboard data.";setLoadError(message);setNotice({kind:"error",text:message});}finally{setLoading(false);}},[setNotice]);
- useEffect(()=>{void load();},[load]);
- const active=requests.filter(x=>!["completed","released","declined","cancelled"].includes(x.status));
- const outstanding=invoices.filter(x=>["draft","issued","overdue"].includes(x.status));
- const selectedInvoice=selected?invoices.find(x=>x.infoservice_request_id===selected.id):null;
- const visible=requests.filter(x=>(filter==="all"||x.category===filter)&&[x.full_name,x.email,x.request_summary,x.request_type,x.request_details].join(" ").toLowerCase().includes(search.toLowerCase()));
- const clients=useMemo(()=>{const m=new Map<string,any>();requests.forEach(r=>{const k=(r.email||r.user_id||r.id).toLowerCase();const x=m.get(k)||{id:k,name:r.full_name||"Client",email:r.email||"",count:0,last:r.created_at};x.count++;if(new Date(r.created_at)>new Date(x.last))x.last=r.created_at;m.set(k,x);});profiles.forEach(p=>{const k=(p.email||p.id||"").toLowerCase();if(k){const x=m.get(k)||{id:k,name:p.full_name||"Account holder",email:p.email||"",count:0,last:p.created_at};x.name=p.full_name||x.name;m.set(k,x);}});return [...m.values()].sort((a,b)=>new Date(b.last||0).getTime()-new Date(a.last||0).getTime());},[requests,profiles]);
- async function choose(r:any){setSelected(r);setRequestStatus(r.status||"submitted");setNotes(r.assessment_notes||"");setAmount(r.quoted_amount==null?"":String(r.quoted_amount));setCurrency(r.currency||"GHS");setAttachments([]);try{const rows=await adminApi.table<any>("infoservice_attachments",`select=*&request_id=eq.${r.id}&order=created_at.asc`);setAttachments(await Promise.all(rows.map(async(x:any)=>({...x,url:await adminApi.sign(x.storage_path)}))));}catch{setAttachments([]);}}
- async function saveAssessment(){if(!selected)return;setBusy(true);try{await adminApi.update("infoservice_requests",`id=eq.${selected.id}`,{status:requestStatus,assessment_notes:notes||null,quoted_amount:amount?Number(amount):null,currency,reviewed_by:null,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()});setNotice({kind:"success",text:"Request assessment saved."});await load();setSelected({...selected,status:requestStatus,assessment_notes:notes});}catch(e:any){setNotice({kind:"error",text:e.message});}finally{setBusy(false);}}
- async function createQuote(){if(!selected||!amount||Number(amount)<=0){setNotice({kind:"error",text:"Enter a quotation amount greater than zero."});return;}if(selectedInvoice){setNotice({kind:"error",text:"A quotation or invoice already exists for this request."});return;}setBusy(true);try{const [created]=await adminApi.insert<any>("invoices",{user_id:selected.user_id||null,customer_email:selected.email,customer_name:selected.full_name,invoice_number:"AGIS-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,5).toUpperCase(),description,amount:Number(amount),currency,status:"draft",document_type:"quotation",terms,infoservice_request_id:selected.id,created_by:null});await adminApi.update("infoservice_requests",`id=eq.${selected.id}`,{status:"quoted",quoted_amount:Number(amount),currency});setInvoices(p=>[created,...p]);setSelected({...selected,status:"quoted"});setNotice({kind:"success",text:"Quotation saved as a draft."});}catch(e:any){setNotice({kind:"error",text:e.message||"Could not create quotation."});}finally{setBusy(false);}}
- async function sendDoc(i:any){setBusy(true);try{await adminApi.send({invoice_id:i.id,subject:`${i.document_type==="invoice"?"Invoice":"Quotation"} ${i.invoice_number} — Amineva Global`,body:`Dear ${i.customer_name||"Client"},\n\nReference: ${i.invoice_number}\nDescription: ${i.description}\nAmount: ${cash(i.amount,i.currency)}\nTerms: ${i.terms||"As agreed."}\n\nAmineva Global — Info Solutions`});setNotice({kind:"success",text:"Document email sent and recorded."});await load();}catch(e:any){setNotice({kind:"error",text:e.message||"Email could not be sent. Check Resend configuration."});}finally{setBusy(false);}}
- async function issueInvoice(i:any){setBusy(true);try{await adminApi.update("invoices",`id=eq.${i.id}`,{document_type:"invoice",status:"issued",due_at:new Date(Date.now()+14*86400000).toISOString(),updated_at:new Date().toISOString()});setInvoices(p=>p.map(x=>x.id===i.id?{...x,document_type:"invoice",status:"issued"}:x));setNotice({kind:"success",text:"Quotation converted to an issued invoice."});}catch(e:any){setNotice({kind:"error",text:e.message});}finally{setBusy(false);}}
- async function pay(i:any){const ref=window.prompt("Enter the verified bank, mobile-money or payment reference. Leave blank only if payment was independently verified.");if(ref===null)return;setBusy(true);try{await adminApi.confirmPayment(i.id,ref.trim()||`MANUAL-${i.id}-${Date.now()}`);setNotice({kind:"success",text:"Payment recorded against the invoice."});await load();}catch(e:any){setNotice({kind:"error",text:e.message});}finally{setBusy(false);}}
- async function saveReport(){if(!selected||!reportTitle.trim()||!reportBody.trim()){setNotice({kind:"error",text:"Select a request and complete the report title and content."});return;}if(!selected.user_id){setNotice({kind:"error",text:"This guest request is not linked to a customer account. Link the client to an account before releasing a workspace report."});return;}if(reportStatus==="released"&&selectedInvoice&&selectedInvoice.status!=="paid"){setNotice({kind:"error",text:"The linked invoice must be paid before report release."});return;}setBusy(true);try{await adminApi.insert("reports",{user_id:selected.user_id,title:reportTitle,summary:reportSummary||null,report_content:{body:reportBody},status:reportStatus,verification_status:verification,methodology:methodology||null,limitations:limitations||null,created_by:null,released_at:reportStatus==="released"?new Date().toISOString():null,infoservice_request_id:selected.id,invoice_id:selectedInvoice?.id||null});if(reportStatus==="released")await adminApi.update("infoservice_requests",`id=eq.${selected.id}`,{status:"released"});setNotice({kind:"success",text:reportStatus==="released"?"Report released to the client's workspace.":"Report saved for review."});setReportTitle("");setReportSummary("");setReportBody("");setMethodology("");setLimitations("");await load();}catch(e:any){setNotice({kind:"error",text:e.message||"Could not save report."});}finally{setBusy(false);}}
- async function updateAppointment(a:any,status:string){setBusy(true);try{await adminApi.update("appointments",`id=eq.${a.id}`,{status,updated_at:new Date().toISOString()});setAppointments(p=>p.map(x=>x.id===a.id?{...x,status}:x));setNotice({kind:"success",text:"Appointment status updated."});}catch(e:any){setNotice({kind:"error",text:e.message});}finally{setBusy(false);}}
- if(loading)return <div className="min-h-screen grid place-items-center"><div className="text-center"><div className="animate-spin mx-auto mb-3 h-7 w-7 rounded-full border-2 border-current border-t-transparent"/><p>Loading System Manager…</p></div></div>;
- if(loadError)return <div className="min-h-screen grid place-items-center p-6"><Card className="w-full max-w-lg"><CardHeader><CardTitle>System Manager could not load</CardTitle><CardDescription>{loadError}</CardDescription></CardHeader><CardContent><p className="mb-4 text-sm text-muted-foreground">Check the Amineva Console session, System Manager permissions and connected application backend, then retry.</p><Button onClick={()=>void load()}>Retry</Button></CardContent></Card></div>;
- if(role!=="System Manager")return <div className="min-h-screen grid place-items-center p-6"><Card className="w-full max-w-lg"><CardHeader><CardTitle>System Manager</CardTitle><CardDescription>Access is managed centrally through Amineva Global Suite. Open this application from the Amineva Console using your authorised account. No separate System Manager code is required.</CardDescription></CardHeader></Card></div>;
- const metric=(title:string,value:any,sub:string,Icon:any)=><Card><CardContent className="p-5"><div className="flex justify-between text-sm text-muted-foreground"><span>{title}</span><Icon size={18}/></div><div className="mt-2 text-3xl font-semibold">{value}</div><p className="mt-1 text-xs text-muted-foreground">{sub}</p></CardContent></Card>;
- return <div className="min-h-screen bg-background"><header className="border-b bg-card"><div className="mx-auto max-w-[1500px] px-4 py-5 flex flex-wrap justify-between items-center gap-3"><div className="flex items-center gap-3"><ShieldCheck className="h-8 w-8 text-primary"/><div><h1 className="text-2xl font-bold">System Manager</h1><p className="text-sm text-muted-foreground">Amineva Global · Public directory, customer portal and intelligence operations</p></div></div><div className="flex gap-2 items-center"><Badge variant="outline">{role}</Badge><Button variant="outline" onClick={()=>void load()}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button></div></div></header>
- <div className="mx-auto max-w-[1500px] p-4 py-6 grid gap-6 lg:grid-cols-[245px_minmax(0,1fr)]"><aside className="rounded-lg border bg-card p-3 h-fit"><p className="px-3 py-2 text-xs uppercase text-muted-foreground">System Manager · Operations</p>{nav.map(n=>{const I=n.icon;return <button key={n.id} onClick={()=>setTab(n.id)} className={`w-full flex items-center gap-3 rounded-md px-3 py-3 text-left text-sm ${tab===n.id?"bg-primary/10 text-primary font-semibold":"hover:bg-muted"}`}><I size={17}/>{n.label}</button>})}</aside>
- <main className="min-w-0 space-y-5">
- {tab==="intelligence"&&<IntelligenceManager setNotice={setNotice}/>}{tab==="products"&&<ProductManager setNotice={setNotice}/>}
- {tab==="overview"&&<><div><h2 className="text-xl font-semibold">System Manager overview</h2><p className="text-sm text-muted-foreground">Live totals from stored platform records. No placeholder metrics.</p></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{metric("Client requests",requests.length,"All recorded requests",ClipboardList)}{metric("Active assignments",active.length,"Open or in progress",Activity)}{metric("Appointments",appointments.length,"All bookings",CalendarDays)}{metric("Outstanding documents",outstanding.length,"Draft, issued or overdue",Wallet)}</div><div className="grid gap-4 xl:grid-cols-2"><Card><CardHeader><CardTitle>Recent requests</CardTitle></CardHeader><CardContent className="space-y-2">{requests.slice(0,6).map(r=><button key={r.id} onClick={()=>{void choose(r);setTab("requests");}} className="w-full border-b pb-2 text-left flex justify-between gap-2"><span><b>{r.request_summary||r.request_type||nice(r.category)}</b><small className="block text-muted-foreground">{r.full_name} · {when(r.created_at)}</small></span><Badge>{nice(r.status)}</Badge></button>)}{!requests.length&&<p className="text-sm text-muted-foreground">No requests received.</p>}</CardContent></Card><Card><CardHeader><CardTitle>Recent appointments</CardTitle></CardHeader><CardContent className="space-y-2">{appointments.slice(0,6).map(a=><div key={a.id} className="border-b pb-2 flex justify-between gap-2"><span><b>{a.full_name}</b><small className="block text-muted-foreground">{when(slots.find(s=>s.id===a.slot_id)?.starts_at)} · {nice(a.booking_type)}</small></span><Badge>{nice(a.status)}</Badge></div>)}{!appointments.length&&<p className="text-sm text-muted-foreground">No appointments booked.</p>}</CardContent></Card></div></>}
- {tab==="requests"&&<><div><h2 className="text-xl font-semibold">Client requests</h2><p className="text-sm text-muted-foreground">Trade & Supplier Intelligence and Info & Report Verification.</p></div><div className="flex flex-wrap gap-2"><input className="h-9 rounded border bg-background px-3 text-sm" placeholder="Search clients or requests" value={search} onChange={e=>setSearch(e.target.value)}/><select className="h-9 rounded border bg-background px-2 text-sm" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All services</option><option value="trade_supplier_verification">Trade & Supplier Intelligence</option><option value="info_report_verification">Info & Report Verification</option></select></div><div className="grid gap-4 xl:grid-cols-[minmax(270px,.8fr)_minmax(0,1.2fr)]"><Card><CardHeader><CardTitle>Request queue ({visible.length})</CardTitle></CardHeader><CardContent className="max-h-[75vh] overflow-auto space-y-2">{visible.map(r=><button key={r.id} onClick={()=>void choose(r)} className={`w-full rounded border p-3 text-left ${selected?.id===r.id?"border-primary bg-primary/5":"hover:bg-muted"}`}><div className="flex justify-between gap-2"><b>{r.full_name}</b><Badge>{nice(r.status)}</Badge></div><p className="text-sm">{r.request_summary||r.request_type||nice(r.category)}</p><small className="text-muted-foreground">{r.email} · {when(r.created_at)}</small></button>)}{!visible.length&&<p className="text-sm text-muted-foreground">No matching requests.</p>}</CardContent></Card><Card><CardHeader><CardTitle>{selected?"Request assessment":"Select a request"}</CardTitle><CardDescription>{selected?selected.full_name+" · "+selected.email:"Choose a request to review, quote and manage."}</CardDescription></CardHeader><CardContent>{selected?<div className="space-y-3"><div className="rounded bg-muted p-3"><small>{nice(selected.category)}</small><h3 className="font-semibold">{selected.request_summary||selected.request_type||"Service request"}</h3><p className="whitespace-pre-wrap text-sm mt-2">{selected.request_details}</p><small>Reference: {selected.request_reference||selected.id}</small></div>{selected.ai_brief&&<div className="rounded border p-3 space-y-2"><b className="text-sm">AI-generated request brief</b>{["objective","scope","needed_information","gaps","next_steps"].map(k=>selected.ai_brief[k]&&<div key={k}><small className="font-semibold uppercase text-muted-foreground">{k.replaceAll("_"," ")}</small><p className="whitespace-pre-wrap text-sm">{Array.isArray(selected.ai_brief[k])?selected.ai_brief[k].join(" · "):String(selected.ai_brief[k])}</p></div>)}</div>}{selected.product_category&&<p className="text-sm">Product category: {selected.product_category}</p>}<label className="block text-sm">Status<select className="mt-1 h-10 w-full rounded border bg-background px-2" value={requestStatus} onChange={e=>setRequestStatus(e.target.value)}>{statuses.map(s=><option key={s}>{s}</option>)}</select></label><label className="block text-sm">Internal assessment notes<textarea className="mt-1 w-full rounded border bg-background p-3" rows={4} value={notes} onChange={e=>setNotes(e.target.value)}/></label><div className="grid grid-cols-2 gap-2"><label className="text-sm">Quotation amount<input type="number" min="0.01" step="0.01" className="mt-1 h-10 w-full rounded border bg-background px-2" value={amount} onChange={e=>setAmount(e.target.value)}/></label><label className="text-sm">Currency<select className="mt-1 h-10 w-full rounded border bg-background px-2" value={currency} onChange={e=>setCurrency(e.target.value)}>{["GHS","USD","EUR","GBP"].map(c=><option>{c}</option>)}</select></label></div><Button onClick={saveAssessment} disabled={busy}>Save assessment</Button><div className="border-t pt-3"><b>Client attachments</b>{attachments.map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" className="block text-sm text-primary">{a.file_name}</a>)}{!attachments.length&&<small className="block text-muted-foreground">No attachments or none could be loaded.</small>}</div><div className="border-t pt-3 space-y-2"><b>Prepare quotation</b><input className="h-10 w-full rounded border bg-background px-2 text-sm" value={description} onChange={e=>setDescription(e.target.value)}/><textarea className="w-full rounded border bg-background p-2 text-sm" rows={2} value={terms} onChange={e=>setTerms(e.target.value)}/>{selectedInvoice?<p className="text-sm">Existing document: {selectedInvoice.invoice_number} · {nice(selectedInvoice.status)}</p>:<Button variant="outline" onClick={createQuote} disabled={busy||!amount}>Save quotation draft</Button>}</div></div>:<p className="text-sm text-muted-foreground">Select a request in the queue.</p>}</CardContent></Card></div></>}
- {tab==="appointments"&&<Card><CardHeader><CardTitle>Appointments</CardTitle><CardDescription>Separate from service requests. Existing calendar rules remain: three selected weekdays per week, Monday–Friday only.</CardDescription></CardHeader><CardContent className="space-y-3">{appointments.map(a=><div key={a.id} className="flex flex-wrap justify-between gap-3 border-b pb-3"><div><b>{a.full_name}</b><p className="text-sm text-muted-foreground">{a.email} · {a.phone}</p><p className="text-sm">{when(slots.find(s=>s.id===a.slot_id)?.starts_at)} · {a.duration_minutes} min · {nice(a.booking_type)}</p><small>{a.currency} {Number(a.amount||0).toFixed(2)} · payment {nice(a.payment_status)}</small><p className="text-sm mt-1">{a.description}</p>{a.additional_information&&<p className="text-sm whitespace-pre-wrap text-muted-foreground">{a.additional_information}</p>}<small className="block text-muted-foreground">Confirmation: {a.confirmation_email_queued_at?"sent":"pending"} · Reminder: {a.reminder_email_queued_at?"sent":"pending"}</small></div><div className="flex items-center gap-2"><Badge>{nice(a.status)}</Badge><select className="h-9 rounded border bg-background px-2" value={a.status} onChange={e=>void updateAppointment(a,e.target.value)}>{["pending","confirmed","declined","cancelled","completed"].map(s=><option>{s}</option>)}</select></div></div>)}{!appointments.length&&<p className="text-sm text-muted-foreground">No appointments booked.</p>}</CardContent></Card>}
- {tab==="quotations"&&<Card><CardHeader><CardTitle>Quotations & invoices</CardTitle><CardDescription>Individual client engagements, not subscriptions or paid directory access.</CardDescription></CardHeader><CardContent className="space-y-3">{invoices.map(i=><div key={i.id} className="flex flex-wrap justify-between gap-3 border-b pb-3"><div><b>{i.invoice_number}</b><p className="text-sm">{i.customer_name} · {i.customer_email}</p><p className="text-sm text-muted-foreground">{i.description} · {cash(i.amount,i.currency)}</p><small>{nice(i.document_type||"invoice")} · {nice(i.status)} · {when(i.created_at)}</small></div><div className="flex flex-wrap gap-2">{i.document_type==="quotation"&&i.status==="draft"&&<Button size="sm" variant="outline" onClick={()=>void issueInvoice(i)} disabled={busy}>Issue invoice</Button>}<Button size="sm" variant="outline" onClick={()=>void sendDoc(i)} disabled={busy||i.status==="paid"}><Mail className="mr-1 h-4 w-4"/>Send</Button>{i.document_type==="invoice"&&["issued","overdue"].includes(i.status)&&<Button size="sm" onClick={()=>void pay(i)} disabled={busy}>Record payment</Button>}</div></div>)}{!invoices.length&&<p className="text-sm text-muted-foreground">No quotations or invoices yet.</p>}</CardContent></Card>}
- {tab==="payments"&&<Card><CardHeader><CardTitle>Payment ledger</CardTitle><CardDescription>Recorded client payments linked to invoices.</CardDescription></CardHeader><CardContent className="space-y-3">{payments.map(p=><div key={p.id} className="flex justify-between border-b pb-3"><div><b>{cash(p.amount,p.currency)}</b><p className="text-sm text-muted-foreground">Invoice {invoices.find(i=>i.id===p.invoice_id)?.invoice_number||p.invoice_id}</p><small>{p.provider} · {p.provider_reference||"No reference"} · {when(p.created_at)}</small></div><Badge>{nice(p.status)}</Badge></div>)}{!payments.length&&<p className="text-sm text-muted-foreground">No payments recorded.</p>}</CardContent></Card>}
- {tab==="reports"&&<div className="grid gap-4 xl:grid-cols-2"><Card><CardHeader><CardTitle>Prepare research report</CardTitle><CardDescription>Choose a request. Guest submissions need an account linked before workspace release.</CardDescription></CardHeader><CardContent className="space-y-2"><select className="h-10 w-full rounded border bg-background px-2" value={selected?.id||""} onChange={e=>{const r=requests.find(x=>x.id===e.target.value);if(r)void choose(r);}}><option value="">Select client request</option>{requests.map(r=><option value={r.id}>{r.full_name} · {r.request_summary||nice(r.category)}</option>)}</select><input className="h-10 w-full rounded border bg-background px-2" placeholder="Report title" value={reportTitle} onChange={e=>setReportTitle(e.target.value)}/><textarea className="w-full rounded border bg-background p-2" rows={2} placeholder="Executive summary" value={reportSummary} onChange={e=>setReportSummary(e.target.value)}/><textarea className="w-full rounded border bg-background p-2" rows={7} placeholder="Research, evidence, findings and analysis" value={reportBody} onChange={e=>setReportBody(e.target.value)}/><textarea className="w-full rounded border bg-background p-2" rows={2} placeholder="Methodology" value={methodology} onChange={e=>setMethodology(e.target.value)}/><textarea className="w-full rounded border bg-background p-2" rows={2} placeholder="Limitations and unconfirmed information" value={limitations} onChange={e=>setLimitations(e.target.value)}/><select className="h-10 w-full rounded border bg-background px-2" value={verification} onChange={e=>setVerification(e.target.value)}>{["confirmed","contradicted","unverified","inconclusive","requires_further_confirmation"].map(s=><option>{s}</option>)}</select><select className="h-10 w-full rounded border bg-background px-2" value={reportStatus} onChange={e=>setReportStatus(e.target.value)}><option value="draft">Draft</option><option value="review">Ready for review</option><option value="released">Release to workspace</option></select><Button onClick={saveReport} disabled={busy||!selected}>Save report</Button></CardContent></Card><Card><CardHeader><CardTitle>Existing reports</CardTitle></CardHeader><CardContent className="space-y-2">{reports.map(r=><div className="border-b pb-2"><b>{r.title}</b><p className="text-sm text-muted-foreground">{r.summary}</p><small>{nice(r.status)} · {nice(r.verification_status)} · {when(r.created_at)}</small></div>)}{!reports.length&&<p className="text-sm text-muted-foreground">No reports created.</p>}</CardContent></Card></div>}
- {tab==="clients"&&<Card><CardHeader><CardTitle>Client records</CardTitle><CardDescription>Records assembled from actual service requests and registered profiles.</CardDescription></CardHeader><CardContent className="space-y-3">{clients.map(c=><div className="flex justify-between border-b pb-2"><div><b>{c.name}</b><p className="text-sm text-muted-foreground">{c.email||"No email"} · {c.count} service request(s)</p></div><small>{when(c.last)}</small></div>)}{!clients.length&&<p className="text-sm text-muted-foreground">No clients recorded.</p>}</CardContent></Card>}
- {tab==="settings"&&<div className="grid gap-4 xl:grid-cols-2"><Card><CardHeader><CardTitle>Service operations</CardTitle><CardDescription>Current Info Solution operating model.</CardDescription></CardHeader><CardContent className="space-y-2 text-sm"><p><b>Service lines:</b> Trade & Supplier Intelligence; Info & Report Verification.</p><p><b>Request intake:</b> Direct online submission. Appointment booking remains a separate optional route.</p><p><b>Appointments:</b> Three selected weekdays per week, Monday–Friday only, generated by database rules.</p><p><b>Commercial model:</b> Individually quoted research and verification assignments; no SaaS or directory subscriptions.</p><p><b>Attachments:</b> Private Supabase Storage with signed access.</p></CardContent></Card><Card><CardHeader><CardTitle>AI & integrations</CardTitle><CardDescription>Credentials remain server-side.</CardDescription></CardHeader><CardContent className="space-y-2 text-sm"><p><b>Request briefs:</b> Existing infoservice-brief Edge Function.</p><p><b>Appointment notices:</b> Existing appointment-notifications Edge Function.</p><p><b>Email:</b> Resend credentials must be configured as Supabase Edge Function secrets.</p><p><b>Security:</b> No API keys or service-role keys are stored or displayed in this dashboard.</p></CardContent></Card></div>}
- </main></div></div>;
+type Props = { setNotice: (n: { kind: "success" | "error" | "info"; text: string }) => void };
+type Tab =
+  | "overview"
+  | "intelligence"
+  | "products"
+  | "requests"
+  | "appointments"
+  | "quotations"
+  | "payments"
+  | "reports"
+  | "clients"
+  | "settings";
+
+const nav: { id: Tab; label: string; icon: any }[] = [
+  { id: "overview", label: "Overview", icon: Activity },
+  { id: "intelligence", label: "Intelligence & Data", icon: Database },
+  { id: "products", label: "Information Products", icon: PackageCheck },
+  { id: "requests", label: "Service Requests", icon: ClipboardList },
+  { id: "appointments", label: "Appointments", icon: CalendarDays },
+  { id: "quotations", label: "Quotations & Invoices", icon: FileText },
+  { id: "payments", label: "Payments & Orders", icon: Wallet },
+  { id: "reports", label: "Research & Reports", icon: Search },
+  { id: "clients", label: "Customers & Access", icon: Users },
+  { id: "settings", label: "Settings & Audit", icon: Settings },
+];
+
+const statuses = [
+  "submitted",
+  "under_review",
+  "awaiting_customer",
+  "quoted",
+  "awaiting_payment",
+  "paid",
+  "approved",
+  "in_progress",
+  "completed",
+  "released",
+  "declined",
+  "cancelled",
+];
+
+const nice = (s: any) => String(s || "—").replaceAll("_", " ");
+const when = (s: any) => (s ? new Date(s).toLocaleString() : "—");
+const cash = (n: any, c = "GHS") => {
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: c || "GHS" }).format(Number(n || 0));
+  } catch {
+    return `${c || "GHS"} ${Number(n || 0).toFixed(2)}`;
+  }
+};
+
+export default function AdminDashboard({ setNotice }: Props) {
+  const noticeRef = useRef(setNotice);
+  noticeRef.current = setNotice;
+
+  const [authMode, setAuthMode] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
+
+  // Auth gate inputs
+  const [accessCode, setAccessCode] = useState("");
+  const [staffEmail, setStaffEmail] = useState("");
+  const [staffPassword, setStaffPassword] = useState("");
+
+  // Operational datasets
+  const [requests, setRequests] = useState<any[]>([]);
+  const [appointments, setAppointments] = useState<any[]>([]);
+  const [slots, setSlots] = useState<any[]>([]);
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [payments, setPayments] = useState<any[]>([]);
+  const [reports, setReports] = useState<any[]>([]);
+  const [profiles, setProfiles] = useState<any[]>([]);
+  const [records, setRecords] = useState<any[]>([]);
+  const [sources, setSources] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
+  const [productOrders, setProductOrders] = useState<any[]>([]);
+  const [entitlements, setEntitlements] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+
+  // Request detail state
+  const [selected, setSelected] = useState<any>(null);
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [attachments, setAttachments] = useState<any[]>([]);
+  const [requestMessages, setRequestMessages] = useState<any[]>([]);
+  const [requestActivity, setRequestActivity] = useState<any[]>([]);
+  const [requestStatus, setRequestStatus] = useState("submitted");
+  const [assignedTo, setAssignedTo] = useState("");
+  const [classification, setClassification] = useState("");
+  const [notes, setNotes] = useState("");
+  const [internalNotes, setInternalNotes] = useState("");
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState("GHS");
+  const [msgSubject, setMsgSubject] = useState("");
+  const [msgBody, setMsgBody] = useState("");
+  const [description, setDescription] = useState("Research, verification and agreed report deliverables");
+  const [terms, setTerms] = useState("Payment terms as agreed in this quotation.");
+
+  // Report state
+  const [reportTitle, setReportTitle] = useState("");
+  const [reportSummary, setReportSummary] = useState("");
+  const [reportBody, setReportBody] = useState("");
+  const [methodology, setMethodology] = useState("");
+  const [limitations, setLimitations] = useState("");
+  const [verification, setVerification] = useState("confirmed");
+  const [reportStatus, setReportStatus] = useState("draft");
+
+  // Client access management state
+  const [selectedClient, setSelectedClient] = useState<any>(null);
+  const [grantProductId, setGrantProductId] = useState("");
+  const [grantReference, setGrantReference] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setAuthError("");
+    try {
+      const auth = await adminApi.authorize();
+      setAuthMode(auth?.mode === "code" ? "Access Code" : "Staff Session");
+
+      const [a, b, c, d, e, f, g, rec, src, prod, ord, ent, logs] = await Promise.all([
+        adminApi.table<any>("infoservice_requests", "select=*&order=created_at.desc&limit=300"),
+        adminApi.table<any>("appointments", "select=*&order=created_at.desc&limit=300"),
+        adminApi.table<any>("appointment_slots", "select=*&order=starts_at.asc&limit=500"),
+        adminApi.table<any>("invoices", "select=*&order=created_at.desc&limit=300"),
+        adminApi.table<any>("payment_records", "select=*&order=created_at.desc&limit=300"),
+        adminApi.table<any>("reports", "select=*&order=created_at.desc&limit=300"),
+        adminApi.table<any>("profiles", "select=*&order=created_at.desc&limit=500"),
+        adminApi.table<any>("intelligence_records", "select=id,verification_status,publication_status,next_review_at").catch(() => []),
+        adminApi.table<any>("intelligence_sources", "select=id,access_status,connection_status,is_active").catch(() => []),
+        adminApi.table<any>("information_products", "select=id,title,product_status,price,currency").catch(() => []),
+        adminApi.table<any>("information_product_orders", "select=*&order=created_at.desc&limit=300").catch(() => []),
+        adminApi.table<any>("information_product_entitlements", "select=*&order=granted_at.desc&limit=300").catch(() => []),
+        adminApi.table<any>("platform_audit_logs", "select=*&order=created_at.desc&limit=100").catch(() => []),
+      ]);
+      setRequests(a || []);
+      setAppointments(b || []);
+      setSlots(c || []);
+      setInvoices(d || []);
+      setPayments(e || []);
+      setReports(f || []);
+      setProfiles(g || []);
+      setRecords(rec || []);
+      setSources(src || []);
+      setProducts(prod || []);
+      setProductOrders(ord || []);
+      setEntitlements(ent || []);
+      setAuditLogs(logs || []);
+    } catch (e: any) {
+      setAuthMode(null);
+      setAuthError(e.message || "System Manager authorization required.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function unlockWithCode(e: React.FormEvent) {
+    e.preventDefault();
+    if (!accessCode.trim()) return;
+    setBusy(true);
+    try {
+      await adminApi.unlock(accessCode);
+      setAccessCode("");
+      noticeRef.current({ kind: "success", text: "System Manager unlocked." });
+      await load();
+    } catch (err: any) {
+      setAuthError(err.message || "Invalid System Manager access code.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signInStaff(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      adminApi.lock();
+      await backend.signIn(staffEmail.trim(), staffPassword);
+      setStaffPassword("");
+      await load();
+    } catch (err: any) {
+      setAuthError(err.message || "Staff sign-in failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function lockManager() {
+    adminApi.lock();
+    setAuthMode(null);
+    setAuthError("System Manager locked.");
+  }
+
+  const activeRequests = requests.filter((x) => !["completed", "released", "declined", "cancelled"].includes(x.status));
+  const pendingDeliveries = requests.filter((x) => ["paid", "in_progress", "completed"].includes(x.status));
+  const outstandingInvoices = invoices.filter((x) => ["draft", "issued", "overdue"].includes(x.status));
+  const verificationQueueCount = records.filter(
+    (r) => ["unverified", "under_review", "requires_further_confirmation"].includes(r.verification_status) || r.publication_status === "review",
+  ).length;
+  const reviewDueCount = records.filter(
+    (r) => r.next_review_at && new Date(r.next_review_at).getTime() <= Date.now() && r.publication_status !== "archived",
+  ).length;
+
+  const confirmedRevenueByCurrency = useMemo(() => {
+    const totals: Record<string, number> = {};
+    productOrders
+      .filter((o) => o.payment_status === "paid")
+      .forEach((o) => {
+        const c = o.currency || "GHS";
+        totals[c] = (totals[c] || 0) + Number(o.amount || 0);
+      });
+    invoices
+      .filter((i) => i.status === "paid")
+      .forEach((i) => {
+        const c = i.currency || "GHS";
+        totals[c] = (totals[c] || 0) + Number(i.amount || 0);
+      });
+    return Object.entries(totals);
+  }, [productOrders, invoices]);
+
+  const selectedInvoice = selected ? invoices.find((x) => x.infoservice_request_id === selected.id) : null;
+  const visibleRequests = requests.filter(
+    (x) =>
+      (filter === "all" || x.category === filter || x.status === filter) &&
+      [x.full_name, x.email, x.request_summary, x.request_type, x.request_details, x.request_reference]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+  );
+
+  const clients = useMemo(() => {
+    const m = new Map<string, any>();
+    profiles.forEach((p) => {
+      const k = (p.email || p.id || "").toLowerCase();
+      if (!k) return;
+      m.set(k, {
+        key: k,
+        user_id: p.id,
+        name: p.full_name || "Account holder",
+        email: p.email || "",
+        organization: p.organization || "",
+        phone: p.phone || "",
+        country: p.country || "",
+        account_status: p.account_status || "active",
+        requestCount: 0,
+        orderCount: 0,
+        entitlementCount: 0,
+        last: p.created_at,
+      });
+    });
+    requests.forEach((r) => {
+      const k = (r.email || r.user_id || r.id).toLowerCase();
+      const x = m.get(k) || {
+        key: k,
+        user_id: r.user_id || null,
+        name: r.full_name || "Client",
+        email: r.email || "",
+        organization: r.organization || "",
+        account_status: "guest",
+        requestCount: 0,
+        orderCount: 0,
+        entitlementCount: 0,
+        last: r.created_at,
+      };
+      x.requestCount += 1;
+      if (new Date(r.created_at) > new Date(x.last || 0)) x.last = r.created_at;
+      m.set(k, x);
+    });
+    productOrders.forEach((o) => {
+      const entry = [...m.values()].find((c) => c.user_id === o.user_id);
+      if (entry && o.payment_status === "paid") entry.orderCount += 1;
+    });
+    entitlements.forEach((e) => {
+      const entry = [...m.values()].find((c) => c.user_id === e.user_id);
+      if (entry && e.access_status === "active") entry.entitlementCount += 1;
+    });
+    return [...m.values()].sort((a, b) => new Date(b.last || 0).getTime() - new Date(a.last || 0).getTime());
+  }, [requests, profiles, productOrders, entitlements]);
+
+  async function chooseRequest(r: any) {
+    setSelected(r);
+    setRequestStatus(r.status || "submitted");
+    setAssignedTo(r.assigned_to || "");
+    setClassification(r.classification || "");
+    setNotes(r.assessment_notes || "");
+    setInternalNotes(r.internal_notes || "");
+    setAmount(r.quoted_amount == null ? "" : String(r.quoted_amount));
+    setCurrency(r.currency || "GHS");
+    setMsgSubject(`Update on Request ${r.request_reference || r.id.slice(0, 8)} — Amineva Info Solution`);
+    setMsgBody("");
+    setAttachments([]);
+    setRequestMessages([]);
+    setRequestActivity([]);
+
+    const [attRows, msgs, acts] = await Promise.all([
+      adminApi.table<any>("infoservice_attachments", `select=*&request_id=eq.${r.id}&order=created_at.asc`).catch(() => []),
+      adminApi.table<any>("infoservice_messages", `select=*&request_id=eq.${r.id}&order=sent_at.asc`).catch(() => []),
+      adminApi.table<any>("request_activity", `select=*&infoservice_request_id=eq.${r.id}&order=created_at.asc`).catch(() => []),
+    ]);
+    setRequestMessages(msgs || []);
+    setRequestActivity(acts || []);
+    if (attRows?.length) {
+      const signed = await Promise.all(
+        attRows.map(async (x: any) => ({ ...x, url: await adminApi.sign(x.storage_path).catch(() => "#") })),
+      );
+      setAttachments(signed);
+    }
+  }
+
+  async function saveAssessment() {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      await adminApi.update("infoservice_requests", `id=eq.${selected.id}`, {
+        status: requestStatus,
+        assigned_to: assignedTo.trim() || null,
+        classification: classification.trim() || null,
+        assessment_notes: notes || null,
+        internal_notes: internalNotes || null,
+        quoted_amount: amount ? Number(amount) : null,
+        currency,
+        reviewed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+      setNotice({ kind: "success", text: "Service request assessment saved." });
+      await load();
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendRequestUpdate() {
+    if (!selected || !msgSubject.trim() || !msgBody.trim()) {
+      setNotice({ kind: "error", text: "Enter a subject and message for the customer." });
+      return;
+    }
+    setBusy(true);
+    try {
+      await adminApi.send({
+        request_id: selected.id,
+        subject: msgSubject.trim(),
+        body: msgBody.trim(),
+      });
+      setMsgBody("");
+      setNotice({ kind: "success", text: "Customer communication sent and logged." });
+      await chooseRequest(selected);
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message || "Could not send message." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createQuote() {
+    if (!selected || !amount || Number(amount) <= 0) {
+      setNotice({ kind: "error", text: "Enter a quotation amount greater than zero." });
+      return;
+    }
+    if (selectedInvoice) {
+      setNotice({ kind: "error", text: "A quotation or invoice already exists for this request." });
+      return;
+    }
+    setBusy(true);
+    try {
+      const [created] = await adminApi.insert<any>("invoices", {
+        user_id: selected.user_id || null,
+        customer_email: selected.email,
+        customer_name: selected.full_name,
+        invoice_number: "AGIS-" + new Date().toISOString().slice(0, 10).replaceAll("-", "") + "-" + crypto.randomUUID().slice(0, 5).toUpperCase(),
+        description,
+        amount: Number(amount),
+        currency,
+        status: "draft",
+        document_type: "quotation",
+        terms,
+        infoservice_request_id: selected.id,
+        created_by: null,
+      });
+      await adminApi.update("infoservice_requests", `id=eq.${selected.id}`, {
+        status: "quoted",
+        quoted_amount: Number(amount),
+        currency,
+      });
+      setInvoices((p) => [created, ...p]);
+      setNotice({ kind: "success", text: "Quotation created." });
+      await load();
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message || "Could not create quotation." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function issueInvoice(i: any) {
+    setBusy(true);
+    try {
+      await adminApi.update("invoices", `id=eq.${i.id}`, {
+        document_type: "invoice",
+        status: "issued",
+        due_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+      if (i.infoservice_request_id) {
+        await adminApi.update("infoservice_requests", `id=eq.${i.infoservice_request_id}`, {
+          status: "awaiting_payment",
+        });
+      }
+      setNotice({ kind: "success", text: "Invoice issued to Customer Dashboard." });
+      await load();
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendDoc(i: any) {
+    setBusy(true);
+    try {
+      await adminApi.send({ invoice_id: i.id });
+      setNotice({ kind: "success", text: "Document sent to client." });
+      await load();
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message || "Document could not be emailed." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function recordInvoicePayment(i: any) {
+    const ref = window.prompt("Enter verified payment reference (bank, mobile money or authorised arrangement):");
+    if (ref === null) return;
+    setBusy(true);
+    try {
+      await adminApi.confirmPayment(i.id, ref.trim() || `MANUAL-${i.id}-${Date.now()}`);
+      setNotice({ kind: "success", text: "Payment confirmed and recorded." });
+      await load();
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveReport() {
+    if (!selected || !reportTitle.trim() || !reportBody.trim()) {
+      setNotice({ kind: "error", text: "Select a request and complete the report title and content." });
+      return;
+    }
+    if (!selected.user_id) {
+      setNotice({
+        kind: "error",
+        text: "This request has no linked customer account. Only registered customers can receive dashboard reports.",
+      });
+      return;
+    }
+    if (reportStatus === "released" && selectedInvoice && selectedInvoice.status !== "paid") {
+      setNotice({ kind: "error", text: "The linked invoice must be paid before releasing the report." });
+      return;
+    }
+    setBusy(true);
+    try {
+      await adminApi.insert("reports", {
+        user_id: selected.user_id,
+        title: reportTitle.trim(),
+        summary: reportSummary.trim() || null,
+        report_content: { body: reportBody },
+        status: reportStatus,
+        verification_status: verification,
+        methodology: methodology.trim() || null,
+        limitations: limitations.trim() || null,
+        released_at: reportStatus === "released" ? new Date().toISOString() : null,
+        infoservice_request_id: selected.id,
+        invoice_id: selectedInvoice?.id || null,
+      });
+      if (reportStatus === "released") {
+        await adminApi.update("infoservice_requests", `id=eq.${selected.id}`, { status: "released" });
+      }
+      setNotice({
+        kind: "success",
+        text: reportStatus === "released" ? "Report released to Customer Dashboard." : "Report draft saved.",
+      });
+      setReportTitle("");
+      setReportSummary("");
+      setReportBody("");
+      setMethodology("");
+      setLimitations("");
+      await load();
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message || "Could not save report." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateAppointment(a: any, status: string) {
+    setBusy(true);
+    try {
+      await adminApi.update("appointments", `id=eq.${a.id}`, { status, updated_at: new Date().toISOString() });
+      setAppointments((p) => p.map((x) => (x.id === a.id ? { ...x, status } : x)));
+      setNotice({ kind: "success", text: "Appointment updated." });
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleCustomerStatus(client: any) {
+    if (!client.user_id) return;
+    const nextStatus = client.account_status === "suspended" ? "active" : "suspended";
+    setBusy(true);
+    try {
+      await adminApi.update("profiles", `id=eq.${client.user_id}`, { account_status: nextStatus });
+      setNotice({ kind: "success", text: `Customer account ${nextStatus}.` });
+      await load();
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleEntitlementStatus(ent: any) {
+    const nextStatus = ent.access_status === "active" ? "revoked" : "active";
+    setBusy(true);
+    try {
+      await adminApi.update("information_product_entitlements", `id=eq.${ent.id}`, { access_status: nextStatus });
+      setNotice({ kind: "success", text: `Entitlement marked ${nextStatus}.` });
+      await load();
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function grantClientEntitlement(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedClient?.user_id || !grantProductId) return;
+    setBusy(true);
+    try {
+      await adminApi.grantEntitlement({
+        user_id: selectedClient.user_id,
+        product_id: grantProductId,
+        reference: grantReference.trim() || undefined,
+      });
+      setGrantReference("");
+      setNotice({ kind: "success", text: "Authorised product entitlement granted to customer." });
+      await load();
+    } catch (err: any) {
+      setNotice({ kind: "error", text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-[#faf9fd]">
+        <div className="text-center">
+          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-[#5935a8] border-t-transparent" />
+          <p className="text-sm font-medium text-[#241638]">Loading System Manager…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authMode) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-[#faf9fd] p-6">
+        <div className="w-full max-w-2xl space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-6 w-6 text-primary" />
+                  <CardTitle>System Manager</CardTitle>
+                </div>
+                <Link to="/directory" className="text-xs font-semibold text-primary hover:underline">
+                  Information Directory
+                </Link>
+              </div>
+              <CardDescription>
+                Private administrative environment for Amineva Info Solution. Authenticate using an authorised staff
+                account or your System Manager Access Code.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {authError && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  {authError}
+                </div>
+              )}
+
+              <div className="grid gap-6 md:grid-cols-2">
+                <form onSubmit={unlockWithCode} className="space-y-3 rounded-xl border p-4">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <KeyRound className="h-4 w-4 text-primary" />
+                    System Manager Access Code
+                  </div>
+                  <Input
+                    type="password"
+                    placeholder="Enter ADMIN_ACCESS_CODE"
+                    value={accessCode}
+                    onChange={(e) => setAccessCode(e.target.value)}
+                    autoComplete="current-password"
+                  />
+                  <Button type="submit" className="w-full" disabled={busy || !accessCode.trim()}>
+                    {busy ? "Verifying…" : "Unlock System Manager"}
+                  </Button>
+                </form>
+
+                <form onSubmit={signInStaff} className="space-y-3 rounded-xl border p-4">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <ShieldCheck className="h-4 w-4 text-primary" />
+                    Authorised Staff Account
+                  </div>
+                  <Input
+                    type="email"
+                    placeholder="Staff email"
+                    value={staffEmail}
+                    onChange={(e) => setStaffEmail(e.target.value)}
+                    required
+                  />
+                  <Input
+                    type="password"
+                    placeholder="Password"
+                    value={staffPassword}
+                    onChange={(e) => setStaffPassword(e.target.value)}
+                    required
+                  />
+                  <Button type="submit" variant="outline" className="w-full" disabled={busy}>
+                    {busy ? "Signing in…" : "Sign in to System Manager"}
+                  </Button>
+                </form>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  const metric = (title: string, value: any, sub: string, Icon: any) => (
+    <Card>
+      <CardContent className="p-5">
+        <div className="flex justify-between text-sm text-muted-foreground">
+          <span>{title}</span>
+          <Icon size={18} />
+        </div>
+        <div className="mt-2 text-3xl font-semibold">{value}</div>
+        <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
+      </CardContent>
+    </Card>
+  );
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b bg-card">
+        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-4">
+          <div className="flex items-center gap-3">
+            <ShieldCheck className="h-8 w-8 text-primary" />
+            <div>
+              <h1 className="text-xl font-bold">System Manager</h1>
+              <p className="text-xs text-muted-foreground">
+                Amineva Info Solution · Central Intelligence Database, Commercial Products, Fulfilment &amp; Customers
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">System Manager · {authMode}</Badge>
+            <Link to="/directory" className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold hover:bg-muted">
+              <Compass size={14} /> Directory
+            </Link>
+            <Button variant="outline" size="sm" onClick={() => void load()}>
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh
+            </Button>
+            <Button variant="ghost" size="sm" onClick={lockManager}>
+              <Lock className="mr-1.5 h-3.5 w-3.5" /> Lock
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto grid max-w-[1500px] gap-6 p-4 py-6 lg:grid-cols-[245px_minmax(0,1fr)]">
+        <aside className="h-fit rounded-lg border bg-card p-3">
+          <p className="px-3 py-2 text-xs uppercase text-muted-foreground">System Manager</p>
+          {nav.map((n) => {
+            const I = n.icon;
+            return (
+              <button
+                key={n.id}
+                onClick={() => setTab(n.id)}
+                className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm ${
+                  tab === n.id ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted"
+                }`}
+              >
+                <I size={16} />
+                {n.label}
+              </button>
+            );
+          })}
+        </aside>
+
+        <main className="min-w-0 space-y-5">
+          {tab === "intelligence" && <IntelligenceManager setNotice={setNotice} />}
+          {tab === "products" && <ProductManager setNotice={setNotice} />}
+
+          {tab === "overview" && (
+            <>
+              <div>
+                <h2 className="text-xl font-semibold">System Manager Operational Overview</h2>
+                <p className="text-sm text-muted-foreground">
+                  Live counts from stored database records. Zero fabricated metrics or simulated feeds.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {metric("Central Records", records.length, `${records.filter((r) => r.publication_status === "published").length} published · ${verificationQueueCount} in verification`, Database)}
+                {metric("Commercial Products", products.length, `${products.filter((p) => p.product_status === "published").length} live in Directory`, PackageCheck)}
+                {metric("Service Requests", requests.length, `${activeRequests.length} active · ${pendingDeliveries.length} pending delivery`, ClipboardList)}
+                {metric("Confirmed Revenue", confirmedRevenueByCurrency.length ? confirmedRevenueByCurrency.map(([c, v]) => cash(v, c)).join(" · ") : "0.00", `${productOrders.filter((o) => o.payment_status === "paid").length} paid orders · ${invoices.filter((i) => i.status === "paid").length} paid invoices`, Wallet)}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {metric("Customers", profiles.length, `${entitlements.filter((e) => e.access_status === "active").length} active entitlements`, Users)}
+                {metric("Freshness Due", reviewDueCount, "Published records past review date", Activity)}
+                {metric("Data Sources", sources.length, `${sources.filter((s) => s.access_status === "approved" && s.is_active).length} approved · ${sources.filter((s) => s.connection_status === "connected").length} connected`, Search)}
+                {metric("Outstanding Docs", outstandingInvoices.length, "Draft, issued or overdue", FileText)}
+              </div>
+
+              <div className="grid gap-4 xl:grid-cols-2">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Recent Service Requests</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {requests.slice(0, 6).map((r) => (
+                      <button
+                        key={r.id}
+                        onClick={() => {
+                          void chooseRequest(r);
+                          setTab("requests");
+                        }}
+                        className="flex w-full justify-between gap-2 border-b pb-2 text-left"
+                      >
+                        <span>
+                          <b>{r.request_summary || r.request_type || nice(r.category)}</b>
+                          <small className="block text-muted-foreground">
+                            {r.full_name} · {r.request_reference || r.id.slice(0, 8)} · {when(r.created_at)}
+                          </small>
+                        </span>
+                        <Badge>{nice(r.status)}</Badge>
+                      </button>
+                    ))}
+                    {!requests.length && <p className="text-sm text-muted-foreground">No service requests yet.</p>}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Recent Product Orders</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {productOrders.slice(0, 6).map((o) => (
+                      <div key={o.id} className="flex justify-between gap-2 border-b pb-2">
+                        <span>
+                          <b>{products.find((p) => p.id === o.product_id)?.title || o.product_id.slice(0, 8)}</b>
+                          <small className="block text-muted-foreground">
+                            {cash(o.amount, o.currency)} · {when(o.created_at)}
+                          </small>
+                        </span>
+                        <Badge variant={o.payment_status === "paid" ? "default" : "outline"}>
+                          {nice(o.payment_status)}
+                        </Badge>
+                      </div>
+                    ))}
+                    {!productOrders.length && <p className="text-sm text-muted-foreground">No product orders yet.</p>}
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          )}
+
+          {tab === "requests" && (
+            <>
+              <div>
+                <h2 className="text-xl font-semibold">Service Request Management</h2>
+                <p className="text-sm text-muted-foreground">
+                  Review, classify, assign personnel, communicate, quote, track payment and deliver reports.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  className="h-9 rounded border bg-background px-3 text-sm"
+                  placeholder="Search reference, client or request"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <select
+                  className="h-9 rounded border bg-background px-2 text-sm"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  <option value="all">All requests</option>
+                  <option value="trade_supplier_verification">Trade &amp; Supplier Intelligence</option>
+                  <option value="info_report_verification">Verification &amp; Bespoke Research</option>
+                  {statuses.map((s) => (
+                    <option key={s} value={s}>
+                      Status: {nice(s)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid gap-4 xl:grid-cols-[minmax(270px,.8fr)_minmax(0,1.2fr)]">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Request Queue ({visibleRequests.length})</CardTitle>
+                  </CardHeader>
+                  <CardContent className="max-h-[75vh] space-y-2 overflow-auto">
+                    {visibleRequests.map((r) => (
+                      <button
+                        key={r.id}
+                        onClick={() => void chooseRequest(r)}
+                        className={`w-full rounded border p-3 text-left ${
+                          selected?.id === r.id ? "border-primary bg-primary/5" : "hover:bg-muted"
+                        }`}
+                      >
+                        <div className="flex justify-between gap-2">
+                          <b>{r.request_reference || r.full_name}</b>
+                          <Badge>{nice(r.status)}</Badge>
+                        </div>
+                        <p className="text-sm">{r.request_summary || r.request_type || nice(r.category)}</p>
+                        <small className="text-muted-foreground">
+                          {r.full_name} · {r.email} {r.assigned_to ? `· Assigned: ${r.assigned_to}` : ""}
+                        </small>
+                      </button>
+                    ))}
+                    {!visibleRequests.length && <p className="text-sm text-muted-foreground">No matching requests.</p>}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{selected ? "Fulfilment & Assessment" : "Select a request"}</CardTitle>
+                    <CardDescription>
+                      {selected ? `${selected.full_name} · ${selected.email}` : "Choose a request from the queue."}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {selected ? (
+                      <div className="space-y-4">
+                        <div className="rounded bg-muted p-3">
+                          <small>
+                            {nice(selected.category)} · {selected.request_reference || selected.id}
+                          </small>
+                          <h3 className="font-semibold">{selected.request_summary || selected.request_type}</h3>
+                          <p className="mt-2 whitespace-pre-wrap text-sm">{selected.request_details}</p>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <label className="block text-xs font-medium">
+                            Status
+                            <select
+                              className="mt-1 h-9 w-full rounded border bg-background px-2 text-sm"
+                              value={requestStatus}
+                              onChange={(e) => setRequestStatus(e.target.value)}
+                            >
+                              {statuses.map((s) => (
+                                <option key={s} value={s}>
+                                  {nice(s)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="block text-xs font-medium">
+                            Assigned personnel
+                            <input
+                              className="mt-1 h-9 w-full rounded border bg-background px-2 text-sm"
+                              value={assignedTo}
+                              onChange={(e) => setAssignedTo(e.target.value)}
+                              placeholder="Analyst name"
+                            />
+                          </label>
+                          <label className="block text-xs font-medium">
+                            Classification
+                            <input
+                              className="mt-1 h-9 w-full rounded border bg-background px-2 text-sm"
+                              value={classification}
+                              onChange={(e) => setClassification(e.target.value)}
+                              placeholder="e.g. Supplier Verification"
+                            />
+                          </label>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className="block text-xs font-medium">
+                            Assessment notes
+                            <textarea
+                              className="mt-1 w-full rounded border bg-background p-2 text-sm"
+                              rows={3}
+                              value={notes}
+                              onChange={(e) => setNotes(e.target.value)}
+                            />
+                          </label>
+                          <label className="block text-xs font-medium">
+                            Internal operational notes
+                            <textarea
+                              className="mt-1 w-full rounded border bg-background p-2 text-sm"
+                              rows={3}
+                              value={internalNotes}
+                              onChange={(e) => setInternalNotes(e.target.value)}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="text-xs font-medium">
+                            Quotation amount
+                            <input
+                              type="number"
+                              min="0.01"
+                              step="0.01"
+                              className="mt-1 h-9 w-full rounded border bg-background px-2 text-sm"
+                              value={amount}
+                              onChange={(e) => setAmount(e.target.value)}
+                            />
+                          </label>
+                          <label className="text-xs font-medium">
+                            Currency
+                            <select
+                              className="mt-1 h-9 w-full rounded border bg-background px-2 text-sm"
+                              value={currency}
+                              onChange={(e) => setCurrency(e.target.value)}
+                            >
+                              {["GHS", "USD", "EUR", "GBP"].map((c) => (
+                                <option key={c}>{c}</option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <Button onClick={saveAssessment} disabled={busy}>
+                            Save Assessment
+                          </Button>
+                          <Button variant="outline" onClick={() => setTab("reports")}>
+                            Prepare Deliverable Report
+                          </Button>
+                        </div>
+
+                        <div className="border-t pt-3">
+                          <b className="text-sm">Client Attachments</b>
+                          {attachments.map((a) => (
+                            <a key={a.id} href={a.url} target="_blank" rel="noreferrer" className="block text-sm text-primary underline">
+                              {a.file_name}
+                            </a>
+                          ))}
+                          {!attachments.length && <p className="text-xs text-muted-foreground">No attachments.</p>}
+                        </div>
+
+                        <div className="space-y-2 border-t pt-3">
+                          <b className="text-sm">Customer Communication &amp; Info Requests</b>
+                          <div className="max-h-40 space-y-1.5 overflow-auto">
+                            {requestMessages.map((m) => (
+                              <div key={m.id} className="rounded bg-muted/50 p-2 text-xs">
+                                <b>{m.subject}</b> · {when(m.sent_at)}
+                                <p className="whitespace-pre-wrap">{m.body}</p>
+                              </div>
+                            ))}
+                            {requestActivity.map((a) => (
+                              <div key={a.id} className="rounded border p-2 text-xs">
+                                <b>Customer reply</b> · {when(a.created_at)}
+                                <p className="whitespace-pre-wrap">{a.message}</p>
+                              </div>
+                            ))}
+                          </div>
+                          <input
+                            className="h-9 w-full rounded border bg-background px-2 text-sm"
+                            placeholder="Message subject"
+                            value={msgSubject}
+                            onChange={(e) => setMsgSubject(e.target.value)}
+                          />
+                          <textarea
+                            className="w-full rounded border bg-background p-2 text-sm"
+                            rows={2}
+                            placeholder="Request additional information or send status update to Customer Dashboard & email"
+                            value={msgBody}
+                            onChange={(e) => setMsgBody(e.target.value)}
+                          />
+                          <Button size="sm" variant="outline" onClick={sendRequestUpdate} disabled={busy}>
+                            <Mail className="mr-1.5 h-3.5 w-3.5" /> Send Message
+                          </Button>
+                        </div>
+
+                        <div className="space-y-2 border-t pt-3">
+                          <b className="text-sm">Quotation &amp; Invoice</b>
+                          <input
+                            className="h-9 w-full rounded border bg-background px-2 text-sm"
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                          />
+                          <textarea
+                            className="w-full rounded border bg-background p-2 text-sm"
+                            rows={2}
+                            value={terms}
+                            onChange={(e) => setTerms(e.target.value)}
+                          />
+                          {selectedInvoice ? (
+                            <p className="text-sm">
+                              Linked document: <b>{selectedInvoice.invoice_number}</b> ({nice(selectedInvoice.document_type)} ·{" "}
+                              {nice(selectedInvoice.status)})
+                            </p>
+                          ) : (
+                            <Button variant="outline" onClick={createQuote} disabled={busy || !amount}>
+                              Save Quotation Draft
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Select a request to manage.</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          )}
+
+          {tab === "appointments" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Appointments</CardTitle>
+                <CardDescription>Three selected weekdays per week generated by database rules.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {appointments.map((a) => (
+                  <div key={a.id} className="flex flex-wrap justify-between gap-3 border-b pb-3">
+                    <div>
+                      <b>{a.full_name}</b>
+                      <p className="text-sm text-muted-foreground">
+                        {a.email} · {a.phone}
+                      </p>
+                      <p className="text-sm">
+                        {when(slots.find((s) => s.id === a.slot_id)?.starts_at)} · {a.duration_minutes} min ·{" "}
+                        {nice(a.booking_type)}
+                      </p>
+                      <small>
+                        {a.currency} {Number(a.amount || 0).toFixed(2)} · payment {nice(a.payment_status)}
+                      </small>
+                      <p className="mt-1 text-sm">{a.description}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge>{nice(a.status)}</Badge>
+                      <select
+                        className="h-9 rounded border bg-background px-2"
+                        value={a.status}
+                        onChange={(e) => void updateAppointment(a, e.target.value)}
+                      >
+                        {["pending", "confirmed", "declined", "cancelled", "completed"].map((s) => (
+                          <option key={s}>{s}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ))}
+                {!appointments.length && <p className="text-sm text-muted-foreground">No appointments booked.</p>}
+              </CardContent>
+            </Card>
+          )}
+
+          {tab === "quotations" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Service Request Quotations &amp; Invoices</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {invoices.map((i) => (
+                  <div key={i.id} className="flex flex-wrap justify-between gap-3 border-b pb-3">
+                    <div>
+                      <b>{i.invoice_number}</b>
+                      <p className="text-sm">
+                        {i.customer_name} · {i.customer_email}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {i.description} · {cash(i.amount, i.currency)}
+                      </p>
+                      <small>
+                        {nice(i.document_type || "invoice")} · {nice(i.status)} · {when(i.created_at)}
+                      </small>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {i.document_type === "quotation" && i.status === "draft" && (
+                        <Button size="sm" variant="outline" onClick={() => void issueInvoice(i)} disabled={busy}>
+                          Issue Invoice
+                        </Button>
+                      )}
+                      <Button size="sm" variant="outline" onClick={() => void sendDoc(i)} disabled={busy || i.status === "paid"}>
+                        <Mail className="mr-1 h-4 w-4" /> Send
+                      </Button>
+                      {i.document_type === "invoice" && ["issued", "overdue"].includes(i.status) && (
+                        <Button size="sm" onClick={() => void recordInvoicePayment(i)} disabled={busy}>
+                          Record Payment
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {!invoices.length && <p className="text-sm text-muted-foreground">No quotations or invoices yet.</p>}
+              </CardContent>
+            </Card>
+          )}
+
+          {tab === "payments" && (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Information Product Orders</CardTitle>
+                  <CardDescription>Self-Service Stripe Checkout orders and payment status.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {productOrders.map((o) => (
+                    <div key={o.id} className="flex justify-between border-b pb-2 text-sm">
+                      <div>
+                        <b>{products.find((p) => p.id === o.product_id)?.title || o.product_id.slice(0, 8)}</b>
+                        <p className="text-xs text-muted-foreground">
+                          {cash(o.amount, o.currency)} · {o.stripe_payment_intent_id || o.id.slice(0, 10)}
+                        </p>
+                        <small className="text-xs text-muted-foreground">{when(o.paid_at || o.created_at)}</small>
+                      </div>
+                      <Badge variant={o.payment_status === "paid" ? "default" : "outline"}>{nice(o.payment_status)}</Badge>
+                    </div>
+                  ))}
+                  {!productOrders.length && <p className="text-sm text-muted-foreground">No product orders recorded.</p>}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Service Payment Ledger</CardTitle>
+                  <CardDescription>Verified payments linked to Service Request invoices.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {payments.map((p) => (
+                    <div key={p.id} className="flex justify-between border-b pb-2 text-sm">
+                      <div>
+                        <b>{cash(p.amount, p.currency)}</b>
+                        <p className="text-xs text-muted-foreground">
+                          Invoice {invoices.find((i) => i.id === p.invoice_id)?.invoice_number || p.invoice_id}
+                        </p>
+                        <small className="text-xs text-muted-foreground">
+                          {p.provider} · {p.provider_reference || "—"} · {when(p.created_at)}
+                        </small>
+                      </div>
+                      <Badge>{nice(p.status)}</Badge>
+                    </div>
+                  ))}
+                  {!payments.length && <p className="text-sm text-muted-foreground">No service payments recorded.</p>}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {tab === "reports" && (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Prepare &amp; Deliver Research Report</CardTitle>
+                  <CardDescription>
+                    Release completed reports to the linked customer’s Customer Dashboard (requires paid invoice if billed).
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <select
+                    className="h-10 w-full rounded border bg-background px-2"
+                    value={selected?.id || ""}
+                    onChange={(e) => {
+                      const r = requests.find((x) => x.id === e.target.value);
+                      if (r) void chooseRequest(r);
+                    }}
+                  >
+                    <option value="">Select client Service Request</option>
+                    {requests.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.request_reference || r.id.slice(0, 8)} · {r.full_name} · {r.request_summary || nice(r.category)}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    className="h-10 w-full rounded border bg-background px-2"
+                    placeholder="Report title"
+                    value={reportTitle}
+                    onChange={(e) => setReportTitle(e.target.value)}
+                  />
+                  <textarea
+                    className="w-full rounded border bg-background p-2"
+                    rows={2}
+                    placeholder="Executive summary"
+                    value={reportSummary}
+                    onChange={(e) => setReportSummary(e.target.value)}
+                  />
+                  <textarea
+                    className="w-full rounded border bg-background p-2"
+                    rows={7}
+                    placeholder="Research findings, evidence and analysis"
+                    value={reportBody}
+                    onChange={(e) => setReportBody(e.target.value)}
+                  />
+                  <textarea
+                    className="w-full rounded border bg-background p-2"
+                    rows={2}
+                    placeholder="Methodology"
+                    value={methodology}
+                    onChange={(e) => setMethodology(e.target.value)}
+                  />
+                  <textarea
+                    className="w-full rounded border bg-background p-2"
+                    rows={2}
+                    placeholder="Limitations & unknowns"
+                    value={limitations}
+                    onChange={(e) => setLimitations(e.target.value)}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      className="h-10 w-full rounded border bg-background px-2"
+                      value={verification}
+                      onChange={(e) => setVerification(e.target.value)}
+                    >
+                      {["confirmed", "contradicted", "unverified", "inconclusive", "requires_further_confirmation"].map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                    <select
+                      className="h-10 w-full rounded border bg-background px-2"
+                      value={reportStatus}
+                      onChange={(e) => setReportStatus(e.target.value)}
+                    >
+                      <option value="draft">Draft</option>
+                      <option value="review">Quality Review</option>
+                      <option value="released">Release to Customer Dashboard</option>
+                    </select>
+                  </div>
+                  <Button onClick={saveReport} disabled={busy || !selected}>
+                    Save Report
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Existing Reports</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {reports.map((r) => (
+                    <div key={r.id} className="border-b pb-2">
+                      <b>{r.title}</b>
+                      <p className="text-sm text-muted-foreground">{r.summary}</p>
+                      <small>
+                        {nice(r.status)} · {nice(r.verification_status)} · {when(r.created_at)}
+                      </small>
+                    </div>
+                  ))}
+                  {!reports.length && <p className="text-sm text-muted-foreground">No reports created.</p>}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {tab === "clients" && (
+            <div className="grid gap-4 xl:grid-cols-[1fr_1fr]">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Customer Accounts ({clients.length})</CardTitle>
+                  <CardDescription>
+                    Registered accounts, organisations, purchase counts and service requests.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="max-h-[680px] space-y-2 overflow-auto">
+                  {clients.map((c) => (
+                    <button
+                      key={c.key}
+                      onClick={() => setSelectedClient(c)}
+                      className={`flex w-full justify-between rounded border p-3 text-left ${
+                        selectedClient?.key === c.key ? "border-primary bg-primary/5" : "hover:bg-muted"
+                      }`}
+                    >
+                      <div>
+                        <b>{c.name}</b>
+                        {c.organization && <span className="ml-2 text-xs text-muted-foreground">({c.organization})</span>}
+                        <p className="text-xs text-muted-foreground">{c.email || "No email"}</p>
+                        <small className="text-xs text-muted-foreground">
+                          {c.entitlementCount} active entitlement(s) · {c.orderCount} paid order(s) · {c.requestCount} request(s)
+                        </small>
+                      </div>
+                      <Badge variant={c.account_status === "active" ? "default" : "outline"}>
+                        {nice(c.account_status)}
+                      </Badge>
+                    </button>
+                  ))}
+                  {!clients.length && <p className="text-sm text-muted-foreground">No customer records yet.</p>}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>{selectedClient ? selectedClient.name : "Select a customer"}</CardTitle>
+                  <CardDescription>
+                    {selectedClient ? selectedClient.email : "Inspect entitlements, purchases and account status."}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {selectedClient ? (
+                    <div className="space-y-4">
+                      {selectedClient.user_id && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded bg-muted p-3 text-xs">
+                          <div>
+                            <b>Account Status:</b> {nice(selectedClient.account_status)}
+                            {selectedClient.country ? ` · ${selectedClient.country}` : ""}
+                          </div>
+                          <Button size="sm" variant="outline" onClick={() => void toggleCustomerStatus(selectedClient)} disabled={busy}>
+                            {selectedClient.account_status === "suspended" ? "Activate Account" : "Suspend Account"}
+                          </Button>
+                        </div>
+                      )}
+
+                      <div>
+                        <b className="text-sm">Customer Entitlements</b>
+                        <div className="mt-2 space-y-2">
+                          {entitlements
+                            .filter((e) => e.user_id === selectedClient.user_id)
+                            .map((ent) => (
+                              <div key={ent.id} className="flex items-center justify-between rounded border p-2 text-xs">
+                                <div>
+                                  <b>{products.find((p) => p.id === ent.product_id)?.title || ent.product_id}</b>
+                                  <div className="text-muted-foreground">
+                                    Granted {new Date(ent.granted_at).toLocaleDateString()} ·{" "}
+                                    {ent.expires_at ? `Expires ${new Date(ent.expires_at).toLocaleDateString()}` : "Ongoing"}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Badge>{ent.access_status}</Badge>
+                                  <Button size="sm" variant="outline" onClick={() => void toggleEntitlementStatus(ent)} disabled={busy}>
+                                    {ent.access_status === "active" ? "Revoke" : "Restore"}
+                                  </Button>
+                                </div>
+                              </div>
+                            ))}
+                          {!entitlements.some((e) => e.user_id === selectedClient.user_id) && (
+                            <p className="text-xs text-muted-foreground">No product entitlements yet.</p>
+                          )}
+                        </div>
+                      </div>
+
+                      {selectedClient.user_id && (
+                        <form onSubmit={grantClientEntitlement} className="space-y-2 border-t pt-3">
+                          <b className="text-sm">Grant Authorised Entitlement</b>
+                          <p className="text-xs text-muted-foreground">
+                            Only for explicitly authorised commercial or institutional payment arrangements.
+                          </p>
+                          <select
+                            className="h-9 w-full rounded border bg-background px-2 text-sm"
+                            value={grantProductId}
+                            onChange={(e) => setGrantProductId(e.target.value)}
+                            required
+                          >
+                            <option value="">Select published product</option>
+                            {products
+                              .filter((p) => p.product_status === "published")
+                              .map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.title} ({p.currency} {p.price})
+                                </option>
+                              ))}
+                          </select>
+                          <input
+                            className="h-9 w-full rounded border bg-background px-2 text-sm"
+                            placeholder="Authorised invoice / bank reference"
+                            value={grantReference}
+                            onChange={(e) => setGrantReference(e.target.value)}
+                          />
+                          <Button size="sm" type="submit" disabled={busy || !grantProductId}>
+                            Grant Product Access
+                          </Button>
+                        </form>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Select a customer on the left.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {tab === "settings" && (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Platform Architecture &amp; Controls</CardTitle>
+                  <CardDescription>Amineva Info Solution active rules.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <p>
+                    <b>Two Customer Channels:</b> 1) Self-Service (Information Directory purchases) &amp; 2) Service
+                    Request (Commissioned research &amp; verification).
+                  </p>
+                  <p>
+                    <b>Customer Delivery:</b> Customer Dashboard opens paid entitlements &amp; commissioned deliverables
+                    strictly per account.
+                  </p>
+                  <p>
+                    <b>Verification Gate:</b> Central records and linked commercial products require verified status
+                    with an approved source before publication.
+                  </p>
+                  <p>
+                    <b>Payment Verification:</b> Stripe Checkout webhooks and verified Paystack/manual ledger confirmations
+                    control entitlement issuance.
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>System Manager Audit Trail</CardTitle>
+                  <CardDescription>Recent administrative operations logged server-side.</CardDescription>
+                </CardHeader>
+                <CardContent className="max-h-96 space-y-2 overflow-auto">
+                  {auditLogs.map((l) => (
+                    <div key={l.id} className="border-b pb-2 text-xs">
+                      <b>{l.action}</b> · {l.entity_type}
+                      <div className="text-muted-foreground">
+                        {l.actor_type} · {when(l.created_at)}
+                      </div>
+                    </div>
+                  ))}
+                  {!auditLogs.length && <p className="text-xs text-muted-foreground">No audit entries logged yet.</p>}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
 }

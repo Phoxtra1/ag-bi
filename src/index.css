@@ -266,3 +266,4 @@
 .dir-cat-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:50%}
 .dir-cat-icon.c0{background:#f1e8fb;color:#8b3fc6}.dir-cat-icon.c1{background:#e8ecfb;color:#3f4fa8}.dir-cat-icon.c2{background:#fdf3dc;color:#c98a12}.dir-cat-icon.c3{background:#e2f4f8;color:#1b8aa6}.dir-cat-icon.c4{background:#fde8ee;color:#c8326a}
 #dir-results .section-row h3{color:#20283a}
+@media(max-width:640px){.dir-hero-inner{padding-top:52px;padding-bottom:92px}.dir-search{flex-direction:column}.dir-field,.dir-field-sm,.dir-select,.dir-btn{width:100%;flex:none}.dir-cats-head{flex-direction:column;align-items:flex-start;gap:8px}.dir-cat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
