@@ -3,7 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react
 import { Compass, X } from "lucide-react";
 import { backend } from "@/lib/backend";
 import AdminDashboard from "@/pages/AdminDashboard";
-import { HomeHeader, HomePage, PlatformFooter } from "@/components/platform/HomePage";
+import { HomePage, PlatformFooter } from "@/components/platform/HomePage";
 import {
   AuthPage,
   EmailVerificationPage,
@@ -58,12 +58,23 @@ function AppShell() {
   }
 
   const path = location.pathname;
-  const showPublicChrome = ["/", "/login", "/signup", "/verify-email", "/forgot-password", "/reset-password"].includes(path);
-  const usesAppShell = ["/directory", "/platform", "/dashboard", "/workspace", "/reports", "/admin"].includes(path);
+  const usesOwnLayout = [
+    "/",
+    "/login",
+    "/signup",
+    "/verify-email",
+    "/forgot-password",
+    "/reset-password",
+    "/directory",
+    "/platform",
+    "/dashboard",
+    "/workspace",
+    "/reports",
+    "/admin",
+  ].includes(path);
 
   return (
     <>
-      {showPublicChrome && <HomeHeader user={user} />}
       <NoticeBar notice={notice} clear={() => setNotice(null)} />
 
       <Routes>
@@ -136,7 +147,7 @@ function AppShell() {
         />
       </Routes>
 
-      {!usesAppShell && <PlatformFooter />}
+      {!usesOwnLayout && <PlatformFooter />}
     </>
   );
 }

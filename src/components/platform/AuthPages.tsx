@@ -1,21 +1,45 @@
 import React, { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, Check, KeyRound, LoaderCircle, LockKeyhole, MailCheck, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, Compass, KeyRound, LoaderCircle, MailCheck, RefreshCw } from "lucide-react";
 import { backend, getSession } from "@/lib/backend";
-import { Brand } from "./HomePage";
 import type { Notice } from "./types";
 
-function AuthField({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+function AuthFrame({ children }: { children: React.ReactNode }) {
   return (
-    <label className="field">
-      <span>
-        {label}
-        {required && <b> *</b>}
-      </span>
-      {children}
-    </label>
+    <div
+      className="flex min-h-[100dvh] w-full flex-col items-center justify-center px-4 py-6 text-white"
+      style={{
+        background:
+          "radial-gradient(ellipse at 50% 18%, rgba(118,80,200,0.22), transparent 55%), linear-gradient(165deg, #160c24 0%, #241638 58%, #1a0f2a 100%)",
+      }}
+    >
+      {/* Centered minimal brand mark above card (DataLens layout in Amineva mauve palette) */}
+      <Link to="/" className="mb-6 flex items-center gap-3 text-left">
+        <span className="grid h-9 w-9 place-items-center rounded-full border border-[#c9b8ff]/45 bg-[#2a1942] text-[#c9b8ff] shadow-md">
+          <Compass size={19} />
+        </span>
+        <span className="leading-tight">
+          <b className="block text-sm font-bold tracking-[0.14em] text-white">INFO SOLUTION</b>
+          <small className="block text-[10px] font-semibold tracking-[0.18em] text-[#c9b8ff]">
+            BY AMINEVA GLOBAL
+          </small>
+        </span>
+      </Link>
+
+      {/* Focused auth card with top lavender hairline */}
+      <div className="relative w-full max-w-[420px] overflow-hidden rounded-2xl border border-[#4a2e72]/65 bg-[#1f1231]/95 p-7 shadow-[0_26px_70px_rgba(7,3,16,0.65)]">
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+          style={{ background: "linear-gradient(90deg, transparent 5%, #c9b8ff 50%, transparent 95%)" }}
+        />
+        {children}
+      </div>
+    </div>
   );
 }
+
+const inputCls =
+  "mt-1.5 h-10 w-full rounded-lg border border-[#4a2e72]/75 bg-[#140a22] px-3 text-sm text-white placeholder:text-[#7e6f9d] outline-none transition focus:border-[#9b7be0] focus:ring-1 focus:ring-[#9b7be0]/40";
 
 export function AuthPage({
   mode,
@@ -94,102 +118,118 @@ export function AuthPage({
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <Brand to="/" />
-        <div className="auth-heading">
-          <div className="eyebrow">{mode === "login" ? "CUSTOMER ACCESS" : "REGISTER ACCOUNT"}</div>
-          <h1>{mode === "login" ? "Sign in to Information Directory." : "Create your Info Solution account."}</h1>
-          <p>
-            {mode === "login"
-              ? "Sign in to search verified business intelligence, purchase information products, and track commissioned services."
-              : "Register an account to access the Information Directory and receive purchased datasets or reports."}
-          </p>
-        </div>
-
-        <form onSubmit={submit} className="auth-form">
-          {mode === "signup" && (
-            <>
-              <AuthField label="Full name" required>
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  autoComplete="name"
-                  placeholder="Your full name"
-                />
-              </AuthField>
-              <AuthField label="Company or organisation (optional)">
-                <input
-                  value={organization}
-                  onChange={(e) => setOrganization(e.target.value)}
-                  autoComplete="organization"
-                  placeholder="Organisation name"
-                />
-              </AuthField>
-            </>
-          )}
-          <AuthField label="Email address" required>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-              placeholder="you@company.com"
-            />
-          </AuthField>
-          <AuthField label="Password" required>
-            <div className="password-wrap">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={8}
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
-                placeholder="At least 8 characters"
-              />
-              <button type="button" onClick={() => setShowPassword(!showPassword)}>
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-          </AuthField>
-
-          <button type="submit" className="btn btn-primary" disabled={busy || googleBusy}>
-            {busy ? <LoaderCircle size={16} className="spin" /> : null}
-            {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
-          </button>
-        </form>
-
-        <div className="mt-4">
-          <button
-            type="button"
-            onClick={signInGoogle}
-            disabled={busy || googleBusy}
-            className="btn btn-secondary w-full"
-          >
-            {googleBusy ? <LoaderCircle size={15} className="spin" /> : null}
-            Continue with Google
-          </button>
-        </div>
-
-        {mode === "login" && (
-          <p className="auth-switch">
-            <Link to="/forgot-password">Forgot your password?</Link>
-          </p>
-        )}
-        <p className="auth-switch">
-          {mode === "login" ? "New to Info Solution?" : "Already have an account?"}{" "}
-          <Link to={mode === "login" ? "/signup" : "/login"}>
-            {mode === "login" ? "Create account" : "Sign in"}
-          </Link>
-        </p>
-        <p className="auth-privacy">
-          <LockKeyhole size={13} /> Registration is required to protect commercial intelligence and customer entitlements.
-        </p>
+    <AuthFrame>
+      <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#c9b8ff]">
+        {mode === "login" ? "SECURE INTELLIGENCE ACCESS" : "REGISTER CUSTOMER ACCOUNT"}
       </div>
-    </div>
+      <h1 className="mt-1.5 text-[22px] font-bold tracking-tight text-white">
+        {mode === "login" ? "Sign in to Info Solution" : "Create your Info Solution account"}
+      </h1>
+      <p className="mt-1 text-xs text-[#b9add0]">
+        {mode === "login"
+          ? "Continue to your business intelligence directory."
+          : "Access verified business datasets, reports and service requests."}
+      </p>
+
+      <form onSubmit={submit} className="mt-5 space-y-3.5">
+        {mode === "signup" && (
+          <>
+            <label className="block text-xs font-semibold text-[#e5dcfa]">
+              Full name
+              <input
+                className={inputCls}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                autoComplete="name"
+                placeholder="Your full name"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-[#e5dcfa]">
+              Organisation (optional)
+              <input
+                className={inputCls}
+                value={organization}
+                onChange={(e) => setOrganization(e.target.value)}
+                autoComplete="organization"
+                placeholder="Organisation name"
+              />
+            </label>
+          </>
+        )}
+
+        <label className="block text-xs font-semibold text-[#e5dcfa]">
+          Email address
+          <input
+            type="email"
+            className={inputCls}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoComplete="email"
+            placeholder="you@company.com"
+          />
+        </label>
+
+        <label className="block text-xs font-semibold text-[#e5dcfa]">
+          Password
+          <div className="relative">
+            <input
+              type={showPassword ? "text" : "password"}
+              className={`${inputCls} pr-14`}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={8}
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              placeholder="At least 8 characters"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-[60%] -translate-y-1/2 text-[11px] font-semibold text-[#c9b8ff] hover:text-white"
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+        </label>
+
+        <button
+          type="submit"
+          disabled={busy || googleBusy}
+          className="mt-1 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#7650c8] text-xs font-bold text-white transition hover:bg-[#8964d8] disabled:opacity-50"
+        >
+          {busy ? <LoaderCircle size={15} className="spin" /> : null}
+          {busy ? "Please wait…" : mode === "login" ? "Sign in securely" : "Create account securely"}
+        </button>
+      </form>
+
+      <button
+        type="button"
+        onClick={signInGoogle}
+        disabled={busy || googleBusy}
+        className="mt-2.5 flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#4a2e72]/70 bg-white/[0.04] text-xs font-medium text-[#e5dcfa] transition hover:bg-white/[0.09] disabled:opacity-50"
+      >
+        {googleBusy ? <LoaderCircle size={14} className="spin" /> : null}
+        Continue with Google
+      </button>
+
+      <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-[#b9add0]">
+        <Link
+          to={mode === "login" ? `/signup${loc.search}` : `/login${loc.search}`}
+          className="font-medium text-[#e5dcfa] hover:text-white"
+        >
+          {mode === "login" ? "Create account" : "Sign in"}
+        </Link>
+        <Link to="/forgot-password" className="hover:text-white">
+          Forgot password?
+        </Link>
+      </div>
+
+      <p className="mt-4 text-center text-[10px] uppercase tracking-[0.16em] text-[#8f80ad]">
+        PROTECTED ACCESS · INFO SOLUTION
+      </p>
+    </AuthFrame>
   );
 }
 
@@ -253,95 +293,97 @@ export function EmailVerificationPage({
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <Brand to="/" />
-
-        {verifying ? (
-          <div className="success-state">
-            <span>
-              <LoaderCircle size={26} className="spin" />
-            </span>
-            <h2>Verifying your email…</h2>
-            <p>Confirming your Info Solution registration token.</p>
+    <AuthFrame>
+      {verifying ? (
+        <div className="py-6 text-center">
+          <LoaderCircle size={28} className="spin mx-auto text-[#c9b8ff]" />
+          <h1 className="mt-4 text-lg font-bold">Verifying your email…</h1>
+          <p className="mt-1 text-xs text-[#b9add0]">Confirming your Info Solution registration token.</p>
+        </div>
+      ) : verified ? (
+        <div className="py-3 text-center">
+          <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[#7650c8]/30 text-[#c9b8ff]">
+            <Check size={22} />
           </div>
-        ) : verified ? (
-          <div className="success-state">
-            <span>
-              <Check size={28} />
-            </span>
-            <div className="eyebrow justify-center">AMINEVA INFO SOLUTION · VERIFIED</div>
-            <h2>Email verified</h2>
-            <p>
-              Your Info Solution account{user?.email ? ` (${user.email})` : ""} is confirmed and ready for the
-              Information Directory.
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <Link to="/directory" className="btn btn-primary">
-                Enter Information Directory <ArrowRight size={15} />
-              </Link>
-              <Link to="/dashboard" className="btn btn-secondary">
-                Customer Dashboard
-              </Link>
-            </div>
+          <div className="mt-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#c9b8ff]">VERIFIED</div>
+          <h1 className="mt-1.5 text-xl font-bold">Email verified</h1>
+          <p className="mt-1 text-xs text-[#b9add0]">
+            Your Info Solution account{user?.email ? ` (${user.email})` : ""} is confirmed.
+          </p>
+          <div className="mt-5 flex flex-col gap-2">
+            <Link
+              to="/directory"
+              className="flex h-10 items-center justify-center gap-2 rounded-lg bg-[#7650c8] text-xs font-bold text-white hover:bg-[#8964d8]"
+            >
+              Enter Information Directory <ArrowRight size={14} />
+            </Link>
+            <Link
+              to="/dashboard"
+              className="flex h-9 items-center justify-center rounded-lg border border-[#4a2e72]/70 text-xs font-medium text-[#e5dcfa] hover:bg-white/[0.06]"
+            >
+              Customer Dashboard
+            </Link>
           </div>
-        ) : (
-          <>
-            <div className="auth-heading">
-              <div className="eyebrow">EMAIL VERIFICATION</div>
-              <h1>Confirm your email address.</h1>
-              <p>
-                {errorDesc
-                  ? `Verification link error: ${errorDesc}. Request a fresh link below.`
-                  : email
-                    ? `We sent a branded Info Solution verification link to ${email}. Open the link in your inbox to activate your account.`
-                    : "Open the verification link sent to your email address, or request a new link below."}
-              </p>
+        </div>
+      ) : (
+        <>
+          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#c9b8ff]">EMAIL VERIFICATION</div>
+          <h1 className="mt-1.5 text-[22px] font-bold">Confirm your email address</h1>
+          <p className="mt-1 text-xs leading-relaxed text-[#b9add0]">
+            {errorDesc
+              ? `Verification link error: ${errorDesc}. Request a fresh link below.`
+              : email
+                ? `We sent a verification link to ${email}. Open it to activate your account.`
+                : "Open the verification link sent to your email address, or request a new one."}
+          </p>
+
+          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[#4a2e72]/60 bg-[#150b24] p-3 text-xs text-[#cbbfe2]">
+            <MailCheck size={16} className="mt-0.5 shrink-0 text-[#c9b8ff]" />
+            <span>Check spam/promotions or resend a fresh Info Solution link below.</span>
+          </div>
+
+          {resent ? (
+            <div className="mt-4 rounded-lg border border-[#7650c8]/50 bg-[#7650c8]/15 p-3 text-center text-xs text-[#e5dcfa]">
+              Verification link dispatched! Check your inbox.
             </div>
+          ) : (
+            <form className="mt-4 space-y-3" onSubmit={resend}>
+              <label className="block text-xs font-semibold text-[#e5dcfa]">
+                Registered email address
+                <input
+                  type="email"
+                  className={inputCls}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  placeholder="you@company.com"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={resending}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#7650c8] text-xs font-bold text-white hover:bg-[#8964d8]"
+              >
+                {resending ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
+                {resending ? "Sending link…" : "Resend verification email"}
+              </button>
+            </form>
+          )}
 
-            <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#e7e0f0] bg-[#f6f3fc] p-4 text-xs text-[#4b3a5a]">
-              <MailCheck size={20} className="mt-0.5 shrink-0 text-[#5935a8]" />
-              <div>
-                <b>Didn’t receive the email?</b>
-                <p className="mt-1 leading-relaxed text-[#6e6478]">
-                  Check your spam or promotions folder, or resend a fresh verification link below.
-                </p>
-              </div>
-            </div>
-
-            {resent ? (
-              <div className="rounded-xl border border-[#d8c8ee] bg-[#f5f1fc] p-4 text-center text-xs text-[#4b2d7f]">
-                <b>Verification link dispatched!</b> Check your inbox for an email from Info Solution.
-              </div>
-            ) : (
-              <form className="auth-form" onSubmit={resend}>
-                <AuthField label="Registered email address" required>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    placeholder="you@company.com"
-                  />
-                </AuthField>
-                <button type="submit" className="btn btn-primary" disabled={resending}>
-                  {resending ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}
-                  {resending ? "Sending link…" : "Resend verification email"}
-                </button>
-              </form>
-            )}
-
-            <p className="auth-switch">
-              Already verified? <Link to="/login">Sign in to continue</Link>
-            </p>
-          </>
-        )}
-
-        <p className="auth-privacy">
-          <ShieldCheck size={13} /> Powered by Amineva Global · Account verification protects your data.
-        </p>
-      </div>
-    </div>
+          <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-[#b9add0]">
+            <Link to="/login" className="font-medium text-[#e5dcfa] hover:text-white">
+              Return to sign in
+            </Link>
+            <Link to="/signup" className="hover:text-white">
+              Create account
+            </Link>
+          </div>
+        </>
+      )}
+      <p className="mt-4 text-center text-[10px] uppercase tracking-[0.16em] text-[#8f80ad]">
+        PROTECTED ACCESS · INFO SOLUTION
+      </p>
+    </AuthFrame>
   );
 }
 
@@ -365,47 +407,62 @@ export function ForgotPasswordPage({ setNotice }: { setNotice: (n: Notice) => vo
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <Brand to="/" />
-        <div className="auth-heading">
-          <div className="eyebrow">ACCOUNT RECOVERY</div>
-          <h1>Reset your password.</h1>
-          <p>Enter the email address associated with your Info Solution account to receive a secure reset link.</p>
-        </div>
-        {sent ? (
-          <div className="success-state">
-            <span>
-              <Check size={26} />
-            </span>
-            <h2>Check your email</h2>
-            <p>Follow the secure Info Solution recovery link sent to {email} to choose a new password.</p>
-            <Link to="/login" className="btn btn-primary">
-              Back to sign in
-            </Link>
+    <AuthFrame>
+      <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#c9b8ff]">ACCOUNT RECOVERY</div>
+      <h1 className="mt-1.5 text-[22px] font-bold">Reset your password</h1>
+      <p className="mt-1 text-xs text-[#b9add0]">
+        Enter your email address to receive a secure recovery link.
+      </p>
+
+      {sent ? (
+        <div className="mt-5 text-center">
+          <div className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#7650c8]/30 text-[#c9b8ff]">
+            <Check size={20} />
           </div>
-        ) : (
-          <form className="auth-form" onSubmit={submit}>
-            <AuthField label="Email address" required>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                placeholder="you@company.com"
-              />
-            </AuthField>
-            <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? <LoaderCircle size={16} className="spin" /> : null}
-              {loading ? "Sending…" : "Send reset link"}
-            </button>
-          </form>
-        )}
-        <p className="auth-switch">
-          <Link to="/login">Return to sign in</Link>
-        </p>
+          <p className="mt-3 text-xs text-[#e5dcfa]">Follow the secure link sent to {email} to choose a new password.</p>
+          <Link
+            to="/login"
+            className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#7650c8] text-xs font-bold text-white hover:bg-[#8964d8]"
+          >
+            Back to sign in
+          </Link>
+        </div>
+      ) : (
+        <form className="mt-5 space-y-3.5" onSubmit={submit}>
+          <label className="block text-xs font-semibold text-[#e5dcfa]">
+            Email address
+            <input
+              type="email"
+              className={inputCls}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              placeholder="you@company.com"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#7650c8] text-xs font-bold text-white hover:bg-[#8964d8]"
+          >
+            {loading ? <LoaderCircle size={15} className="spin" /> : null}
+            {loading ? "Sending…" : "Send reset link"}
+          </button>
+        </form>
+      )}
+
+      <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-[#b9add0]">
+        <Link to="/login" className="font-medium text-[#e5dcfa] hover:text-white">
+          Sign in
+        </Link>
+        <Link to="/signup" className="hover:text-white">
+          Create account
+        </Link>
       </div>
-    </div>
+      <p className="mt-4 text-center text-[10px] uppercase tracking-[0.16em] text-[#8f80ad]">
+        PROTECTED ACCESS · INFO SOLUTION
+      </p>
+    </AuthFrame>
   );
 }
 
@@ -471,96 +528,108 @@ export function ResetPasswordPage({
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <Brand to="/" />
-        {done ? (
-          <div className="success-state">
-            <span>
-              <Check size={28} />
-            </span>
-            <div className="eyebrow justify-center">SECURITY UPDATED</div>
-            <h2>Password changed</h2>
-            <p>Your Info Solution password has been updated securely.</p>
-            <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => nav(user ? "/directory" : "/login", { replace: true })}
-              >
-                {user ? "Open Information Directory" : "Sign in"} <ArrowRight size={15} />
-              </button>
-            </div>
+    <AuthFrame>
+      {done ? (
+        <div className="py-3 text-center">
+          <div className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#7650c8]/30 text-[#c9b8ff]">
+            <Check size={20} />
           </div>
-        ) : !hasSession || linkError ? (
-          <>
-            <div className="auth-heading">
-              <div className="eyebrow">PASSWORD RESET</div>
-              <h1>Recovery link expired or missing.</h1>
-              <p>
-                {linkError ||
-                  "Open this page using the password reset link sent to your email, or request a new reset email."}
-              </p>
-            </div>
-            <Link to="/forgot-password" className="btn btn-primary w-full">
-              Request New Reset Link
+          <div className="mt-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#c9b8ff]">SECURITY UPDATED</div>
+          <h1 className="mt-1.5 text-xl font-bold">Password changed</h1>
+          <p className="mt-1 text-xs text-[#b9add0]">Your Info Solution password has been updated securely.</p>
+          <button
+            type="button"
+            className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#7650c8] text-xs font-bold text-white hover:bg-[#8964d8]"
+            onClick={() => nav(user ? "/directory" : "/login", { replace: true })}
+          >
+            {user ? "Open Information Directory" : "Sign in"} <ArrowRight size={14} />
+          </button>
+        </div>
+      ) : !hasSession || linkError ? (
+        <>
+          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#c9b8ff]">PASSWORD RESET</div>
+          <h1 className="mt-1.5 text-xl font-bold">Recovery link expired or missing</h1>
+          <p className="mt-1 text-xs text-[#b9add0]">
+            {linkError || "Open this page from your recovery email, or request a new reset link."}
+          </p>
+          <Link
+            to="/forgot-password"
+            className="mt-5 flex h-10 w-full items-center justify-center rounded-lg bg-[#7650c8] text-xs font-bold text-white hover:bg-[#8964d8]"
+          >
+            Request New Reset Link
+          </Link>
+          <div className="mt-5 border-t border-white/10 pt-4 text-xs text-[#b9add0]">
+            <Link to="/login" className="hover:text-white">
+              Return to sign in
             </Link>
-            <p className="auth-switch">
-              <Link to="/login">Return to sign in</Link>
-            </p>
-          </>
-        ) : (
-          <>
-            <div className="auth-heading">
-              <div className="eyebrow">SECURE PASSWORD RESET</div>
-              <h1>Choose a new password.</h1>
-              <p>Set a strong new password (at least 8 characters) for your Info Solution account.</p>
-            </div>
-            <form className="auth-form" onSubmit={submit}>
-              <AuthField label="New password" required>
-                <div className="password-wrap">
-                  <input
-                    type={showPass ? "text" : "password"}
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    autoComplete="new-password"
-                    placeholder="At least 8 characters"
-                  />
-                  <button type="button" onClick={() => setShowPass(!showPass)}>
-                    {showPass ? "Hide" : "Show"}
-                  </button>
-                </div>
-              </AuthField>
-              <AuthField label="Confirm new password" required>
-                <div className="password-wrap">
-                  <input
-                    type={showConfirm ? "text" : "password"}
-                    minLength={8}
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    required
-                    autoComplete="new-password"
-                    placeholder="Re-enter password"
-                  />
-                  <button type="button" onClick={() => setShowConfirm(!showConfirm)}>
-                    {showConfirm ? "Hide" : "Show"}
-                  </button>
-                </div>
-              </AuthField>
-              <button type="submit" className="btn btn-primary" disabled={loading}>
-                {loading ? <LoaderCircle size={16} className="spin" /> : <KeyRound size={15} />}
-                {loading ? "Updating password…" : "Save new password"}
-              </button>
-            </form>
-          </>
-        )}
-        <p className="auth-privacy">
-          <LockKeyhole size={13} /> Info Solution · Protected account recovery
-        </p>
-      </div>
-    </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#c9b8ff]">SECURE PASSWORD RESET</div>
+          <h1 className="mt-1.5 text-[22px] font-bold">Choose a new password</h1>
+          <p className="mt-1 text-xs text-[#b9add0]">Set a strong password (at least 8 characters).</p>
+
+          <form className="mt-5 space-y-3.5" onSubmit={submit}>
+            <label className="block text-xs font-semibold text-[#e5dcfa]">
+              New password
+              <div className="relative">
+                <input
+                  type={showPass ? "text" : "password"}
+                  minLength={8}
+                  className={`${inputCls} pr-14`}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="new-password"
+                  placeholder="At least 8 characters"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass(!showPass)}
+                  className="absolute right-3 top-[60%] -translate-y-1/2 text-[11px] font-semibold text-[#c9b8ff]"
+                >
+                  {showPass ? "Hide" : "Show"}
+                </button>
+              </div>
+            </label>
+            <label className="block text-xs font-semibold text-[#e5dcfa]">
+              Confirm new password
+              <div className="relative">
+                <input
+                  type={showConfirm ? "text" : "password"}
+                  minLength={8}
+                  className={`${inputCls} pr-14`}
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  required
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm(!showConfirm)}
+                  className="absolute right-3 top-[60%] -translate-y-1/2 text-[11px] font-semibold text-[#c9b8ff]"
+                >
+                  {showConfirm ? "Hide" : "Show"}
+                </button>
+              </div>
+            </label>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#7650c8] text-xs font-bold text-white hover:bg-[#8964d8]"
+            >
+              {loading ? <LoaderCircle size={15} className="spin" /> : <KeyRound size={14} />}
+              {loading ? "Updating…" : "Save new password"}
+            </button>
+          </form>
+        </>
+      )}
+      <p className="mt-4 text-center text-[10px] uppercase tracking-[0.16em] text-[#8f80ad]">
+        PROTECTED ACCESS · INFO SOLUTION
+      </p>
+    </AuthFrame>
   );
 }
 
