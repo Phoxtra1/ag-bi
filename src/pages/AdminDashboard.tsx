@@ -713,15 +713,17 @@ export default function AdminDashboard({ setNotice }: Props) {
           <Link to="/directory" className="text-xs font-semibold text-[#5935a8] hover:underline">
             Directory
           </Link>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="grid h-8 w-8 place-items-center rounded-lg text-[#5c5370] hover:bg-[#f5f1fc] hover:text-[#241638]"
-            title="Refresh data"
-            aria-label="Refresh data"
-          >
-            <RefreshCw size={15} />
-          </button>
+          {tab !== "intelligence" && tab !== "products" && (
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="grid h-8 w-8 place-items-center rounded-lg text-[#5c5370] hover:bg-[#f5f1fc] hover:text-[#241638]"
+              title="Refresh data"
+              aria-label="Refresh data"
+            >
+              <RefreshCw size={15} />
+            </button>
+          )}
         </div>
       }
       navSections={adminNavSections}
