@@ -1,6 +1,19 @@
-import React from "react";
-import { Link } from "react-router-dom";
-import { ArrowRight, Compass, Database, FileCheck2, LockKeyhole, SearchCheck, ShieldCheck } from "lucide-react";
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  Building2,
+  CalendarDays,
+  ClipboardList,
+  Compass,
+  LayoutDashboard,
+  LockKeyhole,
+  Search,
+  ShieldCheck,
+  Snowflake,
+  Sprout,
+} from "lucide-react";
+import { AppShellFrame } from "./AppShellFrame";
 
 export function Brand({ to = "/" }: { to?: string }) {
   return (
@@ -45,110 +58,190 @@ export function PlatformFooter() {
 }
 
 export function HomePage({ user }: { user: any }) {
+  const navigate = useNavigate();
+  const [prompt, setPrompt] = useState("");
   const startTo = user ? "/directory" : "/login";
 
+  function goToDestination(targetPath: string) {
+    if (user) {
+      navigate(targetPath);
+    } else {
+      navigate(`/login?next=${encodeURIComponent(targetPath)}`);
+    }
+  }
+
+  function handleLaunchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = prompt.trim();
+    const target = q ? `/directory?q=${encodeURIComponent(q)}` : "/directory";
+    goToDestination(target);
+  }
+
   return (
-    <main className="simple-directory-home">
-      <section className="simple-directory-hero">
-        <div className="container simple-directory-inner">
-          <div className="eyebrow eyebrow-light">AMINEVA INFO SOLUTION · BUSINESS INTELLIGENCE PLATFORM</div>
-          <h1>
-            Verified business intelligence.
-            <br />
-            <em>Built for commercial decisions.</em>
+    <AppShellFrame
+      homeTo="/"
+      headerTitle="Amineva Info Solution"
+      headerSubtitle="Business Intelligence Platform"
+      headerActions={
+        <Link className="btn btn-primary btn-small" to={startTo}>
+          Get Started <ArrowRight size={14} />
+        </Link>
+      }
+      topAction={
+        <Link
+          to={startTo}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#7650c8] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#5935a8]"
+        >
+          <Compass size={15} /> Get Started
+        </Link>
+      }
+      sidebarBody={
+        <div className="space-y-4">
+          <div>
+            <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#c9b8ff]/75">
+              Environments
+            </p>
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => goToDestination("/directory")}
+                className="flex w-full items-center gap-2.5 rounded-lg bg-[#7650c8]/90 px-3 py-2 text-left text-xs font-semibold text-white"
+              >
+                <Search size={15} /> Information Directory
+              </button>
+              <button
+                type="button"
+                onClick={() => goToDestination("/directory?tab=service-request")}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#e5dcfa] transition hover:bg-white/10 hover:text-white"
+              >
+                <ClipboardList size={15} className="text-[#c9b8ff]" /> Service Request
+              </button>
+              <button
+                type="button"
+                onClick={() => goToDestination("/directory?tab=service-request&mode=appointment")}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#e5dcfa] transition hover:bg-white/10 hover:text-white"
+              >
+                <CalendarDays size={15} className="text-[#c9b8ff]" /> Appointment Booking
+              </button>
+              <button
+                type="button"
+                onClick={() => goToDestination("/dashboard")}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#e5dcfa] transition hover:bg-white/10 hover:text-white"
+              >
+                <LayoutDashboard size={15} className="text-[#c9b8ff]" /> Customer Dashboard
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#c9b8ff]/75">
+              Core Sectors
+            </p>
+            <div className="space-y-1">
+              {[
+                { label: "Cold Chain & Refrigeration", icon: Snowflake },
+                { label: "Construction & Materials", icon: Building2 },
+                { label: "Agriculture & Supply Chains", icon: Sprout },
+              ].map((s) => {
+                const Icon = s.icon;
+                return (
+                  <button
+                    key={s.label}
+                    type="button"
+                    onClick={() => goToDestination("/directory")}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-[#d6cde8] transition hover:bg-white/10 hover:text-white"
+                  >
+                    <Icon size={14} className="shrink-0 text-[#c9b8ff]" />
+                    <span className="truncate">{s.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      }
+      bottomAccount={{
+        name: user ? user.user_metadata?.full_name || user.email || "Account Holder" : "Guest Access",
+        subtitle: user ? "Signed in · Settings" : "Sign in or Register",
+        settingsTo: user ? "/dashboard?tab=account" : "/login",
+      }}
+    >
+      {/* Centered Antigravity / ChatGPT-style App Stage */}
+      <div className="relative flex min-h-full flex-col items-center justify-center overflow-hidden bg-[#241638] px-4 py-10 text-white">
+        <div className="dir-stars" />
+        <div className="relative z-10 w-full max-w-3xl text-center">
+          <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl border border-white/15 bg-white/10 text-[#c9b8ff] shadow-lg">
+            <Compass size={28} />
+          </div>
+
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#c9b8ff]">
+            AMINEVA INFO SOLUTION · BUSINESS INTELLIGENCE
+          </div>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-5xl">
+            What commercial intelligence do you need?
           </h1>
-          <p>
-            Search verified supplier, manufacturer, exporter and industry datasets across target markets — or
-            commission bespoke verification and field research delivered directly to your private dashboard.
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#d9d0ea]">
+            Search verified exporters, manufacturers, suppliers and industry intelligence across global markets — or
+            commission tailored verification and field research.
           </p>
-          <div className="simple-directory-actions">
-            <Link className="btn btn-accent" to={startTo}>
-              Get Started <ArrowRight size={16} />
-            </Link>
+
+          {/* Command-style Discovery Composer */}
+          <form
+            onSubmit={handleLaunchSubmit}
+            className="mx-auto mt-8 rounded-2xl border border-white/20 bg-white p-2 text-left shadow-2xl"
+          >
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label className="flex flex-1 items-center gap-3 px-3 py-2 text-[#5c5370]">
+                <Search size={18} className="shrink-0 text-[#7650c8]" />
+                <input
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  placeholder="Search exporters, manufacturers, cold chain, construction materials…"
+                  className="w-full border-0 bg-transparent text-sm text-[#241638] outline-none placeholder:text-[#8d82a3]"
+                />
+              </label>
+              <button
+                type="submit"
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#7650c8] px-6 text-xs font-bold text-white transition hover:bg-[#5935a8]"
+              >
+                {user ? "Open Directory" : "Get Started"} <ArrowRight size={15} />
+              </button>
+            </div>
+          </form>
+
+          {/* Quick Prompt Chips */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {[
+              { label: "Verified Exporters", to: "/directory?q=Exporters" },
+              { label: "Cold Chain Intelligence", to: "/directory?q=Cold%20Chain" },
+              { label: "Construction Materials", to: "/directory?q=Construction" },
+              { label: "Commission Service Request", to: "/directory?tab=service-request" },
+              { label: "Book Appointment", to: "/directory?tab=service-request&mode=appointment" },
+            ].map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => goToDestination(chip.to)}
+                className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-[#eee7fb] transition hover:bg-white/20"
+              >
+                {chip.label}
+              </button>
+            ))}
           </div>
-          <div className="mt-7 flex flex-wrap gap-6 text-xs text-[#d6cde8]">
+
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-6 text-xs text-[#d6cde8]">
             <span className="inline-flex items-center gap-2">
-              <ShieldCheck size={15} className="text-[#c9b8ff]" /> Source-provenance &amp; verification tracked
+              <ShieldCheck size={15} className="text-[#c9b8ff]" /> Self-Service Verified Products
             </span>
             <span className="inline-flex items-center gap-2">
-              <LockKeyhole size={15} className="text-[#c9b8ff]" /> Customer-entitled delivery
+              <ClipboardList size={15} className="text-[#c9b8ff]" /> Custom Service Requests
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <LockKeyhole size={15} className="text-[#c9b8ff]" /> Private Customer Dashboard Delivery
             </span>
           </div>
         </div>
-      </section>
-
-      <section className="simple-directory-content">
-        <div className="container">
-          <div className="simple-directory-heading">
-            <span className="eyebrow">HOW THE PRODUCT WORKS</span>
-            <h2>One connected intelligence ecosystem.</h2>
-          </div>
-
-          <div className="simple-directory-grid">
-            <article>
-              <span>01 · SELF-SERVICE DIRECTORY</span>
-              <h3>Discover &amp; Purchase Intelligence</h3>
-              <p>
-                Sign in to explore the Information Directory across Cold Chain &amp; Refrigeration, Construction &amp;
-                Building Materials, Agriculture &amp; Agribusiness Supply Chains, and expanding markets.
-              </p>
-            </article>
-            <article>
-              <span>02 · SERVICE REQUESTS</span>
-              <h3>Commission Tailored Research</h3>
-              <p>
-                Need an overseas manufacturer identified, a company verified, or a bespoke feasibility study? Submit a
-                Service Request directly from the directory for quotation and fulfilment.
-              </p>
-            </article>
-            <article>
-              <span>03 · CUSTOMER DASHBOARD</span>
-              <h3>Secure Entitlement Delivery</h3>
-              <p>
-                Once your purchase or commissioned service payment is confirmed, your Customer Dashboard unlocks access
-                to your datasets, verified reports, transactions and deliverables.
-              </p>
-            </article>
-          </div>
-
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            <div className="flex items-start gap-3 rounded-xl border border-[#e9e5eb] bg-white p-5">
-              <Database size={20} className="mt-0.5 shrink-0 text-[#5935a8]" />
-              <div>
-                <h4 className="text-sm font-semibold text-[#252b3a]">Central Intelligence Database</h4>
-                <p className="mt-1 text-xs leading-relaxed text-[#777482]">
-                  Structured business, trade, supplier and industry records governed by source checking and review dates.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3 rounded-xl border border-[#e9e5eb] bg-white p-5">
-              <SearchCheck size={20} className="mt-0.5 shrink-0 text-[#5935a8]" />
-              <div>
-                <h4 className="text-sm font-semibold text-[#252b3a]">Verified vs Unverified Clarity</h4>
-                <p className="mt-1 text-xs leading-relaxed text-[#777482]">
-                  Every commercial product reflects underlying verification status and source provenance without fabricated listings.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3 rounded-xl border border-[#e9e5eb] bg-white p-5">
-              <FileCheck2 size={20} className="mt-0.5 shrink-0 text-[#5935a8]" />
-              <div>
-                <h4 className="text-sm font-semibold text-[#252b3a]">Private Account Delivery</h4>
-                <p className="mt-1 text-xs leading-relaxed text-[#777482]">
-                  Each customer receives access strictly to their own paid information products, subscriptions and commissioned reports.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="simple-directory-bottom">
-            <span>Ready to search verified industry records or commission research?</span>
-            <Link to={startTo}>
-              Get Started <ArrowRight size={15} />
-            </Link>
-          </div>
-        </div>
-      </section>
-    </main>
+      </div>
+    </AppShellFrame>
   );
 }

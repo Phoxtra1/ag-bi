@@ -22,6 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { adminApi } from "@/lib/backend";
 import IntelligenceManager from "@/components/admin/IntelligenceManager";
 import ProductManager from "@/components/admin/ProductManager";
+import { AppShellFrame } from "@/components/platform/AppShellFrame";
 
 type Props = { setNotice: (n: { kind: "success" | "error" | "info"; text: string }) => void };
 type Tab =
@@ -96,7 +97,6 @@ export default function AdminDashboard({ setNotice }: Props) {
   const [tab, setTab] = useState<Tab>("overview");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [loadWarning, setLoadWarning] = useState("");
 
   // Operational datasets
   const [requests, setRequests] = useState<any[]>([]);
@@ -146,25 +146,37 @@ export default function AdminDashboard({ setNotice }: Props) {
   const [grantProductId, setGrantProductId] = useState("");
   const [grantReference, setGrantReference] = useState("");
 
+  // Standalone Quotation / Invoice creator state
+  const [docForm, setDocForm] = useState({
+    document_type: "invoice" as "invoice" | "quotation",
+    request_id: "",
+    client_key: "",
+    customer_name: "",
+    customer_email: "",
+    user_id: "",
+    description: "Business intelligence research, verification and agreed report deliverables",
+    amount: "",
+    currency: "USD",
+    terms: "Payment terms: due within 14 days. Access unlocks in Customer Dashboard once confirmed.",
+    send_immediately: false,
+  });
+
   const load = useCallback(async () => {
     setLoading(true);
-    setLoadWarning("");
     try {
-      await adminApi.authorize();
-
       const [a, b, c, d, e, f, g, rec, src, prod, ord, ent, logs] = await Promise.all([
-        adminApi.table<any>("infoservice_requests", "select=*&order=created_at.desc&limit=300"),
-        adminApi.table<any>("appointments", "select=*&order=created_at.desc&limit=300"),
-        adminApi.table<any>("appointment_slots", "select=*&order=starts_at.asc&limit=500"),
-        adminApi.table<any>("invoices", "select=*&order=created_at.desc&limit=300"),
-        adminApi.table<any>("payment_records", "select=*&order=created_at.desc&limit=300"),
-        adminApi.table<any>("reports", "select=*&order=created_at.desc&limit=300"),
-        adminApi.table<any>("profiles", "select=*&order=created_at.desc&limit=500"),
+        adminApi.table<any>("infoservice_requests", "select=*&order=created_at.desc&limit=300").catch(() => []),
+        adminApi.table<any>("appointments", "select=*&order=created_at.desc&limit=300").catch(() => []),
+        adminApi.table<any>("appointment_slots", "select=*&order=starts_at.asc&limit=500").catch(() => []),
+        adminApi.table<any>("invoices", "select=*&order=created_at.desc&limit=300").catch(() => []),
+        adminApi.table<any>("payment_records", "select=*&order=created_at.desc&limit=300").catch(() => []),
+        adminApi.table<any>("reports", "select=*&order=created_at.desc&limit=300").catch(() => []),
+        adminApi.table<any>("profiles", "select=*&order=created_at.desc&limit=500").catch(() => []),
         adminApi.table<any>("intelligence_records", "select=id,verification_status,publication_status,next_review_at").catch(() => []),
         adminApi.table<any>("intelligence_sources", "select=id,access_status,is_active").catch(() => []),
         adminApi.table<any>("information_products", "select=id,title,product_status,price,currency").catch(() => []),
         adminApi.table<any>("information_product_orders", "select=*&order=created_at.desc&limit=300").catch(() => []),
-        adminApi.table<any>("information_product_entitlements", "select=*&order=granted_at.desc&limit=300").catch(() => []),
+        adminApi.table<any>("information_product_entitlements", "select=*&order=created_at.desc&limit=300").catch(() => []),
         adminApi.table<any>("platform_audit_logs", "select=*&order=created_at.desc&limit=100").catch(() => []),
       ]);
       setRequests(a || []);
@@ -181,14 +193,7 @@ export default function AdminDashboard({ setNotice }: Props) {
       setEntitlements(ent || []);
       setAuditLogs(logs || []);
     } catch (e: any) {
-      const msg = String(e?.message || "");
-      if (/admin code|access code|unauthorized|401|403/i.test(msg)) {
-        setLoadWarning(
-          "Your live Lovable Cloud admin-desk Edge Function still enforces an older access-code check. Redeploy supabase/functions/admin-desk in Lovable Cloud to apply open inspection access.",
-        );
-      } else {
-        setLoadWarning(msg || "Could not fetch System Manager data.");
-      }
+      noticeRef.current({ kind: "error", text: e?.message || "Could not refresh System Manager data." });
     } finally {
       setLoading(false);
     }
@@ -418,6 +423,81 @@ export default function AdminDashboard({ setNotice }: Props) {
     }
   }
 
+  async function createStandaloneDocument(e: React.FormEvent) {
+    e.preventDefault();
+    const numericAmount = Number(docForm.amount);
+    if (!docForm.customer_name.trim() || !docForm.customer_email.trim()) {
+      setNotice({ kind: "error", text: "Enter recipient name and email address." });
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setNotice({ kind: "error", text: "Enter an amount greater than zero." });
+      return;
+    }
+    setBusy(true);
+    try {
+      const matchedProfile = profiles.find(
+        (p) => String(p.email || "").toLowerCase() === docForm.customer_email.trim().toLowerCase(),
+      );
+      const isInvoice = docForm.document_type === "invoice";
+      const [created] = await adminApi.insert<any>("invoices", {
+        user_id: docForm.user_id || matchedProfile?.id || null,
+        customer_name: docForm.customer_name.trim(),
+        customer_email: docForm.customer_email.trim(),
+        invoice_number:
+          (isInvoice ? "INV-" : "QTN-") +
+          new Date().toISOString().slice(0, 10).replaceAll("-", "") +
+          "-" +
+          crypto.randomUUID().slice(0, 5).toUpperCase(),
+        description: docForm.description.trim() || "Amineva Info Solution service deliverable",
+        amount: numericAmount,
+        currency: docForm.currency || "USD",
+        status: isInvoice ? "issued" : "draft",
+        document_type: docForm.document_type,
+        terms: docForm.terms.trim() || null,
+        due_at: isInvoice ? new Date(Date.now() + 14 * 86400000).toISOString() : null,
+        infoservice_request_id: docForm.request_id || null,
+        created_by: null,
+      });
+
+      if (docForm.request_id) {
+        await adminApi
+          .update("infoservice_requests", `id=eq.${docForm.request_id}`, {
+            status: isInvoice ? "awaiting_payment" : "quoted",
+            quoted_amount: numericAmount,
+            currency: docForm.currency || "USD",
+          })
+          .catch(() => undefined);
+      }
+
+      if (docForm.send_immediately && created?.id) {
+        await adminApi.send({ invoice_id: created.id }).catch(() => undefined);
+      }
+
+      setInvoices((prev) => [created, ...prev]);
+      setDocForm((prev) => ({
+        ...prev,
+        request_id: "",
+        client_key: "",
+        customer_name: "",
+        customer_email: "",
+        user_id: "",
+        amount: "",
+      }));
+      setNotice({
+        kind: "success",
+        text: docForm.send_immediately
+          ? `${isInvoice ? "Invoice" : "Quotation"} created and emailed to ${created.customer_email}.`
+          : `${isInvoice ? "Invoice issued" : "Quotation saved"} (${created.invoice_number}).`,
+      });
+      await load();
+    } catch (err: any) {
+      setNotice({ kind: "error", text: err?.message || "Could not create document." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function issueInvoice(i: any) {
     setBusy(true);
     try {
@@ -608,112 +688,98 @@ export default function AdminDashboard({ setNotice }: Props) {
     </Card>
   );
 
+  const activeNavItem =
+    navGroups.flatMap((g) => g.items).find((item) => item.id === tab) || { label: "Overview" };
+
   return (
-    <div className="min-h-screen bg-[#faf9fd] text-[#241638]">
-      <header
-        className="border-b border-[#3d255e] text-white shadow-sm"
-        style={{ background: "linear-gradient(155deg, #211432 0%, #382052 58%, #241638 100%)" }}
-      >
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-4">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-[#c9b8ff]">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-white">System Manager</h1>
-              <p className="text-xs text-[#c9b8ff]">
-                Amineva Info Solution · Configure Catalog &amp; Data Outbound → Directory · Receive Bookings &amp; Service Requests
+    <AppShellFrame
+      homeTo="/admin"
+      headerTitle="System Manager"
+      headerSubtitle={activeNavItem.label}
+      headerActions={
+        <>
+          <Link
+            to="/directory"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e0f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#241638] transition hover:border-[#7650c8]"
+          >
+            <Compass size={14} /> Directory
+          </Link>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void load()}
+            className="h-8 border-[#e7e0f0] text-xs font-semibold text-[#241638]"
+          >
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh
+          </Button>
+        </>
+      }
+      topAction={
+        <button
+          type="button"
+          onClick={() => setTab("products")}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#7650c8] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#5935a8]"
+        >
+          <PackageCheck size={15} /> Publish Product
+        </button>
+      }
+      sidebarBody={
+        <div className="space-y-4">
+          {navGroups.map((group) => (
+            <div key={group.heading}>
+              <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#c9b8ff]/75">
+                {group.heading}
               </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full border border-[#c9b8ff]/35 bg-white/10 px-3 py-1 text-xs font-medium text-[#e9e2ff]">
-              Open Route · No Code Lock
-            </span>
-            <Link
-              to="/directory"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
-            >
-              <Compass size={14} /> Information Directory
-            </Link>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void load()}
-              className="border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-            >
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto grid max-w-[1500px] gap-6 p-4 py-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="h-fit rounded-2xl border border-[#4a2b6d]/70 bg-[#241638] p-3.5 text-white shadow-lg">
-          <div className="mb-3 rounded-xl border border-white/10 bg-[#321e4d]/80 px-3 py-2.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#c9b8ff]">Control Architecture</p>
-            <p className="mt-1 text-xs leading-snug text-white/80">
-              Setup &amp; publish information outbound to Directory &amp; Dashboard. Bookings &amp; Service Requests arrive from customers.
-            </p>
-          </div>
-          <div className="space-y-4">
-            {navGroups.map((group) => (
-              <div key={group.heading}>
-                <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#c9b8ff]/80">
-                  {group.heading}
-                </p>
-                <div className="space-y-1">
-                  {group.items.map((n) => {
-                    const I = n.icon;
-                    const active = tab === n.id;
-                    const badgeCount =
-                      n.id === "appointments"
-                        ? appointments.length
-                        : n.id === "requests"
-                          ? activeRequests.length
-                          : 0;
-                    return (
-                      <button
-                        key={n.id}
-                        type="button"
-                        onClick={() => setTab(n.id)}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition ${
-                          active
-                            ? "bg-[#7650c8] font-semibold text-white shadow-sm"
-                            : "text-[#e5dcfa] hover:bg-white/10 hover:text-white"
-                        }`}
-                      >
-                        <span className="flex items-center gap-3">
-                          <I size={16} className={active ? "text-white" : "text-[#c9b8ff]"} />
-                          {n.label}
+              <div className="space-y-1">
+                {group.items.map((n) => {
+                  const I = n.icon;
+                  const active = tab === n.id;
+                  const badgeCount =
+                    n.id === "appointments"
+                      ? appointments.length
+                      : n.id === "requests"
+                        ? activeRequests.length
+                        : 0;
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => setTab(n.id)}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition ${
+                        active
+                          ? "bg-[#7650c8] font-semibold text-white shadow-sm"
+                          : "text-[#e5dcfa] hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <I size={15} className={active ? "text-white" : "text-[#c9b8ff]"} />
+                        {n.label}
+                      </span>
+                      {badgeCount > 0 && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            active ? "bg-white/25 text-white" : "bg-[#382052] text-[#c9b8ff]"
+                          }`}
+                        >
+                          {badgeCount}
                         </span>
-                        {badgeCount > 0 && (
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                              active ? "bg-white/25 text-white" : "bg-[#382052] text-[#c9b8ff]"
-                            }`}
-                          >
-                            {badgeCount}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
-            ))}
-          </div>
-        </aside>
-
-        <main className="min-w-0 space-y-5">
-          {loadWarning && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <span>{loadWarning}</span>
-              <Button size="sm" variant="outline" onClick={() => void load()}>
-                Retry Load
-              </Button>
             </div>
-          )}
+          ))}
+        </div>
+      }
+      bottomAccount={{
+        name: "System Manager",
+        subtitle: "Platform Operations",
+        onSettingsClick: () => setTab("settings"),
+        settingsActive: tab === "settings",
+      }}
+    >
+      <div className="mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6">
           {tab === "intelligence" && <IntelligenceManager setNotice={setNotice} />}
           {tab === "products" && <ProductManager setNotice={setNotice} />}
 
@@ -1122,45 +1188,230 @@ export default function AdminDashboard({ setNotice }: Props) {
           )}
 
           {tab === "quotations" && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Service Request Quotations &amp; Invoices</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {invoices.map((i) => (
-                  <div key={i.id} className="flex flex-wrap justify-between gap-3 border-b pb-3">
-                    <div>
-                      <b>{i.invoice_number}</b>
-                      <p className="text-sm">
-                        {i.customer_name} · {i.customer_email}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {i.description} · {cash(i.amount, i.currency)}
-                      </p>
-                      <small>
-                        {nice(i.document_type || "invoice")} · {nice(i.status)} · {when(i.created_at)}
-                      </small>
+            <div className="grid gap-5 xl:grid-cols-[420px_minmax(0,1fr)]">
+              <Card className="h-fit border-[#e7e0f0] bg-white shadow-sm">
+                <CardHeader>
+                  <CardTitle>Create Quotation or Invoice</CardTitle>
+                  <CardDescription>
+                    Issue commercial invoices or service quotations directly to registered customer accounts and email.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form className="space-y-3" onSubmit={createStandaloneDocument}>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block text-xs font-medium">
+                        Document type
+                        <select
+                          className="mt-1 h-9 w-full rounded border bg-background px-2 text-sm"
+                          value={docForm.document_type}
+                          onChange={(e) =>
+                            setDocForm((p) => ({ ...p, document_type: e.target.value as "invoice" | "quotation" }))
+                          }
+                        >
+                          <option value="invoice">Invoice (Payment Due)</option>
+                          <option value="quotation">Quotation (Draft Proposal)</option>
+                        </select>
+                      </label>
+                      <label className="block text-xs font-medium">
+                        Linked Service Request
+                        <select
+                          className="mt-1 h-9 w-full rounded border bg-background px-2 text-sm"
+                          value={docForm.request_id}
+                          onChange={(e) => {
+                            const req = requests.find((r) => r.id === e.target.value);
+                            setDocForm((p) => ({
+                              ...p,
+                              request_id: e.target.value,
+                              customer_name: req?.full_name || p.customer_name,
+                              customer_email: req?.email || p.customer_email,
+                              user_id: req?.user_id || p.user_id,
+                              amount: req?.quoted_amount != null ? String(req.quoted_amount) : p.amount,
+                              currency: req?.currency || p.currency,
+                            }));
+                          }}
+                        >
+                          <option value="">Standalone document</option>
+                          {requests.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.request_reference || r.id.slice(0, 8)} · {r.full_name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {i.document_type === "quotation" && i.status === "draft" && (
-                        <Button size="sm" variant="outline" onClick={() => void issueInvoice(i)} disabled={busy}>
-                          Issue Invoice
-                        </Button>
-                      )}
-                      <Button size="sm" variant="outline" onClick={() => void sendDoc(i)} disabled={busy || i.status === "paid"}>
-                        <Mail className="mr-1 h-4 w-4" /> Send
-                      </Button>
-                      {i.document_type === "invoice" && ["issued", "overdue"].includes(i.status) && (
-                        <Button size="sm" onClick={() => void recordInvoicePayment(i)} disabled={busy}>
-                          Record Payment
-                        </Button>
-                      )}
+
+                    <label className="block text-xs font-medium">
+                      Select Registered Customer (optional)
+                      <select
+                        className="mt-1 h-9 w-full rounded border bg-background px-2 text-sm"
+                        value={docForm.client_key}
+                        onChange={(e) => {
+                          const c = clients.find((item) => item.key === e.target.value);
+                          setDocForm((p) => ({
+                            ...p,
+                            client_key: e.target.value,
+                            customer_name: c?.name || p.customer_name,
+                            customer_email: c?.email || p.customer_email,
+                            user_id: c?.user_id || p.user_id,
+                          }));
+                        }}
+                      >
+                        <option value="">Choose customer account or enter manually below</option>
+                        {clients.map((c) => (
+                          <option key={c.key} value={c.key}>
+                            {c.name} ({c.email})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="block text-xs font-medium">
+                        Customer name
+                        <input
+                          required
+                          className="mt-1 h-9 w-full rounded border bg-background px-2.5 text-sm"
+                          value={docForm.customer_name}
+                          onChange={(e) => setDocForm((p) => ({ ...p, customer_name: e.target.value }))}
+                          placeholder="Full name or company"
+                        />
+                      </label>
+                      <label className="block text-xs font-medium">
+                        Customer email
+                        <input
+                          required
+                          type="email"
+                          className="mt-1 h-9 w-full rounded border bg-background px-2.5 text-sm"
+                          value={docForm.customer_email}
+                          onChange={(e) => setDocForm((p) => ({ ...p, customer_email: e.target.value }))}
+                          placeholder="client@company.com"
+                        />
+                      </label>
                     </div>
-                  </div>
-                ))}
-                {!invoices.length && <p className="text-sm text-muted-foreground">No quotations or invoices yet.</p>}
-              </CardContent>
-            </Card>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block text-xs font-medium">
+                        Amount
+                        <input
+                          required
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          className="mt-1 h-9 w-full rounded border bg-background px-2.5 text-sm"
+                          value={docForm.amount}
+                          onChange={(e) => setDocForm((p) => ({ ...p, amount: e.target.value }))}
+                          placeholder="250.00"
+                        />
+                      </label>
+                      <label className="block text-xs font-medium">
+                        Currency
+                        <select
+                          className="mt-1 h-9 w-full rounded border bg-background px-2 text-sm"
+                          value={docForm.currency}
+                          onChange={(e) => setDocForm((p) => ({ ...p, currency: e.target.value }))}
+                        >
+                          {["USD", "GHS", "EUR", "GBP"].map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+
+                    <label className="block text-xs font-medium">
+                      Description / Scope
+                      <input
+                        required
+                        className="mt-1 h-9 w-full rounded border bg-background px-2.5 text-sm"
+                        value={docForm.description}
+                        onChange={(e) => setDocForm((p) => ({ ...p, description: e.target.value }))}
+                      />
+                    </label>
+
+                    <label className="block text-xs font-medium">
+                      Terms &amp; Delivery Notes
+                      <textarea
+                        rows={2}
+                        className="mt-1 w-full rounded border bg-background p-2 text-sm"
+                        value={docForm.terms}
+                        onChange={(e) => setDocForm((p) => ({ ...p, terms: e.target.value }))}
+                      />
+                    </label>
+
+                    <label className="flex items-center gap-2 text-xs font-medium text-[#4b3a5a]">
+                      <input
+                        type="checkbox"
+                        checked={docForm.send_immediately}
+                        onChange={(e) => setDocForm((p) => ({ ...p, send_immediately: e.target.checked }))}
+                      />
+                      Email document to customer immediately upon creation
+                    </label>
+
+                    <Button type="submit" disabled={busy} className="w-full bg-[#7650c8] text-white hover:bg-[#5935a8]">
+                      <FileText className="mr-1.5 h-4 w-4" />
+                      {busy
+                        ? "Creating…"
+                        : docForm.document_type === "invoice"
+                          ? "Create & Issue Invoice"
+                          : "Save Quotation"}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+
+              <Card className="border-[#e7e0f0] bg-white shadow-sm">
+                <CardHeader>
+                  <CardTitle>Quotations &amp; Invoices ({invoices.length})</CardTitle>
+                  <CardDescription>
+                    Issue draft quotations into customer invoices, send email copies, and record verified payments.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {invoices.map((i) => (
+                    <div key={i.id} className="flex flex-wrap justify-between gap-3 rounded-lg border border-[#f0ebf6] p-3.5">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <b className="text-sm text-[#241638]">{i.invoice_number}</b>
+                          <Badge variant={i.status === "paid" ? "default" : "outline"}>{nice(i.status)}</Badge>
+                          <Badge variant="secondary">{nice(i.document_type || "invoice")}</Badge>
+                        </div>
+                        <p className="mt-1 text-sm font-medium">
+                          {i.customer_name} · <span className="text-muted-foreground">{i.customer_email}</span>
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {i.description} · <b className="text-[#5935a8]">{cash(i.amount, i.currency)}</b>
+                        </p>
+                        <small className="text-xs text-muted-foreground">
+                          Created {when(i.created_at)}
+                          {i.due_at ? ` · Due ${when(i.due_at)}` : ""}
+                        </small>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {i.document_type === "quotation" && i.status === "draft" && (
+                          <Button size="sm" variant="outline" onClick={() => void issueInvoice(i)} disabled={busy}>
+                            Issue Invoice
+                          </Button>
+                        )}
+                        <Button size="sm" variant="outline" onClick={() => void sendDoc(i)} disabled={busy || i.status === "paid"}>
+                          <Mail className="mr-1 h-4 w-4" /> Send
+                        </Button>
+                        {["issued", "overdue"].includes(i.status) && (
+                          <Button size="sm" onClick={() => void recordInvoicePayment(i)} disabled={busy}>
+                            Record Payment
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {!invoices.length && (
+                    <p className="py-6 text-center text-sm text-muted-foreground">
+                      No quotations or invoices created yet. Use the form on the left to issue your first invoice or quotation.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           )}
 
           {tab === "payments" && (
@@ -1490,8 +1741,7 @@ export default function AdminDashboard({ setNotice }: Props) {
               </Card>
             </div>
           )}
-        </main>
       </div>
-    </div>
+    </AppShellFrame>
   );
 }

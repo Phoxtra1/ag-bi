@@ -58,14 +58,11 @@ function AppShell() {
   }
 
   const path = location.pathname;
-  const isHome = path === "/";
   const isAuth = ["/login", "/signup", "/verify-email", "/forgot-password", "/reset-password"].includes(path);
-  const isSystemManager = path === "/admin";
-  const isDirectoryOrDashboard = ["/directory", "/platform", "/dashboard", "/workspace", "/reports"].includes(path);
+  const usesAppShell = ["/", "/directory", "/platform", "/dashboard", "/workspace", "/reports", "/admin"].includes(path);
 
   return (
     <>
-      {isHome && <HomeHeader user={user} />}
       {isAuth && <HomeHeader user={user} />}
       <NoticeBar notice={notice} clear={() => setNotice(null)} />
 
@@ -139,8 +136,7 @@ function AppShell() {
         />
       </Routes>
 
-      {!isSystemManager && !isDirectoryOrDashboard && <PlatformFooter />}
-      {isDirectoryOrDashboard && <PlatformFooter />}
+      {!usesAppShell && <PlatformFooter />}
     </>
   );
 }

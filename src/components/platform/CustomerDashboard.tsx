@@ -13,16 +13,14 @@ import {
   LayoutDashboard,
   LoaderCircle,
   LockKeyhole,
-  LogOut,
   PackageCheck,
   RefreshCw,
   Repeat,
   Send,
-  Settings,
   Trash2,
 } from "lucide-react";
 import { backend } from "@/lib/backend";
-import { Brand } from "./HomePage";
+import { AppShellFrame } from "./AppShellFrame";
 import { formatMoney, niceLabel, type Notice } from "./types";
 
 type DashTab =
@@ -540,7 +538,7 @@ export function CustomerDashboard({
     navigate("/", { replace: true });
   }
 
-  const navItems: { id: DashTab; label: string; icon: any; badge?: number }[] = [
+  const deliveryNavItems: { id: DashTab; label: string; icon: any; badge?: number }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "my-information", label: "My Information", icon: Database },
     { id: "my-reports", label: "My Reports", icon: FileText },
@@ -549,30 +547,86 @@ export function CustomerDashboard({
     { id: "transactions", label: "Payments & Transactions", icon: CreditCard },
     { id: "saved", label: "Saved Information", icon: Bookmark },
     { id: "notifications", label: "Notifications", icon: Bell, badge: unreadCount },
-    { id: "account", label: "Account Settings", icon: Settings },
   ];
 
+  const activeTabLabel =
+    tab === "account"
+      ? "Account Settings"
+      : deliveryNavItems.find((item) => item.id === tab)?.label || "Customer Dashboard";
+
   return (
-    <div className="min-h-screen bg-[#faf9fd]">
-      {/* Header with explicit Information Directory link */}
-      <header className="site-header simple-site-header">
-        <div className="container header-inner">
-          <Brand to="/directory" />
-          <div className="header-actions" style={{ gap: 10 }}>
-            <Link className="btn btn-secondary btn-small" to="/directory">
-              <Compass size={15} /> Information Directory
-            </Link>
-            <button type="button" className="btn btn-ghost btn-small" onClick={() => void load()} title="Refresh">
-              <RefreshCw size={15} />
-            </button>
-            <button type="button" className="avatar-btn" onClick={handleSignOut} title="Sign out" aria-label="Sign out">
-              <LogOut size={16} />
-            </button>
+    <AppShellFrame
+      homeTo="/directory"
+      headerTitle="Customer Dashboard"
+      headerSubtitle={activeTabLabel}
+      headerActions={
+        <>
+          <Link className="btn btn-secondary btn-small" to="/directory">
+            <Compass size={14} /> Information Directory
+          </Link>
+          <button type="button" className="btn btn-secondary btn-small" onClick={() => void load()} title="Refresh">
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </>
+      }
+      topAction={
+        <Link
+          to="/directory"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#7650c8] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#5935a8]"
+        >
+          <Compass size={15} /> Information Directory
+        </Link>
+      }
+      sidebarBody={
+        <div className="space-y-4">
+          <div>
+            <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#c9b8ff]/75">
+              Delivery &amp; Account
+            </p>
+            <nav className="space-y-1">
+              {deliveryNavItems.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition ${
+                      active
+                        ? "bg-[#7650c8] font-semibold text-white shadow-sm"
+                        : "text-[#e5dcfa] hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon size={15} className={active ? "text-white" : "text-[#c9b8ff]"} />
+                      {item.label}
+                    </span>
+                    {item.badge ? (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          active ? "bg-white/25 text-white" : "bg-[#382052] text-[#c9b8ff]"
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
         </div>
-      </header>
-
-      <div className="container py-8">
+      }
+      bottomAccount={{
+        name: fullName || user?.email?.split("@")[0] || "Customer Account",
+        subtitle: organization || user?.email || "Account Settings",
+        onSettingsClick: () => setTab("account"),
+        settingsActive: tab === "account",
+        onSignOut: handleSignOut,
+      }}
+    >
+      <div className="mx-auto max-w-[1320px] p-4 sm:p-6">
         {(verifyingPurchase || invoicePaidSuccess) && (
           <div className="notice notice-success mb-5 rounded-xl border border-[#d8c8ee]">
             <div className="flex items-center gap-2">
@@ -594,55 +648,9 @@ export function CustomerDashboard({
             <LoaderCircle className="spin" /> Loading Customer Dashboard…
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
-            {/* Simple Dashboard Navigation */}
-            <aside className="h-fit rounded-xl border border-[#e7e0f0] bg-white p-3">
-              <div className="border-b border-[#f0ebf6] px-3 pb-3 pt-1">
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#7650c8]">
-                  CUSTOMER DASHBOARD
-                </div>
-                <div className="mt-1 truncate text-sm font-bold text-[#241638]">
-                  {fullName || user?.email || "Customer Account"}
-                </div>
-                {organization && <div className="truncate text-xs text-[#6b7080]">{organization}</div>}
-              </div>
-
-              <nav className="mt-2 space-y-1">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = tab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setTab(item.id)}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs font-semibold transition ${
-                        active ? "bg-[#f0eafa] text-[#5935a8]" : "text-[#4b3a5a] hover:bg-[#faf8fd]"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon size={16} />
-                        {item.label}
-                      </span>
-                      {item.badge ? (
-                        <span className="rounded-full bg-[#5935a8] px-2 py-0.5 text-[10px] text-white">
-                          {item.badge}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-                <Link
-                  to="/directory"
-                  className="mt-2 flex w-full items-center gap-2.5 rounded-lg border-t border-[#f0ebf6] px-3 pt-3 pb-2 text-xs font-bold text-[#5935a8] hover:underline"
-                >
-                  <Compass size={16} /> Information Directory
-                </Link>
-              </nav>
-            </aside>
-
+          <div className="space-y-6">
             {/* Main Dashboard Content */}
-            <main className="min-w-0 space-y-6">
+            <div className="min-w-0 space-y-6">
               {tab === "overview" && (
                 <>
                   <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1415,7 +1423,7 @@ export function CustomerDashboard({
                   </form>
                 </section>
               )}
-            </main>
+            </div>
           </div>
         )}
       </div>
@@ -1459,6 +1467,6 @@ export function CustomerDashboard({
           </div>
         </div>
       )}
-    </div>
+    </AppShellFrame>
   );
 }
