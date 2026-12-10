@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.admin-desk]
 verify_jwt = false
+
+[functions.stripe-information-products]
+verify_jwt = false
