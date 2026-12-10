@@ -7,8 +7,6 @@ import {
   Compass,
   Database,
   FileText,
-  KeyRound,
-  Lock,
   Mail,
   PackageCheck,
   RefreshCw,
@@ -21,8 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { adminApi, backend } from "@/lib/backend";
+import { adminApi } from "@/lib/backend";
 import IntelligenceManager from "@/components/admin/IntelligenceManager";
 import ProductManager from "@/components/admin/ProductManager";
 
@@ -81,16 +78,10 @@ export default function AdminDashboard({ setNotice }: Props) {
   const noticeRef = useRef(setNotice);
   noticeRef.current = setNotice;
 
-  const [authMode, setAuthMode] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [authError, setAuthError] = useState("");
-
-  // Auth gate inputs
-  const [accessCode, setAccessCode] = useState("");
-  const [staffEmail, setStaffEmail] = useState("");
-  const [staffPassword, setStaffPassword] = useState("");
+  const [loadWarning, setLoadWarning] = useState("");
 
   // Operational datasets
   const [requests, setRequests] = useState<any[]>([]);
@@ -142,10 +133,9 @@ export default function AdminDashboard({ setNotice }: Props) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setAuthError("");
+    setLoadWarning("");
     try {
-      const auth = await adminApi.authorize();
-      setAuthMode(auth?.mode === "code" ? "Access Code" : "Staff Session");
+      await adminApi.authorize();
 
       const [a, b, c, d, e, f, g, rec, src, prod, ord, ent, logs] = await Promise.all([
         adminApi.table<any>("infoservice_requests", "select=*&order=created_at.desc&limit=300"),
@@ -156,7 +146,7 @@ export default function AdminDashboard({ setNotice }: Props) {
         adminApi.table<any>("reports", "select=*&order=created_at.desc&limit=300"),
         adminApi.table<any>("profiles", "select=*&order=created_at.desc&limit=500"),
         adminApi.table<any>("intelligence_records", "select=id,verification_status,publication_status,next_review_at").catch(() => []),
-        adminApi.table<any>("intelligence_sources", "select=id,access_status,connection_status,is_active").catch(() => []),
+        adminApi.table<any>("intelligence_sources", "select=id,access_status,is_active").catch(() => []),
         adminApi.table<any>("information_products", "select=id,title,product_status,price,currency").catch(() => []),
         adminApi.table<any>("information_product_orders", "select=*&order=created_at.desc&limit=300").catch(() => []),
         adminApi.table<any>("information_product_entitlements", "select=*&order=granted_at.desc&limit=300").catch(() => []),
@@ -176,8 +166,7 @@ export default function AdminDashboard({ setNotice }: Props) {
       setEntitlements(ent || []);
       setAuditLogs(logs || []);
     } catch (e: any) {
-      setAuthMode(null);
-      setAuthError(e.message || "System Manager authorization required.");
+      setLoadWarning(e.message || "Could not fetch System Manager data. Redeploy the updated admin-desk Edge Function if prompted.");
     } finally {
       setLoading(false);
     }
@@ -186,43 +175,6 @@ export default function AdminDashboard({ setNotice }: Props) {
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function unlockWithCode(e: React.FormEvent) {
-    e.preventDefault();
-    if (!accessCode.trim()) return;
-    setBusy(true);
-    try {
-      await adminApi.unlock(accessCode);
-      setAccessCode("");
-      noticeRef.current({ kind: "success", text: "System Manager unlocked." });
-      await load();
-    } catch (err: any) {
-      setAuthError(err.message || "Invalid System Manager access code.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function signInStaff(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      adminApi.lock();
-      await backend.signIn(staffEmail.trim(), staffPassword);
-      setStaffPassword("");
-      await load();
-    } catch (err: any) {
-      setAuthError(err.message || "Staff sign-in failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function lockManager() {
-    adminApi.lock();
-    setAuthMode(null);
-    setAuthError("System Manager locked.");
-  }
 
   const activeRequests = requests.filter((x) => !["completed", "released", "declined", "cancelled"].includes(x.status));
   const pendingDeliveries = requests.filter((x) => ["paid", "in_progress", "completed"].includes(x.status));
@@ -613,82 +565,6 @@ export default function AdminDashboard({ setNotice }: Props) {
     );
   }
 
-  if (!authMode) {
-    return (
-      <div className="min-h-screen grid place-items-center bg-[#faf9fd] p-6">
-        <div className="w-full max-w-2xl space-y-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-6 w-6 text-primary" />
-                  <CardTitle>System Manager</CardTitle>
-                </div>
-                <Link to="/directory" className="text-xs font-semibold text-primary hover:underline">
-                  Information Directory
-                </Link>
-              </div>
-              <CardDescription>
-                Private administrative environment for Amineva Info Solution. Authenticate using an authorised staff
-                account or your System Manager Access Code.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {authError && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                  {authError}
-                </div>
-              )}
-
-              <div className="grid gap-6 md:grid-cols-2">
-                <form onSubmit={unlockWithCode} className="space-y-3 rounded-xl border p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <KeyRound className="h-4 w-4 text-primary" />
-                    System Manager Access Code
-                  </div>
-                  <Input
-                    type="password"
-                    placeholder="Enter ADMIN_ACCESS_CODE"
-                    value={accessCode}
-                    onChange={(e) => setAccessCode(e.target.value)}
-                    autoComplete="current-password"
-                  />
-                  <Button type="submit" className="w-full" disabled={busy || !accessCode.trim()}>
-                    {busy ? "Verifying…" : "Unlock System Manager"}
-                  </Button>
-                </form>
-
-                <form onSubmit={signInStaff} className="space-y-3 rounded-xl border p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <ShieldCheck className="h-4 w-4 text-primary" />
-                    Authorised Staff Account
-                  </div>
-                  <Input
-                    type="email"
-                    placeholder="Staff email"
-                    value={staffEmail}
-                    onChange={(e) => setStaffEmail(e.target.value)}
-                    required
-                  />
-                  <Input
-                    type="password"
-                    placeholder="Password"
-                    value={staffPassword}
-                    onChange={(e) => setStaffPassword(e.target.value)}
-                    required
-                  />
-                  <Button type="submit" variant="outline" className="w-full" disabled={busy}>
-                    {busy ? "Signing in…" : "Sign in to System Manager"}
-                  </Button>
-                </form>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
-
   const metric = (title: string, value: any, sub: string, Icon: any) => (
     <Card>
       <CardContent className="p-5">
@@ -716,15 +592,12 @@ export default function AdminDashboard({ setNotice }: Props) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">System Manager · {authMode}</Badge>
+            <Badge variant="outline">System Manager · Inspection Mode</Badge>
             <Link to="/directory" className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold hover:bg-muted">
               <Compass size={14} /> Directory
             </Link>
             <Button variant="outline" size="sm" onClick={() => void load()}>
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh
-            </Button>
-            <Button variant="ghost" size="sm" onClick={lockManager}>
-              <Lock className="mr-1.5 h-3.5 w-3.5" /> Lock
             </Button>
           </div>
         </div>
@@ -739,18 +612,31 @@ export default function AdminDashboard({ setNotice }: Props) {
               <button
                 key={n.id}
                 onClick={() => setTab(n.id)}
-                className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm ${
+                className={`flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm ${
                   tab === n.id ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted"
                 }`}
               >
-                <I size={16} />
-                {n.label}
+                <span className="flex items-center gap-3">
+                  <I size={16} />
+                  {n.label}
+                </span>
+                {n.id === "appointments" && appointments.length > 0 && (
+                  <Badge variant="secondary">{appointments.length}</Badge>
+                )}
               </button>
             );
           })}
         </aside>
 
         <main className="min-w-0 space-y-5">
+          {loadWarning && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <span>{loadWarning}</span>
+              <Button size="sm" variant="outline" onClick={() => void load()}>
+                Retry Load
+              </Button>
+            </div>
+          )}
           {tab === "intelligence" && <IntelligenceManager setNotice={setNotice} />}
           {tab === "products" && <ProductManager setNotice={setNotice} />}
 
@@ -823,6 +709,34 @@ export default function AdminDashboard({ setNotice }: Props) {
                       </div>
                     ))}
                     {!productOrders.length && <p className="text-sm text-muted-foreground">No product orders yet.</p>}
+                  </CardContent>
+                </Card>
+
+                <Card className="xl:col-span-2">
+                  <CardHeader>
+                    <CardTitle>Recent Appointments ({appointments.length})</CardTitle>
+                    <CardDescription>
+                      Bookings submitted from the Information Directory (3 random working days per week).
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {appointments.slice(0, 6).map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => setTab("appointments")}
+                        className="flex w-full justify-between gap-2 border-b pb-2 text-left"
+                      >
+                        <span>
+                          <b>{a.full_name}</b> · {a.request_type || nice(a.booking_type)}
+                          <small className="block text-muted-foreground">
+                            {when(slots.find((s) => s.id === a.slot_id)?.starts_at)} · {a.email} · {a.phone}
+                          </small>
+                        </span>
+                        <Badge>{nice(a.status)}</Badge>
+                      </button>
+                    ))}
+                    {!appointments.length && <p className="text-sm text-muted-foreground">No appointments booked yet.</p>}
                   </CardContent>
                 </Card>
               </div>
@@ -1078,8 +992,10 @@ export default function AdminDashboard({ setNotice }: Props) {
           {tab === "appointments" && (
             <Card>
               <CardHeader>
-                <CardTitle>Appointments</CardTitle>
-                <CardDescription>Three selected weekdays per week generated by database rules.</CardDescription>
+                <CardTitle>Appointments ({appointments.length})</CardTitle>
+                <CardDescription>
+                  3 random working days (Mon–Fri) per working week with no repeats. Incoming bookings appear here.
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {appointments.map((a) => (
@@ -1093,10 +1009,21 @@ export default function AdminDashboard({ setNotice }: Props) {
                         {when(slots.find((s) => s.id === a.slot_id)?.starts_at)} · {a.duration_minutes} min ·{" "}
                         {nice(a.booking_type)}
                       </p>
+                      {(a.service_category || a.request_type) && (
+                        <p className="text-xs text-muted-foreground">
+                          {nice(a.service_category)}
+                          {a.request_type ? ` · ${a.request_type}` : ""}
+                        </p>
+                      )}
                       <small>
                         {a.currency} {Number(a.amount || 0).toFixed(2)} · payment {nice(a.payment_status)}
                       </small>
                       <p className="mt-1 text-sm">{a.description}</p>
+                      {a.additional_information && (
+                        <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
+                          {a.additional_information}
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge>{nice(a.status)}</Badge>

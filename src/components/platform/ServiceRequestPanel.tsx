@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { backend } from "@/lib/backend";
-import { localDateKey, slotFitsDuration } from "@/lib/bookingRules";
+import { localDateKey, selectThreeRandomWorkingDaysPerWeek, slotFitsDuration } from "@/lib/bookingRules";
 import {
   tradeProductCategories,
   tradeServiceOptions,
@@ -646,9 +646,10 @@ function AppointmentBookingPanel({ user, setNotice }: { user: any; setNotice: (n
       .rpc<any[]>("get_public_appointment_slots", { p_from: from, p_to: to })
       .then((rows) => {
         if (!active) return;
-        const available = (Array.isArray(rows) ? rows : []).filter((s) =>
+        const durationFiltered = (Array.isArray(rows) ? rows : []).filter((s) =>
           slotFitsDuration(s, type === "consultation" ? duration : 60),
         );
+        const available = selectThreeRandomWorkingDaysPerWeek(durationFiltered);
         setSlots(available);
         if (available.length) {
           const first = available[0];
@@ -774,7 +775,7 @@ function AppointmentBookingPanel({ user, setNotice }: { user: any; setNotice: (n
             <div className="calendar-head">
               <div>
                 <h2>Choose your day</h2>
-                <p>Server-generated weekday slots in your local time zone.</p>
+                <p>3 random working days per Mon–Fri week (no repeats). Bookings route directly to System Manager.</p>
               </div>
               <div className="calendar-nav">
                 <button

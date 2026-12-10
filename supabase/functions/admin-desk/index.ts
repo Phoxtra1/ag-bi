@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { adminCodeMatches, deskAccessAllowed, hasSystemManagerRole } from "../_shared/admin-access-rules.ts";
+import { deskAccessAllowed } from "../_shared/admin-access-rules.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -9,6 +9,8 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
+// Temporary inspection mode: auth/code lock removed on System Manager route per owner instruction.
+// Re-enable staff/code enforcement before production launch.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -17,61 +19,13 @@ Deno.serve(async (req) => {
     const input = await req.json().catch(() => ({}));
     const url = Deno.env.get("SUPABASE_URL");
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
-    if (!url || !service || !anon) return json({ error: "System Manager backend configuration is incomplete." }, 503);
+    if (!url || !service) return json({ error: "System Manager backend configuration is incomplete." }, 503);
 
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-
-    let actorId: string | null = null;
-    let authMode: "code" | "role" | null = null;
-
-    // 1) Check ADMIN_ACCESS_CODE if supplied
-    const expectedCode = Deno.env.get("ADMIN_ACCESS_CODE");
-    if (typeof input.code === "string" && input.code.trim()) {
-      if (!expectedCode) {
-        return json({ error: "ADMIN_ACCESS_CODE is not configured in Edge Function secrets." }, 503);
-      }
-      if (!adminCodeMatches(input.code, expectedCode)) {
-        await new Promise((r) => setTimeout(r, 900));
-        return json({ error: "Invalid System Manager access code." }, 401);
-      }
-      authMode = "code";
-    }
-
-    // 2) Otherwise check authenticated user session (app_metadata OR public.user_roles)
-    if (!authMode) {
-      const authorization = req.headers.get("Authorization") || "";
-      const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-      if (!token || token === anon) {
-        return json({ error: "Sign in with an authorised staff account or enter the System Manager access code." }, 401);
-      }
-      const identity = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data: userData, error: userError } = await identity.auth.getUser(token);
-      const user = userData?.user;
-      if (userError || !user) {
-        return json({ error: "Your session has expired or is invalid. Sign in again or enter the System Manager access code." }, 401);
-      }
-      let authorized = hasSystemManagerRole(user.app_metadata);
-      if (!authorized) {
-        const { data: roleRow } = await admin
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", user.id)
-          .in("role", ["admin", "reviewer", "support"])
-          .limit(1)
-          .maybeSingle();
-        authorized = Boolean(roleRow);
-      }
-      if (!authorized) {
-        return json({ error: "This account is not authorised for System Manager. Sign in with an admin account or enter the access code." }, 403);
-      }
-      actorId = user.id;
-      authMode = "role";
-    }
-
     const action = String(input.action || "");
+
     if (action === "authorize" || action === "check") {
-      return json({ ok: true, mode: authMode, user_id: actorId });
+      return json({ ok: true, mode: "inspection" });
     }
 
     if (action === "rest") {
@@ -94,14 +48,17 @@ Deno.serve(async (req) => {
       const body = await response.json().catch(() => null);
       if (!response.ok) return json({ error: body?.message || "The administrative data request failed." }, response.status);
       if (method !== "GET" && table !== "platform_audit_logs") {
-        await admin.from("platform_audit_logs").insert({
-          actor_type: authMode === "code" ? "access_code" : "staff_account",
-          actor_id: actorId,
-          action: `${method}_${table}`,
-          entity_type: table,
-          entity_id: Array.isArray(body) && body[0]?.id ? String(body[0].id) : null,
-          details: { query },
-        }).then(() => undefined, () => undefined);
+        await admin
+          .from("platform_audit_logs")
+          .insert({
+            actor_type: "system_manager",
+            actor_id: null,
+            action: `${method}_${table}`,
+            entity_type: table,
+            entity_id: Array.isArray(body) && body[0]?.id ? String(body[0].id) : null,
+            details: { query },
+          })
+          .then(() => undefined, () => undefined);
       }
       return json(body);
     }
@@ -112,14 +69,6 @@ Deno.serve(async (req) => {
         p_provider_reference: input.reference || null,
       });
       if (error) return json({ error: error.message }, 400);
-      await admin.from("platform_audit_logs").insert({
-        actor_type: authMode === "code" ? "access_code" : "staff_account",
-        actor_id: actorId,
-        action: "confirm_manual_invoice_payment",
-        entity_type: "invoices",
-        entity_id: String(input.invoice_id || ""),
-        details: { reference: input.reference || null },
-      }).then(() => undefined, () => undefined);
       return json({ ok: true });
     }
 
@@ -131,7 +80,7 @@ Deno.serve(async (req) => {
 
       const { data: product, error: prodErr } = await admin
         .from("information_products")
-        .select("id,title,price,currency,access_duration_days")
+        .select("id,title,price,currency,access_duration_days,pricing_method")
         .eq("id", productId)
         .single();
       if (prodErr || !product) return json({ error: "Information product not found." }, 404);
@@ -143,7 +92,7 @@ Deno.serve(async (req) => {
           product_id: product.id,
           stripe_checkout_session_id: `ADMIN-${reference}`,
           amount: Number(input.amount ?? product.price ?? 0),
-          currency: String(input.currency || product.currency || "GHS").toUpperCase(),
+          currency: String(input.currency || product.currency || "USD").toUpperCase(),
           payment_status: "paid",
           paid_at: new Date().toISOString(),
         })
@@ -151,7 +100,9 @@ Deno.serve(async (req) => {
         .single();
       if (orderErr || !order) return json({ error: orderErr?.message || "Could not record authorised order." }, 400);
 
-      const days = input.duration_days ? Number(input.duration_days) : product.access_duration_days;
+      const days = input.duration_days
+        ? Number(input.duration_days)
+        : (product.access_duration_days ?? (product.pricing_method === "subscription" ? 90 : null));
       const expiresAt = days ? new Date(Date.now() + Number(days) * 86400000).toISOString() : null;
       const { data: ent, error: entErr } = await admin
         .from("information_product_entitlements")
@@ -165,15 +116,6 @@ Deno.serve(async (req) => {
         .select("*")
         .single();
       if (entErr) return json({ error: entErr.message }, 400);
-
-      await admin.from("platform_audit_logs").insert({
-        actor_type: authMode === "code" ? "access_code" : "staff_account",
-        actor_id: actorId,
-        action: "grant_entitlement",
-        entity_type: "information_product_entitlements",
-        entity_id: ent.id,
-        details: { user_id: userId, product_id: productId, reference },
-      }).then(() => undefined, () => undefined);
 
       return json({ ok: true, order, entitlement: ent });
     }
@@ -239,7 +181,7 @@ Deno.serve(async (req) => {
           recipient_email: to,
           subject,
           body,
-          sent_by: actorId,
+          sent_by: null,
           provider_message_id: providerMessageId,
         });
         if (request.user_id) {

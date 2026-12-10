@@ -49,3 +49,92 @@ export function slotFitsDuration(slot: { starts_at: string; ends_at: string; rem
   return slot.remaining > 0 && new Date(slot.starts_at).getTime() > now &&
     new Date(slot.ends_at).getTime() - new Date(slot.starts_at).getTime() >= duration * 60_000;
 }
+
+/**
+ * Enforces strictly 3 distinct random working days (Monday=1..Friday=5) per working week,
+ * with no repeat within the week and rotation across all 5 working days before repeating.
+ * Works cleanly whether the database already pre-filtered to 3 days/week or returned 5/7 days.
+ */
+export function selectThreeRandomWorkingDaysPerWeek<T extends { starts_at: string }>(slots: T[]): T[] {
+  const weekdaySlots = slots.filter((s) => {
+    const d = new Date(s.starts_at);
+    const day = d.getDay();
+    return day >= 1 && day <= 5;
+  });
+
+  const weekKeyFor = (dateStr: string) => {
+    const d = new Date(dateStr);
+    const isoDay = d.getDay() === 0 ? 7 : d.getDay();
+    const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (isoDay - 1));
+    return localDateKey(monday);
+  };
+
+  const byWeek = new Map<string, T[]>();
+  for (const s of weekdaySlots) {
+    const wk = weekKeyFor(s.starts_at);
+    const list = byWeek.get(wk) || [];
+    list.push(s);
+    byWeek.set(wk, list);
+  }
+
+  let cache: Record<string, number[]> = {};
+  try {
+    const raw = sessionStorage.getItem("amineva-booking-3day-weeks");
+    if (raw) cache = JSON.parse(raw);
+  } catch {
+    cache = {};
+  }
+
+  let rotation = createWeekdayRotation();
+  let nextIndex = 0;
+  let lastWeekSet = "";
+  const result: T[] = [];
+
+  for (const wk of [...byWeek.keys()].sort()) {
+    const wkSlots = byWeek.get(wk) || [];
+    const distinctWeekdays = Array.from(new Set(wkSlots.map((s) => new Date(s.starts_at).getDay()))).sort();
+
+    let chosenDays: number[];
+    if (distinctWeekdays.length <= 3) {
+      chosenDays = distinctWeekdays;
+    } else if (
+      Array.isArray(cache[wk]) &&
+      cache[wk].length === 3 &&
+      new Set(cache[wk]).size === 3 &&
+      cache[wk].every((d) => distinctWeekdays.includes(d))
+    ) {
+      chosenDays = cache[wk];
+    } else {
+      // Pick 3 distinct random working days from the 5-day rotation without repeating the previous week's exact set
+      let attempts = 0;
+      do {
+        const picked = takeRotatingWeekdays(rotation, nextIndex);
+        rotation = picked.rotation;
+        nextIndex = picked.nextIndex;
+        chosenDays = Array.from(new Set(picked.weekdays)).filter((d) => distinctWeekdays.includes(d));
+        while (chosenDays.length < 3 && chosenDays.length < distinctWeekdays.length) {
+          const remaining = distinctWeekdays.filter((d) => !chosenDays.includes(d));
+          chosenDays.push(remaining[Math.floor(Math.random() * remaining.length)]);
+        }
+        attempts += 1;
+      } while (
+        attempts < 4 &&
+        distinctWeekdays.length >= 4 &&
+        [...chosenDays].sort().join(",") === lastWeekSet
+      );
+      cache[wk] = chosenDays;
+    }
+
+    lastWeekSet = [...chosenDays].sort().join(",");
+    const allowed = new Set(chosenDays);
+    result.push(...wkSlots.filter((s) => allowed.has(new Date(s.starts_at).getDay())));
+  }
+
+  try {
+    sessionStorage.setItem("amineva-booking-3day-weeks", JSON.stringify(cache));
+  } catch {
+    // ignore storage quota
+  }
+
+  return result;
+}
