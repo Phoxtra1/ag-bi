@@ -7,27 +7,30 @@ import type { Notice } from "./types";
 function AuthFrame({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="flex min-h-[100dvh] w-full flex-col items-center justify-center px-4 py-6 text-white"
+      className="flex min-h-[100dvh] w-full flex-col items-center justify-center px-4 py-6 text-[#241638]"
       style={{
         background:
-          "radial-gradient(ellipse at 50% 18%, rgba(118,80,200,0.22), transparent 55%), linear-gradient(165deg, #160c24 0%, #241638 58%, #1a0f2a 100%)",
+          "radial-gradient(circle at 15% 15%, rgba(118,80,200,0.08), transparent 36%), radial-gradient(circle at 85% 85%, rgba(56,32,82,0.07), transparent 40%), #faf9fd",
       }}
     >
-      {/* Centered minimal brand mark above card (DataLens layout in Amineva mauve palette) */}
+      {/* Centered minimal brand mark above deep-mauve card on airy off-white backdrop */}
       <Link to="/" className="mb-6 flex items-center gap-3 text-left">
-        <span className="grid h-9 w-9 place-items-center rounded-full border border-[#c9b8ff]/45 bg-[#2a1942] text-[#c9b8ff] shadow-md">
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-[#241638] text-[#c9b8ff] shadow-sm">
           <Compass size={19} />
         </span>
         <span className="leading-tight">
-          <b className="block text-sm font-bold tracking-[0.14em] text-white">INFO SOLUTION</b>
-          <small className="block text-[10px] font-semibold tracking-[0.18em] text-[#c9b8ff]">
+          <b className="block text-sm font-bold tracking-[0.14em] text-[#241638]">INFO SOLUTION</b>
+          <small className="block text-[10px] font-semibold tracking-[0.18em] text-[#5935a8]">
             BY AMINEVA GLOBAL
           </small>
         </span>
       </Link>
 
-      {/* Focused auth card with top lavender hairline */}
-      <div className="relative w-full max-w-[420px] overflow-hidden rounded-2xl border border-[#4a2e72]/65 bg-[#1f1231]/95 p-7 shadow-[0_26px_70px_rgba(7,3,16,0.65)]">
+      {/* Deep mauve focused auth card */}
+      <div
+        className="relative w-full max-w-[420px] overflow-hidden rounded-2xl border border-[#4a2e72]/70 p-7 text-white shadow-[0_24px_60px_rgba(36,22,56,0.22)]"
+        style={{ background: "linear-gradient(160deg, #2b1945 0%, #241638 62%, #1d1130 100%)" }}
+      >
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
           style={{ background: "linear-gradient(90deg, transparent 5%, #c9b8ff 50%, transparent 95%)" }}
