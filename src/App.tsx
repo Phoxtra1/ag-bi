@@ -6,7 +6,7 @@ import AdminDashboard from "@/pages/AdminDashboard";
 import { isTemporaryPublicRoute, localDateKey, slotFitsDuration } from "@/lib/bookingRules";
 
 type Notice={kind:"success"|"error"|"info";text:string};
-const AUTH_ENABLED=true;
+const AUTH_ENABLED=false;
 
 const tradeServiceOptions=["Supplier Discovery & Research","Manufacturer Identification & Research","Wholesaler, Distributor & Warehouse Research","Product and Supply Market Research","Supplier Information Verification","Multi-Supplier / Multi-Country Research","Custom Trade & Supplier Intelligence"];
 const verificationServiceOptions=["Company / Entity Verification","Manufacturer / Supplier Verification","Document / Certificate Verification","Claims, Statistics & Report Verification","Background Research & Due Diligence","Business / Institutional Due Diligence","Professional Credentials Verification (with authorisation)","Other Information Verification"];
