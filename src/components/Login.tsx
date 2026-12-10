@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Building, User, Loader2 } from "lucide-react";
 import { handleLogin, handleSignup } from "@/lib/apiHandlers";
 import { sendPasswordRecovery } from "@/lib/auth";
-import { checkAdminRedirect } from "@/lib/adminAuth";
+// Legacy Appwrite admin check placeholder (active Cloud app in src/App.tsx uses /directory and /admin)
+const checkAdminRedirect = async (): Promise<{ isAdmin: boolean }> => ({ isAdmin: false });
 import { useToast } from "@/hooks/use-toast";
 import { loginWithFacebook, loginWithGithub, loginWithMicrosoft, checkOAuthSession } from "@/lib/socialAuth";
 import { FaFacebook, FaGithub, FaMicrosoft } from "react-icons/fa";

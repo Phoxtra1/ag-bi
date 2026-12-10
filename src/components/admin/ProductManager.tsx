@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { PackageCheck, RefreshCw, Save } from "lucide-react";
+import { PackageCheck, RefreshCw, Save, UploadCloud } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -192,8 +192,7 @@ export default function ProductManager({
       try {
         deliverable = JSON.parse(form.deliverable_content);
       } catch {
-        setNotice({ kind: "error", text: "Paid deliverable content must be valid JSON." });
-        return;
+        deliverable = { content: form.deliverable_content.trim() };
       }
     }
 
@@ -254,6 +253,41 @@ export default function ProductManager({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleDeliverableFile(file: File | null) {
+    if (!file) return;
+    const text = await file.text();
+    if (file.name.toLowerCase().endsWith(".json")) {
+      try {
+        const parsed = JSON.parse(text);
+        setForm((p) => ({ ...p, deliverable_content: JSON.stringify(parsed, null, 2) }));
+        setNotice({ kind: "success", text: `Loaded JSON deliverable from ${file.name}.` });
+        return;
+      } catch {
+        // Fall through to plain text wrapping if JSON is malformed
+      }
+    }
+    if (file.name.toLowerCase().endsWith(".csv")) {
+      const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      if (lines.length >= 2) {
+        const splitCsv = (line: string) =>
+          line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((c) => c.trim().replace(/^"|"$/g, ""));
+        const headers = splitCsv(lines[0]);
+        const rows = lines.slice(1).map((line) => {
+          const vals = splitCsv(line);
+          return Object.fromEntries(headers.map((h, idx) => [h || `column_${idx + 1}`, vals[idx] || ""]));
+        });
+        setForm((p) => ({ ...p, deliverable_content: JSON.stringify({ records: rows }, null, 2) }));
+        setNotice({ kind: "success", text: `Uploaded ${rows.length} records from ${file.name}.` });
+        return;
+      }
+    }
+    setForm((p) => ({
+      ...p,
+      deliverable_content: JSON.stringify({ title: file.name, content: text.trim() }, null, 2),
+    }));
+    setNotice({ kind: "success", text: `Uploaded content from ${file.name}.` });
   }
 
   const sectorSubsectors = subsectors.filter((s) => s.sector_id === form.sector_id);
@@ -520,9 +554,9 @@ export default function ProductManager({
                     value={form.delivery_format}
                     onChange={(e) => setForm((p) => ({ ...p, delivery_format: e.target.value }))}
                   >
-                    <option value="dashboard">View in Customer Dashboard only</option>
-                    <option value="download">Downloadable</option>
-                    <option value="dashboard_and_download">View &amp; Download in Dashboard</option>
+                    <option value="dashboard">Customer Dashboard View Only</option>
+                    <option value="download">Customer File Download (after payment)</option>
+                    <option value="dashboard_and_download">Customer Dashboard View &amp; File Download</option>
                   </select>
                 </label>
                 <label className="block text-sm">
@@ -549,16 +583,29 @@ export default function ProductManager({
                 />
               </label>
 
-              <label className="block text-sm">
-                Paid customer deliverable (JSON — private, unlocked only after confirmed Stripe payment)
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-medium">
+                    Paid customer deliverable (JSON or text — unlocked in Customer Dashboard after Stripe payment)
+                  </span>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#d8ccf2] bg-[#f5f1fc] px-2.5 py-1 text-xs font-semibold text-[#5935a8] hover:bg-[#ebe3fb]">
+                    <UploadCloud size={14} /> Upload CSV / JSON / TXT
+                    <input
+                      type="file"
+                      accept=".csv,.json,.txt,text/csv,application/json,text/plain"
+                      className="sr-only"
+                      onChange={(e) => void handleDeliverableFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                </div>
                 <textarea
                   rows={5}
-                  className="mt-1 w-full rounded border bg-background p-2 font-mono text-xs"
+                  className="w-full rounded border bg-background p-2 font-mono text-xs"
                   value={form.deliverable_content}
                   onChange={(e) => setForm((p) => ({ ...p, deliverable_content: e.target.value }))}
-                  placeholder='{"records":[{"company":"...","country":"...","contact":"..."}]}'
+                  placeholder='{"records":[{"company":"...","country":"...","contact":"..."}]} or upload a CSV / JSON / TXT file above'
                 />
-              </label>
+              </div>
 
               <label className="block text-sm">
                 Publication status

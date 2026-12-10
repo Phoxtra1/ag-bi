@@ -36,17 +36,32 @@ type Tab =
   | "clients"
   | "settings";
 
-const nav: { id: Tab; label: string; icon: any }[] = [
-  { id: "overview", label: "Overview", icon: Activity },
-  { id: "intelligence", label: "Intelligence & Data", icon: Database },
-  { id: "products", label: "Information Products", icon: PackageCheck },
-  { id: "requests", label: "Service Requests", icon: ClipboardList },
-  { id: "appointments", label: "Appointments", icon: CalendarDays },
-  { id: "quotations", label: "Quotations & Invoices", icon: FileText },
-  { id: "payments", label: "Payments & Orders", icon: Wallet },
-  { id: "reports", label: "Research & Reports", icon: Search },
-  { id: "clients", label: "Customers & Access", icon: Users },
-  { id: "settings", label: "Settings & Audit", icon: Settings },
+const navGroups: { heading: string; items: { id: Tab; label: string; icon: any }[] }[] = [
+  {
+    heading: "Feed Directory & Delivery",
+    items: [
+      { id: "overview", label: "Overview", icon: Activity },
+      { id: "intelligence", label: "Intelligence & Data", icon: Database },
+      { id: "products", label: "Information Products", icon: PackageCheck },
+      { id: "reports", label: "Research & Reports", icon: Search },
+    ],
+  },
+  {
+    heading: "Inbound From Users",
+    items: [
+      { id: "requests", label: "Service Requests", icon: ClipboardList },
+      { id: "appointments", label: "Appointments", icon: CalendarDays },
+    ],
+  },
+  {
+    heading: "Operations & Governance",
+    items: [
+      { id: "quotations", label: "Quotations & Invoices", icon: FileText },
+      { id: "payments", label: "Payments & Orders", icon: Wallet },
+      { id: "clients", label: "Customers & Access", icon: Users },
+      { id: "settings", label: "Settings & Audit", icon: Settings },
+    ],
+  },
 ];
 
 const statuses = [
@@ -166,13 +181,26 @@ export default function AdminDashboard({ setNotice }: Props) {
       setEntitlements(ent || []);
       setAuditLogs(logs || []);
     } catch (e: any) {
-      setLoadWarning(e.message || "Could not fetch System Manager data. Redeploy the updated admin-desk Edge Function if prompted.");
+      const msg = String(e?.message || "");
+      if (/admin code|access code|unauthorized|401|403/i.test(msg)) {
+        setLoadWarning(
+          "Your live Lovable Cloud admin-desk Edge Function still enforces an older access-code check. Redeploy supabase/functions/admin-desk in Lovable Cloud to apply open inspection access.",
+        );
+      } else {
+        setLoadWarning(msg || "Could not fetch System Manager data.");
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    try {
+      sessionStorage.removeItem("amineva-admin-desk-code");
+      sessionStorage.removeItem("amineva-system-manager-code");
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
     void load();
   }, [load]);
 
@@ -566,66 +594,115 @@ export default function AdminDashboard({ setNotice }: Props) {
   }
 
   const metric = (title: string, value: any, sub: string, Icon: any) => (
-    <Card>
+    <Card className="border-[#e7e0f0] bg-white shadow-sm">
       <CardContent className="p-5">
-        <div className="flex justify-between text-sm text-muted-foreground">
+        <div className="flex items-center justify-between text-sm font-medium text-[#5c5370]">
           <span>{title}</span>
-          <Icon size={18} />
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#f5f1fc] text-[#5935a8]">
+            <Icon size={17} />
+          </span>
         </div>
-        <div className="mt-2 text-3xl font-semibold">{value}</div>
-        <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
+        <div className="mt-2.5 text-3xl font-bold tracking-tight text-[#241638]">{value}</div>
+        <p className="mt-1 text-xs text-[#6f6585]">{sub}</p>
       </CardContent>
     </Card>
   );
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
+    <div className="min-h-screen bg-[#faf9fd] text-[#241638]">
+      <header
+        className="border-b border-[#3d255e] text-white shadow-sm"
+        style={{ background: "linear-gradient(155deg, #211432 0%, #382052 58%, #241638 100%)" }}
+      >
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-4">
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="h-8 w-8 text-primary" />
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-[#c9b8ff]">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
             <div>
-              <h1 className="text-xl font-bold">System Manager</h1>
-              <p className="text-xs text-muted-foreground">
-                Amineva Info Solution · Central Intelligence Database, Commercial Products, Fulfilment &amp; Customers
+              <h1 className="text-xl font-bold tracking-tight text-white">System Manager</h1>
+              <p className="text-xs text-[#c9b8ff]">
+                Amineva Info Solution · Configure Catalog &amp; Data Outbound → Directory · Receive Bookings &amp; Service Requests
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">System Manager · Inspection Mode</Badge>
-            <Link to="/directory" className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold hover:bg-muted">
-              <Compass size={14} /> Directory
+            <span className="inline-flex items-center rounded-full border border-[#c9b8ff]/35 bg-white/10 px-3 py-1 text-xs font-medium text-[#e9e2ff]">
+              Open Route · No Code Lock
+            </span>
+            <Link
+              to="/directory"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+            >
+              <Compass size={14} /> Information Directory
             </Link>
-            <Button variant="outline" size="sm" onClick={() => void load()}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void load()}
+              className="border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+            >
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh
             </Button>
           </div>
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1500px] gap-6 p-4 py-6 lg:grid-cols-[245px_minmax(0,1fr)]">
-        <aside className="h-fit rounded-lg border bg-card p-3">
-          <p className="px-3 py-2 text-xs uppercase text-muted-foreground">System Manager</p>
-          {nav.map((n) => {
-            const I = n.icon;
-            return (
-              <button
-                key={n.id}
-                onClick={() => setTab(n.id)}
-                className={`flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm ${
-                  tab === n.id ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted"
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <I size={16} />
-                  {n.label}
-                </span>
-                {n.id === "appointments" && appointments.length > 0 && (
-                  <Badge variant="secondary">{appointments.length}</Badge>
-                )}
-              </button>
-            );
-          })}
+      <div className="mx-auto grid max-w-[1500px] gap-6 p-4 py-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="h-fit rounded-2xl border border-[#4a2b6d]/70 bg-[#241638] p-3.5 text-white shadow-lg">
+          <div className="mb-3 rounded-xl border border-white/10 bg-[#321e4d]/80 px-3 py-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#c9b8ff]">Control Architecture</p>
+            <p className="mt-1 text-xs leading-snug text-white/80">
+              Setup &amp; publish information outbound to Directory &amp; Dashboard. Bookings &amp; Service Requests arrive from customers.
+            </p>
+          </div>
+          <div className="space-y-4">
+            {navGroups.map((group) => (
+              <div key={group.heading}>
+                <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#c9b8ff]/80">
+                  {group.heading}
+                </p>
+                <div className="space-y-1">
+                  {group.items.map((n) => {
+                    const I = n.icon;
+                    const active = tab === n.id;
+                    const badgeCount =
+                      n.id === "appointments"
+                        ? appointments.length
+                        : n.id === "requests"
+                          ? activeRequests.length
+                          : 0;
+                    return (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => setTab(n.id)}
+                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition ${
+                          active
+                            ? "bg-[#7650c8] font-semibold text-white shadow-sm"
+                            : "text-[#e5dcfa] hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        <span className="flex items-center gap-3">
+                          <I size={16} className={active ? "text-white" : "text-[#c9b8ff]"} />
+                          {n.label}
+                        </span>
+                        {badgeCount > 0 && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              active ? "bg-white/25 text-white" : "bg-[#382052] text-[#c9b8ff]"
+                            }`}
+                          >
+                            {badgeCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
         </aside>
 
         <main className="min-w-0 space-y-5">

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertTriangle,
   Database,
-  Download,
   FileUp,
   History,
   Plus,
@@ -383,8 +382,7 @@ export default function IntelligenceManager({
       try {
         content = JSON.parse(record.details);
       } catch {
-        setNotice({ kind: "error", text: "Internal details must be valid JSON." });
-        return;
+        content = { notes: record.details.trim() };
       }
     }
     let publicContent: Record<string, unknown> = {};
@@ -392,8 +390,7 @@ export default function IntelligenceManager({
       try {
         publicContent = JSON.parse(record.publicDetails);
       } catch {
-        setNotice({ kind: "error", text: "Public directory details must be valid JSON." });
-        return;
+        publicContent = { summary: record.publicDetails.trim() };
       }
     }
 
@@ -592,20 +589,6 @@ export default function IntelligenceManager({
     } finally {
       setBusy(false);
     }
-  }
-
-  function downloadCsvTemplate() {
-    const header =
-      "title,sector,subsector,record_type,business_type,product_category,information_category,summary,geography,country,source_reference,evidence_url";
-    const sample =
-      '"Example Cold Storage Operator","Cold Chain & Refrigeration","Cold Storage & Warehousing","supplier","Logistics / Cold Storage Operator","Cold Chain & Refrigeration Equipment","Verified Business Directory","Summary of verified operation","Tema","Ghana","Field survey ref #101",""';
-    const blob = new Blob([header + "\n" + sample + "\n"], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "amineva-intelligence-import-template.csv";
-    a.click();
-    URL.revokeObjectURL(url);
   }
 
   async function handleCsvSelected(file: File | null) {
@@ -1079,18 +1062,18 @@ export default function IntelligenceManager({
                 </label>
 
                 <label className="block text-sm">
-                  Internal research details (JSON — private)
+                  Internal research details (JSON or plain text — private)
                   <textarea
                     className="mt-1 w-full rounded border bg-background p-2 font-mono text-xs"
                     rows={4}
                     value={record.details}
                     onChange={(e) => setRecord((p) => ({ ...p, details: e.target.value }))}
-                    placeholder='{"capacity":"...","contacts":"..."}'
+                    placeholder='{"capacity":"...","contacts":"..."} or plain research notes'
                   />
                 </label>
 
                 <label className="block text-sm">
-                  Public directory details (JSON — publishable preview only)
+                  Public directory details (JSON or plain text — publishable preview only)
                   <textarea
                     className="mt-1 w-full rounded border bg-background p-2 font-mono text-xs"
                     rows={3}
@@ -1220,22 +1203,31 @@ export default function IntelligenceManager({
           <div className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Bulk Import (CSV / Excel Export)</CardTitle>
+                <CardTitle>Bulk Information Upload (CSV / Excel Export)</CardTitle>
                 <CardDescription>
-                  Map columns, preview validation &amp; duplicate detection, then confirm import as unverified drafts.
+                  Upload structured datasets to feed the Central Intelligence Database, map columns, validate duplicates,
+                  and publish approved entries to the Information Directory.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" size="sm" variant="outline" onClick={downloadCsvTemplate}>
-                    <Download className="mr-2 h-4 w-4" /> Download Reusable Template
-                  </Button>
+                <div className="rounded-lg border border-[#e7e0f0] bg-[#f5f1fc] p-3 text-xs text-[#382052]">
+                  <p className="font-semibold">Supported CSV Columns</p>
+                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#5935a8]">
+                    title, sector, subsector, record_type, business_type, product_category, information_category,
+                    summary, geography, country, source_reference, evidence_url
+                  </p>
                 </div>
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  onChange={(e) => void handleCsvSelected(e.target.files?.[0] || null)}
-                />
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#c9b8ff] bg-[#faf9fd] p-5 text-center transition hover:border-[#7650c8]">
+                  <UploadCloud className="mb-2 h-6 w-6 text-[#5935a8]" />
+                  <span className="text-sm font-medium text-[#241638]">Choose CSV file to upload</span>
+                  <span className="mt-0.5 text-xs text-muted-foreground">Accepted format: .csv (exported from Excel or Sheets)</span>
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="sr-only"
+                    onChange={(e) => void handleCsvSelected(e.target.files?.[0] || null)}
+                  />
+                </label>
 
                 {csvHeaders.length > 0 && (
                   <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
