@@ -8,3 +8,7 @@ test("a short admin code is never accepted", () => expect(adminCodeMatches("shor
 test("the admin desk can update bookings", () => expect(deskAccessAllowed("PATCH", "appointments")).toBe(true));
 test("the admin desk cannot change admin roles", () => expect(deskAccessAllowed("POST", "user_roles")).toBe(false));
 test("the admin desk cannot delete bookings", () => expect(deskAccessAllowed("DELETE", "appointments")).toBe(false));
+
+test("the admin desk can manage intelligence records", () => expect(deskAccessAllowed("POST", "intelligence_records") && deskAccessAllowed("PATCH", "intelligence_records") && deskAccessAllowed("GET", "intelligence_records")).toBe(true));
+test("the admin desk cannot delete intelligence records", () => expect(deskAccessAllowed("DELETE", "intelligence_records")).toBe(false));
+test("the admin desk can manage sectors and sources", () => expect(deskAccessAllowed("POST", "intelligence_sectors") && deskAccessAllowed("PATCH", "intelligence_sources")).toBe(true));
