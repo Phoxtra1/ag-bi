@@ -35,7 +35,8 @@ function Platform({user,setUser,setNotice}:{user:any;setUser:(u:any)=>void;setNo
  const [tab,setTab]=useState<"self-service"|"service-request"|"workspace">(new URLSearchParams(location.search).get("tab")==="service-request"?"service-request":"self-service");
  const [requestMode,setRequestMode]=useState<"direct"|"appointment">(new URLSearchParams(location.search).get("mode")==="appointment"?"appointment":"direct");
  const [sectors,setSectors]=useState<any[]>([]);
- const [records,setRecords]=useState<any[]>([]);\n const [products,setProducts]=useState<any[]>([]);
+ const [records,setRecords]=useState<any[]>([]);
+ const [products,setProducts]=useState<any[]>([]);
  const [search,setSearch]=useState("");
  const [sector,setSector]=useState("all");
  const [loading,setLoading]=useState(true),[buying,setBuying]=useState<string|null>(null);
