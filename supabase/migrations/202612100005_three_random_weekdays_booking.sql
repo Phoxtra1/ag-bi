@@ -1,8 +1,54 @@
--- Enforce strictly 3 distinct random working days (Mon-Fri) per working week,
--- with no repeat within a week and rotation across all 5 working days before repeating.
--- Restores the 3-day weekly rule after 0004_automatic_appointment_availability.sql.
+-- Self-contained, idempotent 3-random-working-days booking schedule migration.
+-- Creates rotation & weekly tracking tables if they do not yet exist, cleans up
+-- non-3-day/weekend unbooked slots, and enforces strictly 3 distinct random
+-- working days (Mon-Fri) per working week with no repeats.
 
--- Unpublish any unbooked weekend slots or unbooked slots outside the chosen 3 weekdays.
+create table if not exists public.appointment_day_blocks (
+  blocked_date date primary key,
+  reason text,
+  created_at timestamptz not null default now(),
+  created_by uuid references auth.users(id)
+);
+alter table public.appointment_day_blocks enable row level security;
+revoke all on public.appointment_day_blocks from anon, authenticated;
+grant all on public.appointment_day_blocks to service_role;
+
+drop policy if exists "Staff manage appointment day blocks" on public.appointment_day_blocks;
+create policy "Staff manage appointment day blocks"
+  on public.appointment_day_blocks for all to authenticated
+  using (public.has_staff_role()) with check (public.has_staff_role());
+
+create table if not exists public.appointment_weekday_rotation (
+  singleton boolean primary key default true check (singleton),
+  weekday_order integer[] not null,
+  next_position integer not null default 1 check (next_position between 1 and 6),
+  updated_at timestamptz not null default now()
+);
+alter table public.appointment_weekday_rotation enable row level security;
+revoke all on public.appointment_weekday_rotation from anon, authenticated;
+grant all on public.appointment_weekday_rotation to service_role;
+
+insert into public.appointment_weekday_rotation(singleton, weekday_order, next_position)
+select true, array_agg(day order by random()), 1
+from generate_series(1, 5) day
+on conflict (singleton) do nothing;
+
+create table if not exists public.appointment_weekly_days (
+  week_start date primary key,
+  selected_weekdays integer[] not null,
+  created_at timestamptz not null default now(),
+  check (array_length(selected_weekdays, 1) = 3)
+);
+alter table public.appointment_weekly_days enable row level security;
+revoke all on public.appointment_weekly_days from anon, authenticated;
+grant all on public.appointment_weekly_days to service_role;
+
+drop policy if exists "Staff read generated booking weeks" on public.appointment_weekly_days;
+create policy "Staff read generated booking weeks"
+  on public.appointment_weekly_days for select to authenticated
+  using (public.has_staff_role());
+
+-- Unpublish any unbooked weekend slots or future slots from prior all-days generation.
 update public.appointment_slots s
 set published = false
 where (
@@ -62,7 +108,6 @@ begin
         end if;
         v_candidate := v_order[v_next];
         v_next := v_next + 1;
-        -- Guarantee no duplicate weekday inside the same working week
         if not (v_candidate = any(v_days)) then
           v_days := v_days || v_candidate;
         end if;
@@ -134,3 +179,4 @@ $$;
 
 revoke all on function public.ensure_automatic_appointment_slots(date) from public, anon, authenticated;
 grant execute on function public.get_public_appointment_slots(timestamptz, timestamptz) to anon, authenticated;
+notify pgrst, 'reload schema';
