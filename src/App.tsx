@@ -16,7 +16,7 @@ function Button({children,onClick,type="button",variant="primary",disabled=false
 }
 function Brand(){return <Link to="/" className="brand"><span className="brand-mark"><Compass size={22}/></span><span><b>Info Solutions</b><small>by Amineva Global</small></span></Link>}
 function Header(){return <header className="site-header simple-site-header"><div className="container header-inner"><Brand/><div className="header-actions"><Link className="simple-workspace-link" to="/workspace">Workspace</Link><Link className="btn btn-primary btn-small" to="/platform">Get Started</Link></div></div></header>}
-function Footer(){return <footer className="simple-footer"><div className="container">© {new Date().getFullYear()} Powered by Amineva Global</div></footer>}
+function Footer(){return <footer className="simple-footer"><div className="container"><span>© {new Date().getFullYear()} · Powered by Amineva Global</span><span className="security-signal"><i/> Confidentiality protected</span></div></footer>}
 function NoticeBar({notice,clear}:{notice:Notice|null;clear:()=>void}){if(!notice)return null;return <div className={`notice notice-${notice.kind}`} role="status">{notice.text}<button onClick={clear} aria-label="Dismiss"><X size={15}/></button></div>}
 function Home(){return <main className="simple-directory-home">
  <section className="simple-directory-hero"><div className="container simple-directory-inner">
