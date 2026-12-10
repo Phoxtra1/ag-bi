@@ -288,6 +288,202 @@ export type Database = {
         }
         Relationships: []
       }
+      information_product_entitlements: {
+        Row: {
+          access_status: string
+          expires_at: string | null
+          granted_at: string
+          id: string
+          order_id: string
+          product_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_status?: string
+          expires_at?: string | null
+          granted_at?: string
+          id?: string
+          order_id: string
+          product_id: string
+          user_id: string
+        }
+        Update: {
+          access_status?: string
+          expires_at?: string | null
+          granted_at?: string
+          id?: string
+          order_id?: string
+          product_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "information_product_entitlements_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "information_product_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "information_product_entitlements_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "information_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      information_product_orders: {
+        Row: {
+          amount: number
+          created_at: string
+          currency: string
+          id: string
+          paid_at: string | null
+          payment_status: string
+          product_id: string
+          stripe_checkout_session_id: string | null
+          stripe_payment_intent_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          currency: string
+          id?: string
+          paid_at?: string | null
+          payment_status?: string
+          product_id: string
+          stripe_checkout_session_id?: string | null
+          stripe_payment_intent_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          paid_at?: string | null
+          payment_status?: string
+          product_id?: string
+          stripe_checkout_session_id?: string | null
+          stripe_payment_intent_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "information_product_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "information_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      information_products: {
+        Row: {
+          access_duration_days: number | null
+          created_at: string
+          currency: string
+          deliverable_content: NonNullable<Json>
+          delivery_format: string
+          description: string
+          geography: string | null
+          id: string
+          intelligence_record_id: string | null
+          preview_content: NonNullable<Json>
+          price: number
+          pricing_method: string
+          product_status: string
+          product_type: string
+          published_at: string | null
+          scope: string | null
+          sector_id: string | null
+          slug: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_duration_days?: number | null
+          created_at?: string
+          currency?: string
+          deliverable_content?: NonNullable<Json>
+          delivery_format?: string
+          description: string
+          geography?: string | null
+          id?: string
+          intelligence_record_id?: string | null
+          preview_content?: NonNullable<Json>
+          price?: number
+          pricing_method?: string
+          product_status?: string
+          product_type?: string
+          published_at?: string | null
+          scope?: string | null
+          sector_id?: string | null
+          slug: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          access_duration_days?: number | null
+          created_at?: string
+          currency?: string
+          deliverable_content?: NonNullable<Json>
+          delivery_format?: string
+          description?: string
+          geography?: string | null
+          id?: string
+          intelligence_record_id?: string | null
+          preview_content?: NonNullable<Json>
+          price?: number
+          pricing_method?: string
+          product_status?: string
+          product_type?: string
+          published_at?: string | null
+          scope?: string | null
+          sector_id?: string | null
+          slug?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "information_products_intelligence_record_id_fkey"
+            columns: ["intelligence_record_id"]
+            isOneToOne: false
+            referencedRelation: "intelligence_records"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "information_products_intelligence_record_id_fkey"
+            columns: ["intelligence_record_id"]
+            isOneToOne: false
+            referencedRelation: "published_intelligence_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "information_products_sector_id_fkey"
+            columns: ["sector_id"]
+            isOneToOne: false
+            referencedRelation: "intelligence_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "information_products_sector_id_fkey"
+            columns: ["sector_id"]
+            isOneToOne: false
+            referencedRelation: "published_intelligence_sectors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       infoservice_attachments: {
         Row: {
           created_at: string
@@ -430,6 +626,178 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      intelligence_records: {
+        Row: {
+          collected_at: string
+          content: NonNullable<Json>
+          country: string | null
+          created_at: string
+          evidence_url: string | null
+          geography: string | null
+          id: string
+          last_verified_at: string | null
+          next_review_at: string | null
+          public_content: NonNullable<Json>
+          publication_status: string
+          published_at: string | null
+          record_type: string
+          sector_id: string
+          source_id: string | null
+          source_reference: string | null
+          summary: string | null
+          title: string
+          updated_at: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          collected_at?: string
+          content?: NonNullable<Json>
+          country?: string | null
+          created_at?: string
+          evidence_url?: string | null
+          geography?: string | null
+          id?: string
+          last_verified_at?: string | null
+          next_review_at?: string | null
+          public_content?: NonNullable<Json>
+          publication_status?: string
+          published_at?: string | null
+          record_type?: string
+          sector_id: string
+          source_id?: string | null
+          source_reference?: string | null
+          summary?: string | null
+          title: string
+          updated_at?: string
+          verification_status?: string
+        }
+        Update: {
+          collected_at?: string
+          content?: NonNullable<Json>
+          country?: string | null
+          created_at?: string
+          evidence_url?: string | null
+          geography?: string | null
+          id?: string
+          last_verified_at?: string | null
+          next_review_at?: string | null
+          public_content?: NonNullable<Json>
+          publication_status?: string
+          published_at?: string | null
+          record_type?: string
+          sector_id?: string
+          source_id?: string | null
+          source_reference?: string | null
+          summary?: string | null
+          title?: string
+          updated_at?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "intelligence_records_sector_id_fkey"
+            columns: ["sector_id"]
+            isOneToOne: false
+            referencedRelation: "intelligence_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "intelligence_records_sector_id_fkey"
+            columns: ["sector_id"]
+            isOneToOne: false
+            referencedRelation: "published_intelligence_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "intelligence_records_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "intelligence_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      intelligence_sectors: {
+        Row: {
+          created_at: string
+          description: string | null
+          display_order: number
+          id: string
+          is_active: boolean
+          name: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          name: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          name?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      intelligence_sources: {
+        Row: {
+          access_status: string
+          acquisition_mode: string
+          created_at: string
+          id: string
+          institution: string | null
+          is_active: boolean
+          last_checked_at: string | null
+          name: string
+          notes: string | null
+          source_type: string
+          source_url: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_status?: string
+          acquisition_mode?: string
+          created_at?: string
+          id?: string
+          institution?: string | null
+          is_active?: boolean
+          last_checked_at?: string | null
+          name: string
+          notes?: string | null
+          source_type?: string
+          source_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          access_status?: string
+          acquisition_mode?: string
+          created_at?: string
+          id?: string
+          institution?: string | null
+          is_active?: boolean
+          last_checked_at?: string | null
+          name?: string
+          notes?: string | null
+          source_type?: string
+          source_url?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -755,7 +1123,63 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      published_intelligence_directory: {
+        Row: {
+          country: string | null
+          geography: string | null
+          id: string | null
+          public_content: Json | null
+          published_at: string | null
+          record_type: string | null
+          sector_id: string | null
+          sector_name: string | null
+          summary: string | null
+          title: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "intelligence_records_sector_id_fkey"
+            columns: ["sector_id"]
+            isOneToOne: false
+            referencedRelation: "intelligence_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "intelligence_records_sector_id_fkey"
+            columns: ["sector_id"]
+            isOneToOne: false
+            referencedRelation: "published_intelligence_sectors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      published_intelligence_sectors: {
+        Row: {
+          description: string | null
+          display_order: number | null
+          id: string | null
+          name: string | null
+          slug: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          description?: string | null
+          display_order?: number | null
+          id?: string | null
+          name?: string | null
+          slug?: string | null
+        }
+        Update: {
+          description?: string | null
+          display_order?: number | null
+          id?: string | null
+          name?: string | null
+          slug?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       confirm_manual_invoice_payment: {
