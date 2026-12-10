@@ -105,10 +105,10 @@ Deno.serve(async (req) => {
 
       const { data: product } = await admin
         .from("information_products")
-        .select("access_duration_days")
+        .select("access_duration_days,pricing_method")
         .eq("id", order.product_id)
         .single();
-      const days = product?.access_duration_days;
+      const days = product?.access_duration_days ?? (product?.pricing_method === "subscription" ? 90 : null);
       const expires = days ? new Date(Date.now() + Number(days) * 86400000).toISOString() : null;
       const { error: grantError } = await admin
         .from("information_product_entitlements")

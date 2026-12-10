@@ -344,18 +344,29 @@ export default function AdminDashboard({ setNotice }: Props) {
   async function saveAssessment() {
     if (!selected) return;
     setBusy(true);
+    const basePatch = {
+      status: requestStatus,
+      assessment_notes: notes || null,
+      quoted_amount: amount ? Number(amount) : null,
+      currency,
+      reviewed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
     try {
-      await adminApi.update("infoservice_requests", `id=eq.${selected.id}`, {
-        status: requestStatus,
-        assigned_to: assignedTo.trim() || null,
-        classification: classification.trim() || null,
-        assessment_notes: notes || null,
-        internal_notes: internalNotes || null,
-        quoted_amount: amount ? Number(amount) : null,
-        currency,
-        reviewed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
+      try {
+        await adminApi.update("infoservice_requests", `id=eq.${selected.id}`, {
+          ...basePatch,
+          assigned_to: assignedTo.trim() || null,
+          classification: classification.trim() || null,
+          internal_notes: internalNotes || null,
+        });
+      } catch (colErr: any) {
+        if (/does not exist|schema cache/i.test(String(colErr?.message || ""))) {
+          await adminApi.update("infoservice_requests", `id=eq.${selected.id}`, basePatch);
+        } else {
+          throw colErr;
+        }
+      }
       setNotice({ kind: "success", text: "Service request assessment saved." });
       await load();
     } catch (e: any) {

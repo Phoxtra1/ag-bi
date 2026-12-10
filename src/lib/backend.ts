@@ -93,10 +93,14 @@ export const adminApi = {
 export const backend = {
   configured: () => Boolean(BASE && KEY),
   async signUp(email:string,password:string,fullName:string) {
-    const redirect = encodeURIComponent(location.origin + "/login");
+    const redirect = encodeURIComponent(location.origin + "/verify-email");
     const data=await request(`/auth/v1/signup?redirect_to=${redirect}`,{method:"POST",body:JSON.stringify({email,password,data:{full_name:fullName}})},false);
     if(data?.access_token) saveSession({...data,expires_at:Math.floor(Date.now()/1000)+(data.expires_in||3600)});
     return data;
+  },
+  async resendVerification(email:string) {
+    const redirect = encodeURIComponent(location.origin + "/verify-email");
+    return request(`/auth/v1/resend?redirect_to=${redirect}`,{method:"POST",body:JSON.stringify({type:"signup",email})},false);
   },
   async oauth(provider:"google") {
     configured();

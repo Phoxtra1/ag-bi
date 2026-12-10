@@ -992,14 +992,27 @@ export function ServiceRequestPanel({
   user,
   setNotice,
   prefillTopic,
+  initialMode = "direct",
   onBackToDirectory,
 }: {
   user: any;
   setNotice: (n: Notice) => void;
   prefillTopic?: string;
+  initialMode?: "direct" | "appointment";
   onBackToDirectory: () => void;
 }) {
-  const [mode, setMode] = useState<"direct" | "appointment">("direct");
+  const loc = useLocation();
+  const [mode, setMode] = useState<"direct" | "appointment">(initialMode);
+
+  useEffect(() => {
+    const requestedMode = new URLSearchParams(loc.search).get("mode");
+    if (requestedMode === "appointment") setMode("appointment");
+    else if (requestedMode === "direct") setMode("direct");
+  }, [loc.search]);
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
 
   return (
     <section className="container py-8">

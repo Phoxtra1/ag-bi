@@ -22,7 +22,10 @@ Deno.serve(async (req) => {
     const auth = req.headers.get("Authorization") || "";
     if (!auth.startsWith("Bearer ")) return json({ error: "Sign in before purchasing information." }, 401);
     const identity = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: { user }, error: authError } = await identity.auth.getUser(auth.slice(7));
+    const {
+      data: { user },
+      error: authError,
+    } = await identity.auth.getUser(auth.slice(7));
     if (authError || !user) return json({ error: "Your session is invalid. Sign in again." }, 401);
 
     const input = await req.json();
@@ -32,7 +35,7 @@ Deno.serve(async (req) => {
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: product, error } = await admin
       .from("information_products")
-      .select("id,title,slug,description,currency,price,pricing_method,product_status")
+      .select("id,title,slug,description,currency,price,pricing_method,access_duration_days,product_status")
       .eq("id", productId)
       .eq("product_status", "published")
       .single();
@@ -49,7 +52,9 @@ Deno.serve(async (req) => {
       .eq("access_status", "active")
       .limit(1);
     const activeOwned = ownedRows?.find((row: any) => !row.expires_at || new Date(row.expires_at).getTime() > Date.now());
-    if (activeOwned) return json({ already_owned: true, access_url: "/dashboard" });
+    if (activeOwned) {
+      return json({ already_owned: true, access_url: `/dashboard?tab=my-information&open=${encodeURIComponent(product.id)}` });
+    }
 
     if (!user.email) return json({ error: "Your customer account needs a verified email address to start Stripe Checkout." }, 400);
     const site = (Deno.env.get("SITE_URL") || "").replace(/\/$/, "");
@@ -58,7 +63,7 @@ Deno.serve(async (req) => {
     const amount = Math.round(Number(product.price) * 100);
     const currency = String(product.currency || "USD").toLowerCase();
     if (!Number.isFinite(amount) || amount < 50) {
-      return json({ error: "Product price must be at least Stripe minimum charge." }, 400);
+      return json({ error: "Product price must be at least Stripe minimum charge ($0.50 USD)." }, 400);
     }
 
     const { data: order, error: orderError } = await admin
@@ -74,13 +79,23 @@ Deno.serve(async (req) => {
       .single();
     if (orderError || !order) return json({ error: "Could not create a purchase record." }, 500);
 
+    const isSub = product.pricing_method === "subscription";
+    const subDays = product.access_duration_days || 90;
+    const itemDesc = isSub
+      ? `Quarterly Sector Subscription (${subDays} days): ${String(product.description || "")}`.slice(0, 500)
+      : String(product.description || "Amineva Info Solution Product").slice(0, 500);
+
     const params = new URLSearchParams();
     params.set("mode", "payment");
-    params.set("success_url", site + "/dashboard?purchase=success&session_id={CHECKOUT_SESSION_ID}");
-    params.set("cancel_url", site + "/directory?purchase=cancelled");
+    params.set(
+      "success_url",
+      `${site}/dashboard?purchase=success&session_id={CHECKOUT_SESSION_ID}&product_id=${encodeURIComponent(product.id)}`,
+    );
+    params.set("cancel_url", `${site}/directory?purchase=cancelled`);
     params.set("customer_email", user.email);
     params.set("client_reference_id", user.id);
     params.set("metadata[type]", "information_product");
+    params.set("metadata[pricing_method]", product.pricing_method);
     params.set("metadata[user_id]", user.id);
     params.set("metadata[product_id]", product.id);
     params.set("metadata[order_id]", order.id);
@@ -88,7 +103,7 @@ Deno.serve(async (req) => {
     params.set("line_items[0][price_data][currency]", currency);
     params.set("line_items[0][price_data][unit_amount]", String(amount));
     params.set("line_items[0][price_data][product_data][name]", product.title);
-    params.set("line_items[0][price_data][product_data][description]", String(product.description || "Amineva Global Information Product").slice(0, 500));
+    params.set("line_items[0][price_data][product_data][description]", itemDesc);
 
     const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",

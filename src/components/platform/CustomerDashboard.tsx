@@ -99,16 +99,21 @@ function DeliverableViewer({
     );
   }, [recordsArray]);
 
+  const canDownload = product.delivery_format === "download" || product.delivery_format === "dashboard_and_download";
+
   return (
     <div className="mt-5 rounded-xl border border-[#d8c8ee] bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#f0ebf6] pb-4">
         <div>
-          <span className="eyebrow">UNLOCKED INFORMATION DELIVERABLE</span>
+          <span className="eyebrow">
+            UNLOCKED INFORMATION DELIVERABLE ·{" "}
+            {canDownload ? "VIEW & DOWNLOAD PERMITTED" : "VIEW IN DASHBOARD ONLY"}
+          </span>
           <h3 className="mt-1 text-xl font-bold text-[#20283a]">{product.title}</h3>
           <p className="mt-1 text-xs text-[#6b7080]">{product.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {recordsArray && recordsArray.length > 0 && (
+          {canDownload && recordsArray && recordsArray.length > 0 && (
             <button
               type="button"
               className="btn btn-secondary btn-small"
@@ -117,16 +122,20 @@ function DeliverableViewer({
               <Download size={14} /> Export CSV
             </button>
           )}
-          <button
-            type="button"
-            className="btn btn-secondary btn-small"
-            onClick={() => downloadTextFile(`${product.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`, JSON.stringify(raw, null, 2))}
-          >
-            <Download size={14} /> Download JSON
-          </button>
-          <button type="button" className="btn btn-secondary btn-small" onClick={() => window.print()}>
-            Print / PDF
-          </button>
+          {canDownload && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-small"
+              onClick={() => downloadTextFile(`${product.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`, JSON.stringify(raw, null, 2))}
+            >
+              <Download size={14} /> Download JSON
+            </button>
+          )}
+          {canDownload && (
+            <button type="button" className="btn btn-secondary btn-small" onClick={() => window.print()}>
+              Print / PDF
+            </button>
+          )}
           <button type="button" className="btn btn-ghost btn-small" onClick={onClose}>
             Close
           </button>
@@ -189,11 +198,15 @@ export function CustomerDashboard({
   const queryParams = new URLSearchParams(location.search);
   const requestedTab = queryParams.get("tab") as DashTab | null;
   const purchaseSuccess = queryParams.get("purchase") === "success";
+  const checkoutSessionId = queryParams.get("session_id") || "";
+  const openProductIdParam = queryParams.get("open") || "";
   const invoicePaidSuccess = queryParams.get("invoice_paid") === "success";
+  const verifiedSessionRef = useRef<string>("");
 
   const [tab, setTab] = useState<DashTab>(
-    requestedTab && VALID_TABS.includes(requestedTab) ? requestedTab : "overview",
+    requestedTab && VALID_TABS.includes(requestedTab) ? requestedTab : purchaseSuccess ? "my-information" : "overview",
   );
+  const [verifyingPurchase, setVerifyingPurchase] = useState(false);
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState<any[]>([]);
   const [entitlements, setEntitlements] = useState<any[]>([]);
@@ -286,6 +299,49 @@ export function CustomerDashboard({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Verify completed Stripe checkout session server-side, grant entitlement, and auto-open the product
+  useEffect(() => {
+    if (!user?.id || !purchaseSuccess || !checkoutSessionId) return;
+    if (verifiedSessionRef.current === checkoutSessionId) return;
+    verifiedSessionRef.current = checkoutSessionId;
+    let active = true;
+    setVerifyingPurchase(true);
+    setTab("my-information");
+    backend
+      .invoke<any>("information-product-access", { action: "verify_checkout", session_id: checkoutSessionId })
+      .then(async (res) => {
+        if (!active) return;
+        if (res?.entitled && res?.product) {
+          setOpenedProduct(res.product);
+          noticeRef.current({
+            kind: "success",
+            text: `Payment confirmed. "${res.product.title}" is now unlocked in your Customer Dashboard.`,
+          });
+          await load();
+        }
+      })
+      .catch((e: any) => {
+        if (!active) return;
+        noticeRef.current({
+          kind: "error",
+          text: e.message || "Payment verification is still pending Stripe confirmation.",
+        });
+      })
+      .finally(() => {
+        if (active) setVerifyingPurchase(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, purchaseSuccess, checkoutSessionId, load]);
+
+  // Auto-open an owned product if ?open=<productId> is present
+  useEffect(() => {
+    if (!user?.id || !openProductIdParam || purchaseSuccess) return;
+    setTab("my-information");
+    void openPurchasedProduct(openProductIdParam);
+  }, [user?.id, openProductIdParam, purchaseSuccess]);
 
   const paidOrders = useMemo(() => orders.filter((o) => o.payment_status === "paid"), [orders]);
   const activeEntitlements = useMemo(
@@ -430,12 +486,22 @@ export function CustomerDashboard({
     if (!user?.id) return;
     setSavingProfile(true);
     try {
-      await backend.update("profiles", `id=eq.${user.id}`, {
-        full_name: fullName.trim(),
-        organization: organization.trim() || null,
-        phone: phone.trim() || null,
-        country: country.trim() || null,
-      });
+      try {
+        await backend.update("profiles", `id=eq.${user.id}`, {
+          full_name: fullName.trim(),
+          organization: organization.trim() || null,
+          phone: phone.trim() || null,
+          country: country.trim() || null,
+        });
+      } catch (colErr: any) {
+        if (/does not exist|schema cache/i.test(String(colErr?.message || ""))) {
+          await backend.update("profiles", `id=eq.${user.id}`, {
+            full_name: fullName.trim(),
+          });
+        } else {
+          throw colErr;
+        }
+      }
       setNotice({ kind: "success", text: "Account profile updated." });
       await load();
     } catch (err: any) {
@@ -474,10 +540,10 @@ export function CustomerDashboard({
     navigate("/", { replace: true });
   }
 
-  const navItems: { id: DashTab; label: string; icon: any; badge?: number; locked?: boolean }[] = [
+  const navItems: { id: DashTab; label: string; icon: any; badge?: number }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
-    { id: "my-information", label: "My Information", icon: Database, locked: !hasPaidAccess },
-    { id: "my-reports", label: "My Reports", icon: FileText, locked: !hasPaidAccess },
+    { id: "my-information", label: "My Information", icon: Database },
+    { id: "my-reports", label: "My Reports", icon: FileText },
     { id: "service-requests", label: "My Service Requests", icon: ClipboardList },
     { id: "subscriptions", label: "My Subscriptions", icon: Repeat },
     { id: "transactions", label: "Payments & Transactions", icon: CreditCard },
@@ -488,7 +554,7 @@ export function CustomerDashboard({
 
   return (
     <div className="min-h-screen bg-[#faf9fd]">
-      {/* Header with explicit Information Directory link as required */}
+      {/* Header with explicit Information Directory link */}
       <header className="site-header simple-site-header">
         <div className="container header-inner">
           <Brand to="/directory" />
@@ -507,13 +573,14 @@ export function CustomerDashboard({
       </header>
 
       <div className="container py-8">
-        {(purchaseSuccess || invoicePaidSuccess) && (
+        {(verifyingPurchase || invoicePaidSuccess) && (
           <div className="notice notice-success mb-5 rounded-xl border border-[#d8c8ee]">
             <div className="flex items-center gap-2">
-              <CheckCircle2 size={18} />
+              {verifyingPurchase ? <LoaderCircle size={18} className="spin" /> : <CheckCircle2 size={18} />}
               <span>
-                Payment completed on Stripe. Your purchased information unlocks automatically as soon as webhook
-                confirmation arrives. Click Refresh if it has not appeared yet.
+                {verifyingPurchase
+                  ? "Confirming your Stripe payment and unlocking your purchased information…"
+                  : "Payment completed on Stripe. Your account records have been refreshed."}
               </span>
             </div>
             <button type="button" className="btn btn-secondary btn-small" onClick={() => void load()}>
@@ -525,38 +592,6 @@ export function CustomerDashboard({
         {loading ? (
           <div className="loading">
             <LoaderCircle className="spin" /> Loading Customer Dashboard…
-          </div>
-        ) : !hasAnyEngagement && tab !== "account" && tab !== "saved" ? (
-          /* User instruction: Dashboard only opens after they have requested information / paid */
-          <div className="mx-auto max-w-2xl rounded-2xl border border-[#e7e0f0] bg-white p-8 text-center shadow-sm">
-            <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-[#f0eafa] text-[#5935a8]">
-              <LockKeyhole size={26} />
-            </div>
-            <div className="eyebrow justify-center">CUSTOMER DASHBOARD · DELIVERY PORTAL</div>
-            <h1 className="mt-2 text-2xl font-bold text-[#241638]">
-              Your Customer Dashboard opens after your first request &amp; payment
-            </h1>
-            <p className="mt-3 text-sm leading-relaxed text-[#6b7080]">
-              Purchase an approved information product in the Information Directory or submit a Service Request for
-              specialised research. Once payment is confirmed, your purchased datasets, verified reports and deliverables
-              unlock right here.
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link className="btn btn-primary" to="/directory">
-                <Compass size={16} /> Go to Information Directory
-              </Link>
-              <Link className="btn btn-secondary" to="/directory?tab=service-request">
-                <ClipboardList size={16} /> Submit a Service Request
-              </Link>
-            </div>
-            {savedItems.length > 0 && (
-              <div className="mt-6 border-t border-[#f0ebf6] pt-4 text-xs text-[#6b7080]">
-                You have {savedItems.length} saved bookmark{savedItems.length === 1 ? "" : "s"}.{" "}
-                <button type="button" className="font-semibold text-[#5935a8] underline" onClick={() => setTab("saved")}>
-                  View Saved Information
-                </button>
-              </div>
-            )}
           </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
@@ -589,9 +624,7 @@ export function CustomerDashboard({
                         <Icon size={16} />
                         {item.label}
                       </span>
-                      {item.locked ? (
-                        <LockKeyhole size={12} className="text-[#9a8cb0]" />
-                      ) : item.badge ? (
+                      {item.badge ? (
                         <span className="rounded-full bg-[#5935a8] px-2 py-0.5 text-[10px] text-white">
                           {item.badge}
                         </span>
@@ -713,19 +746,7 @@ export function CustomerDashboard({
                     </Link>
                   </div>
 
-                  {!hasPaidAccess ? (
-                    <div className="empty-state large">
-                      <LockKeyhole size={26} />
-                      <h3>Paid access required</h3>
-                      <p>
-                        Purchase an information product or pay for your commissioned Service Request to unlock
-                        information deliverables.
-                      </p>
-                      <Link className="btn btn-primary btn-small mt-2" to="/directory">
-                        Explore Information Directory
-                      </Link>
-                    </div>
-                  ) : activeEntitlements.length ? (
+                  {activeEntitlements.length ? (
                     <div className="report-list">
                       {activeEntitlements.map((ent) => {
                         const prod = ent.information_products;
@@ -766,7 +787,10 @@ export function CustomerDashboard({
                   ) : (
                     <div className="empty-state">
                       <Database size={24} />
-                      <p>No active dataset or directory entitlements yet.</p>
+                      <p>No active dataset or directory purchases yet. Paid products unlock here after Stripe payment.</p>
+                      <Link className="btn btn-primary btn-small mt-2" to="/directory">
+                        Browse Information Directory
+                      </Link>
                     </div>
                   )}
 
@@ -785,13 +809,6 @@ export function CustomerDashboard({
                     </p>
                   </div>
 
-                  {!hasPaidAccess ? (
-                    <div className="empty-state large">
-                      <LockKeyhole size={26} />
-                      <h3>Reports unlock after payment confirmation</h3>
-                      <p>Completed reports become readable and downloadable here once payment is verified.</p>
-                    </div>
-                  ) : (
                     <>
                       {reports.length > 0 ? (
                         <div className="report-list">
@@ -851,7 +868,7 @@ export function CustomerDashboard({
                       ) : (
                         <div className="empty-state">
                           <FileText size={24} />
-                          <p>No released Service Request reports yet.</p>
+                          <p>No released reports yet. Purchased or commissioned reports appear here after payment.</p>
                         </div>
                       )}
 
@@ -886,7 +903,6 @@ export function CustomerDashboard({
                         </div>
                       )}
                     </>
-                  )}
                 </section>
               )}
 

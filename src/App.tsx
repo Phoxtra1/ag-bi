@@ -6,6 +6,7 @@ import AdminDashboard from "@/pages/AdminDashboard";
 import { HomeHeader, HomePage, PlatformFooter } from "@/components/platform/HomePage";
 import {
   AuthPage,
+  EmailVerificationPage,
   ForgotPasswordPage,
   RequireCustomer,
   ResetPasswordPage,
@@ -58,7 +59,7 @@ function AppShell() {
 
   const path = location.pathname;
   const isHome = path === "/";
-  const isAuth = ["/login", "/signup", "/forgot-password", "/reset-password"].includes(path);
+  const isAuth = ["/login", "/signup", "/verify-email", "/forgot-password", "/reset-password"].includes(path);
   const isSystemManager = path === "/admin";
   const isDirectoryOrDashboard = ["/directory", "/platform", "/dashboard", "/workspace", "/reports"].includes(path);
 
@@ -74,8 +75,15 @@ function AppShell() {
         {/* Required Customer Authentication before entering Information Directory */}
         <Route path="/login" element={<AuthPage mode="login" user={user} setUser={setUser} setNotice={showNotice} />} />
         <Route path="/signup" element={<AuthPage mode="signup" user={user} setUser={setUser} setNotice={showNotice} />} />
+        <Route
+          path="/verify-email"
+          element={<EmailVerificationPage user={user} setUser={setUser} setNotice={showNotice} />}
+        />
         <Route path="/forgot-password" element={<ForgotPasswordPage setNotice={showNotice} />} />
-        <Route path="/reset-password" element={<ResetPasswordPage setNotice={showNotice} />} />
+        <Route
+          path="/reset-password"
+          element={<ResetPasswordPage user={user} setUser={setUser} setNotice={showNotice} />}
+        />
 
         {/* Environment A: Information Directory (protected behind account sign-in) */}
         <Route

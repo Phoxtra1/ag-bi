@@ -239,7 +239,15 @@
 /* Information Directory */
 .dir-page{background:#fbfaf7;color:#20283a}
 .dir-hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(ellipse at 80% 20%,rgba(106,67,143,.45),transparent 40%),radial-gradient(ellipse at 15% 60%,rgba(28,79,125,.4),transparent 42%),linear-gradient(180deg,#060b1d,#111531 60%,#1c1936)}
-.dir-stars{position:absolute;inset:0;opacity:.7;background-image:radial-gradient(1px 1px at 10% 20%,#fff,transparent),radial-gradient(1px 1px at 30% 70%,#fff,transparent),radial-gradient(1.5px 1.5px at 55% 15%,#fff,transparent),radial-gradient(1px 1px at 70% 55%,#fff,transparent),radial-gradient(1px 1px at 88% 30%,#fff,transparent),radial-gradient(1px 1px at 45% 45%,#cfc4ff,transparent),radial-gradient(1.5px 1.5px at 20% 85%,#fff,transparent);background-size:420px 300px}
+.dir-stars{position:absolute;inset:-40px;opacity:.82;pointer-events:none;background-image:radial-gradient(1.5px 1.5px at 10% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 30% 70%,#e6dcff,transparent),radial-gradient(2px 2px at 55% 15%,#fff,transparent),radial-gradient(1.5px 1.5px at 70% 55%,#fff,transparent),radial-gradient(1.5px 1.5px at 88% 30%,#d5c2ff,transparent),radial-gradient(1.5px 1.5px at 45% 45%,#cfc4ff,transparent),radial-gradient(2px 2px at 20% 85%,#fff,transparent),radial-gradient(1.5px 1.5px at 82% 82%,#e9ddff,transparent);background-size:420px 300px;animation:dirStarsDrift 38s linear infinite,dirStarsTwinkle 5.5s ease-in-out infinite alternate}
+.dir-stars::before,.dir-stars::after{content:"";position:absolute;inset:0;background-image:radial-gradient(2px 2px at 16% 36%,#fff,transparent),radial-gradient(2px 2px at 42% 78%,#d7c5ff,transparent),radial-gradient(2.5px 2.5px at 66% 28%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 62%,#fff,transparent),radial-gradient(2px 2px at 74% 12%,#c8b3ff,transparent);background-size:340px 260px;opacity:.65}
+.dir-stars::before{animation:dirStarsDriftReverse 52s linear infinite}
+.dir-stars::after{background-size:260px 220px;opacity:.45;animation:dirStarsFloat 18s ease-in-out infinite alternate}
+@keyframes dirStarsDrift{from{background-position:0 0}to{background-position:420px 300px}}
+@keyframes dirStarsDriftReverse{from{background-position:340px 0}to{background-position:0 260px}}
+@keyframes dirStarsTwinkle{0%{opacity:.58}50%{opacity:.95}100%{opacity:.68}}
+@keyframes dirStarsFloat{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(-18px,-14px,0)}}
+@media(prefers-reduced-motion:reduce){.dir-stars,.dir-stars::before,.dir-stars::after{animation:none}}
 .dir-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(180deg,transparent,#0b0f22 70%);clip-path:polygon(0 70%,12% 45%,24% 62%,38% 35%,52% 58%,66% 40%,80% 60%,92% 42%,100% 55%,100% 100%,0 100%)}
 .dir-hero-inner{position:relative;z-index:1;text-align:center;max-width:900px;padding-top:80px;padding-bottom:130px}
 .dir-kicker{font-size:12px;font-weight:700;letter-spacing:1.5px}

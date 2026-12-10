@@ -15,10 +15,6 @@ type Product = {
   description: string;
   scope: string | null;
   sector_id: string | null;
-  subsector_id?: string | null;
-  information_category?: string | null;
-  business_type?: string | null;
-  product_category?: string | null;
   geography: string | null;
   currency: string;
   price: number;
@@ -26,19 +22,16 @@ type Product = {
   access_duration_days: number | null;
   delivery_format: string;
   product_status: string;
-  preview_content: Record<string, unknown>;
-  deliverable_content: Record<string, unknown>;
-  last_verified_at?: string | null;
+  preview_content: Record<string, any>;
+  deliverable_content: Record<string, any>;
   published_at: string | null;
 };
 type RecordItem = {
   id: string;
   title: string;
   sector_id: string;
-  subsector_id?: string | null;
   verification_status: string;
   publication_status: string;
-  last_verified_at?: string | null;
 };
 type Sector = { id: string; name: string };
 type Subsector = { id: string; sector_id: string; name: string };
@@ -49,20 +42,20 @@ const blank = {
   slug: "",
   product_type: "dataset",
   description: "",
+  content_overview: "",
   scope: "",
   sector_id: "",
-  subsector_id: "",
+  subsector_name: "",
   information_category: "",
   business_type: "",
-  product_category: "",
   geography: "",
-  currency: "GHS",
+  currency: "USD",
   price: "",
   pricing_method: "one_time",
   access_duration_days: "",
-  delivery_format: "dashboard",
+  delivery_format: "dashboard_and_download",
   product_status: "draft",
-  preview_content: "",
+  sample_preview: "",
   deliverable_content: "",
 };
 
@@ -98,7 +91,7 @@ export default function ProductManager({
         adminApi.table<Product>("information_products", "select=*&order=created_at.desc"),
         adminApi.table<RecordItem>(
           "intelligence_records",
-          "select=id,title,sector_id,subsector_id,verification_status,publication_status,last_verified_at&order=created_at.desc",
+          "select=id,title,sector_id,verification_status,publication_status&order=created_at.desc",
         ),
         adminApi.table<Sector>("intelligence_sectors", "select=id,name&order=name.asc"),
         adminApi.table<Subsector>("intelligence_subsectors", "select=id,sector_id,name&order=name.asc").catch(() => []),
@@ -121,6 +114,11 @@ export default function ProductManager({
   }, [load]);
 
   function choose(p: Product) {
+    const prev = (p.preview_content && typeof p.preview_content === "object" ? p.preview_content : {}) as Record<
+      string,
+      any
+    >;
+    const sampleVal = prev.sample !== undefined ? prev.sample : prev;
     setEditing(p.id);
     setForm({
       intelligence_record_id: p.intelligence_record_id || "",
@@ -128,22 +126,32 @@ export default function ProductManager({
       slug: p.slug,
       product_type: p.product_type,
       description: p.description,
-      scope: p.scope || "",
+      content_overview: String(prev.overview || p.description || ""),
+      scope: String(p.scope || prev.included || ""),
       sector_id: p.sector_id || "",
-      subsector_id: p.subsector_id || "",
-      information_category: p.information_category || "",
-      business_type: p.business_type || "",
-      product_category: p.product_category || "",
+      subsector_name: String(prev.subsector || ""),
+      information_category: String(prev.information_category || ""),
+      business_type: String(prev.business_type || ""),
       geography: p.geography || "",
-      currency: p.currency,
+      currency: p.currency || "USD",
       price: String(p.price),
       pricing_method: p.pricing_method,
       access_duration_days: p.access_duration_days == null ? "" : String(p.access_duration_days),
       delivery_format: p.delivery_format,
       product_status: p.product_status,
-      preview_content: JSON.stringify(p.preview_content || {}, null, 2),
+      sample_preview: sampleVal && Object.keys(sampleVal).length ? JSON.stringify(sampleVal, null, 2) : "",
       deliverable_content: JSON.stringify(p.deliverable_content || {}, null, 2),
     });
+  }
+
+  function onPricingMethodChange(method: string) {
+    setForm((p) => ({
+      ...p,
+      pricing_method: method,
+      // Auto-configure quarterly (90 days) for subscriptions unless customized
+      access_duration_days: method === "subscription" ? p.access_duration_days || "90" : method === "one_time" ? "" : p.access_duration_days,
+      product_type: method === "subscription" && p.product_type === "dataset" ? "subscription" : p.product_type,
+    }));
   }
 
   async function save(e: React.FormEvent) {
@@ -170,22 +178,51 @@ export default function ProductManager({
       }
     }
 
-    let preview: Record<string, unknown> = {};
+    let sampleObj: unknown = {};
+    if (form.sample_preview.trim()) {
+      try {
+        sampleObj = JSON.parse(form.sample_preview);
+      } catch {
+        sampleObj = { excerpt: form.sample_preview.trim() };
+      }
+    }
+
     let deliverable: Record<string, unknown> = {};
-    try {
-      preview = form.preview_content.trim() ? JSON.parse(form.preview_content) : {};
-      deliverable = form.deliverable_content.trim() ? JSON.parse(form.deliverable_content) : {};
-    } catch {
-      setNotice({ kind: "error", text: "Preview and customer deliverable must be valid JSON." });
-      return;
+    if (form.deliverable_content.trim()) {
+      try {
+        deliverable = JSON.parse(form.deliverable_content);
+      } catch {
+        setNotice({ kind: "error", text: "Paid deliverable content must be valid JSON." });
+        return;
+      }
     }
 
     setBusy(true);
     try {
       const priceVal = Number(form.price || 0);
       if (priceVal < 0 || !Number.isFinite(priceVal)) {
-        throw new Error("Enter a valid non-negative price.");
+        throw new Error("Enter a valid non-negative USD price.");
       }
+
+      // Store overview, scope summary, and classification tags in preview_content so it is compatible with 0007 schema
+      const previewPayload: Record<string, unknown> = {
+        overview: form.content_overview.trim() || form.description.trim(),
+        included: form.scope.trim() || null,
+        subsector: form.subsector_name.trim() || null,
+        information_category: form.information_category || null,
+        business_type: form.business_type || null,
+        last_verified_at: form.product_status === "published" ? new Date().toISOString() : null,
+        sample: sampleObj,
+      };
+
+      const durationDays =
+        form.pricing_method === "subscription"
+          ? Number(form.access_duration_days || 90)
+          : form.access_duration_days
+            ? Number(form.access_duration_days)
+            : null;
+
+      // Uses only guaranteed base columns from 0007 / 202612100002+0003
       const values = {
         intelligence_record_id: form.intelligence_record_id || null,
         title: form.title.trim(),
@@ -194,22 +231,18 @@ export default function ProductManager({
         description: form.description.trim(),
         scope: form.scope.trim() || null,
         sector_id: form.sector_id,
-        subsector_id: form.subsector_id || null,
-        information_category: form.information_category || null,
-        business_type: form.business_type || null,
-        product_category: form.product_category || null,
         geography: form.geography.trim() || null,
-        currency: form.currency.trim().toUpperCase(),
+        currency: (form.currency || "USD").trim().toUpperCase(),
         price: priceVal,
         pricing_method: form.pricing_method,
-        access_duration_days: form.access_duration_days ? Number(form.access_duration_days) : null,
+        access_duration_days: durationDays,
         delivery_format: form.delivery_format,
         product_status: form.product_status,
-        preview_content: preview,
+        preview_content: previewPayload,
         deliverable_content: deliverable,
-        last_verified_at: linkedRecord?.last_verified_at || (form.product_status === "published" ? new Date().toISOString() : null),
         published_at: form.product_status === "published" ? new Date().toISOString() : null,
       };
+
       if (editing) await adminApi.update("information_products", "id=eq." + editing, values);
       else await adminApi.insert("information_products", values);
       setNotice({ kind: "success", text: editing ? "Information product updated." : "Information product created." });
@@ -236,7 +269,8 @@ export default function ProductManager({
             <h2 className="text-xl font-semibold">Commercial Information Products</h2>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Package verified central intelligence into customer-facing products for the Information Directory.
+            Configure product descriptions, content overviews, USD pricing, purchase types (one-time or quarterly
+            sector subscriptions), sector classifications, access permissions and publication status.
           </p>
         </div>
         <Button variant="outline" onClick={() => void load()}>
@@ -260,7 +294,7 @@ export default function ProductManager({
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-sm text-muted-foreground">Confirmed product sales</p>
+            <p className="text-sm text-muted-foreground">Confirmed paid orders</p>
             <p className="text-2xl font-semibold">{orders.filter((o) => o.payment_status === "paid").length}</p>
           </CardContent>
         </Card>
@@ -271,7 +305,8 @@ export default function ProductManager({
           <CardHeader>
             <CardTitle>{editing ? "Edit information product" : "Create information product"}</CardTitle>
             <CardDescription>
-              Products reference existing verified records. Linked products cannot publish unless their record is verified.
+              Only published products appear in the Information Directory. Paid deliverable content is never exposed
+              until Stripe confirms payment.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -282,9 +317,12 @@ export default function ProductManager({
                   required
                   className="mt-1 h-10 w-full rounded border bg-background px-3"
                   value={form.title}
-                  onChange={(e) => setForm((p) => ({ ...p, title: e.target.value, slug: p.slug || slugify(e.target.value) }))}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, title: e.target.value, slug: p.slug || slugify(e.target.value) }))
+                  }
                 />
               </label>
+
               <label className="block text-sm">
                 Product slug
                 <input
@@ -294,48 +332,63 @@ export default function ProductManager({
                   onChange={(e) => setForm((p) => ({ ...p, slug: slugify(e.target.value) }))}
                 />
               </label>
+
               <label className="block text-sm">
-                Description
+                Public description
                 <textarea
                   required
-                  rows={3}
+                  rows={2}
                   className="mt-1 w-full rounded border bg-background p-2"
                   value={form.description}
                   onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                 />
               </label>
+
               <label className="block text-sm">
-                Scope / What customer receives
+                Content overview (shown in Information Directory without exposing paid data)
+                <textarea
+                  rows={2}
+                  className="mt-1 w-full rounded border bg-background p-2"
+                  value={form.content_overview}
+                  onChange={(e) => setForm((p) => ({ ...p, content_overview: e.target.value }))}
+                  placeholder="Concise summary of what the information covers"
+                />
+              </label>
+
+              <label className="block text-sm">
+                Scope &amp; what customer receives
                 <textarea
                   rows={2}
                   className="mt-1 w-full rounded border bg-background p-2"
                   value={form.scope}
                   onChange={(e) => setForm((p) => ({ ...p, scope: e.target.value }))}
+                  placeholder="e.g. 85 verified exporters with contacts, capacities and certification status"
                 />
               </label>
 
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="block text-sm">
-                  Product type
+                  Product format
                   <select
                     className="mt-1 h-10 w-full rounded border bg-background px-2"
                     value={form.product_type}
                     onChange={(e) => setForm((p) => ({ ...p, product_type: e.target.value }))}
                   >
-                    {["dataset", "directory", "report", "market_brief", "subscription"].map((v) => (
-                      <option key={v} value={v}>
-                        {v.replaceAll("_", " ")}
-                      </option>
-                    ))}
+                    <option value="dataset">Structured Dataset</option>
+                    <option value="directory">Verified Directory</option>
+                    <option value="report">Industry Report</option>
+                    <option value="market_brief">Market Brief</option>
+                    <option value="subscription">Quarterly Sector Subscription</option>
                   </select>
                 </label>
+
                 <label className="block text-sm">
-                  Industry / Sector
+                  Sector classification
                   <select
                     required
                     className="mt-1 h-10 w-full rounded border bg-background px-2"
                     value={form.sector_id}
-                    onChange={(e) => setForm((p) => ({ ...p, sector_id: e.target.value, subsector_id: "" }))}
+                    onChange={(e) => setForm((p) => ({ ...p, sector_id: e.target.value, subsector_name: "" }))}
                   >
                     <option value="">Select sector</option>
                     {sectors.map((s) => (
@@ -349,20 +402,21 @@ export default function ProductManager({
 
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="block text-sm">
-                  Subsector
-                  <select
-                    className="mt-1 h-10 w-full rounded border bg-background px-2"
-                    value={form.subsector_id}
-                    onChange={(e) => setForm((p) => ({ ...p, subsector_id: e.target.value }))}
-                  >
-                    <option value="">All / none</option>
+                  Subsector / Niche (optional)
+                  <input
+                    list="product-subsector-list"
+                    className="mt-1 h-10 w-full rounded border bg-background px-3"
+                    value={form.subsector_name}
+                    onChange={(e) => setForm((p) => ({ ...p, subsector_name: e.target.value }))}
+                    placeholder="e.g. Cold Storage & Warehousing"
+                  />
+                  <datalist id="product-subsector-list">
                     {sectorSubsectors.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
+                      <option key={s.id} value={s.name} />
                     ))}
-                  </select>
+                  </datalist>
                 </label>
+
                 <label className="block text-sm">
                   Information category
                   <select
@@ -397,7 +451,7 @@ export default function ProductManager({
                   </select>
                 </label>
                 <label className="block text-sm">
-                  Linked central record
+                  Linked central record (optional)
                   <select
                     className="mt-1 h-10 w-full rounded border bg-background px-2"
                     value={form.intelligence_record_id}
@@ -419,12 +473,25 @@ export default function ProductManager({
                   className="mt-1 h-10 w-full rounded border bg-background px-3"
                   value={form.geography}
                   onChange={(e) => setForm((p) => ({ ...p, geography: e.target.value }))}
+                  placeholder="e.g. Ghana & West Africa"
                 />
               </label>
 
               <div className="grid gap-2 sm:grid-cols-3">
                 <label className="block text-sm">
-                  Price
+                  Purchase type
+                  <select
+                    className="mt-1 h-10 w-full rounded border bg-background px-2"
+                    value={form.pricing_method}
+                    onChange={(e) => onPricingMethodChange(e.target.value)}
+                  >
+                    <option value="one_time">One-time purchase</option>
+                    <option value="subscription">Quarterly sector subscription</option>
+                    <option value="quote">Quotation / Service Request</option>
+                  </select>
+                </label>
+                <label className="block text-sm">
+                  Price (USD)
                   <input
                     type="number"
                     min="0"
@@ -440,71 +507,56 @@ export default function ProductManager({
                     maxLength={3}
                     className="mt-1 h-10 w-full rounded border bg-background px-3"
                     value={form.currency}
-                    onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value }))}
+                    onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value.toUpperCase() }))}
                   />
-                </label>
-                <label className="block text-sm">
-                  Pricing method
-                  <select
-                    className="mt-1 h-10 w-full rounded border bg-background px-2"
-                    value={form.pricing_method}
-                    onChange={(e) => setForm((p) => ({ ...p, pricing_method: e.target.value }))}
-                  >
-                    {["one_time", "subscription", "quote"].map((v) => (
-                      <option key={v} value={v}>
-                        {v.replaceAll("_", " ")}
-                      </option>
-                    ))}
-                  </select>
                 </label>
               </div>
 
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="block text-sm">
-                  Access duration days (optional)
+                  Access permissions
+                  <select
+                    className="mt-1 h-10 w-full rounded border bg-background px-2"
+                    value={form.delivery_format}
+                    onChange={(e) => setForm((p) => ({ ...p, delivery_format: e.target.value }))}
+                  >
+                    <option value="dashboard">View in Customer Dashboard only</option>
+                    <option value="download">Downloadable</option>
+                    <option value="dashboard_and_download">View &amp; Download in Dashboard</option>
+                  </select>
+                </label>
+                <label className="block text-sm">
+                  Entitlement duration (days)
                   <input
                     type="number"
                     min="1"
                     className="mt-1 h-10 w-full rounded border bg-background px-3"
                     value={form.access_duration_days}
                     onChange={(e) => setForm((p) => ({ ...p, access_duration_days: e.target.value }))}
+                    placeholder={form.pricing_method === "subscription" ? "90 (Quarterly)" : "Unlimited"}
                   />
-                </label>
-                <label className="block text-sm">
-                  Delivery format
-                  <select
-                    className="mt-1 h-10 w-full rounded border bg-background px-2"
-                    value={form.delivery_format}
-                    onChange={(e) => setForm((p) => ({ ...p, delivery_format: e.target.value }))}
-                  >
-                    {["dashboard", "download", "dashboard_and_download"].map((v) => (
-                      <option key={v} value={v}>
-                        {v.replaceAll("_", " ")}
-                      </option>
-                    ))}
-                  </select>
                 </label>
               </div>
 
               <label className="block text-sm">
-                Public sample preview (JSON)
+                Public sample preview (JSON or excerpt text)
                 <textarea
                   rows={3}
                   className="mt-1 w-full rounded border bg-background p-2 font-mono text-xs"
-                  value={form.preview_content}
-                  onChange={(e) => setForm((p) => ({ ...p, preview_content: e.target.value }))}
-                  placeholder='{"sample":"Public preview excerpt"}'
+                  value={form.sample_preview}
+                  onChange={(e) => setForm((p) => ({ ...p, sample_preview: e.target.value }))}
+                  placeholder='{"sample":"Preview excerpt without paid records"}'
                 />
               </label>
 
               <label className="block text-sm">
-                Paid customer deliverable (JSON — private, entitlement-gated)
+                Paid customer deliverable (JSON — private, unlocked only after confirmed Stripe payment)
                 <textarea
                   rows={5}
                   className="mt-1 w-full rounded border bg-background p-2 font-mono text-xs"
                   value={form.deliverable_content}
                   onChange={(e) => setForm((p) => ({ ...p, deliverable_content: e.target.value }))}
-                  placeholder='{"records":[{"company":"...","country":"..."}]}'
+                  placeholder='{"records":[{"company":"...","country":"...","contact":"..."}]}'
                 />
               </label>
 
@@ -548,7 +600,7 @@ export default function ProductManager({
         <Card>
           <CardHeader>
             <CardTitle>Catalog Inventory</CardTitle>
-            <CardDescription>Actual stored commercial products with pricing and confirmed purchase counts.</CardDescription>
+            <CardDescription>Configured commercial products with USD pricing, type, permissions and sales.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {loading ? (
@@ -560,8 +612,11 @@ export default function ProductManager({
                     <div>
                       <b>{p.title}</b>
                       <p className="text-sm text-muted-foreground">
-                        {p.product_type.replaceAll("_", " ")} · {p.currency} {Number(p.price).toFixed(2)} ·{" "}
-                        {p.pricing_method.replaceAll("_", " ")} · {paidSalesFor(p.id)} paid order(s)
+                        {p.currency} {Number(p.price).toFixed(2)} ·{" "}
+                        {p.pricing_method === "subscription"
+                          ? `Quarterly (${p.access_duration_days || 90}d)`
+                          : p.pricing_method.replaceAll("_", " ")}{" "}
+                        · {paidSalesFor(p.id)} paid order(s)
                       </p>
                       <p className="text-sm">{p.description}</p>
                       <small>
@@ -580,7 +635,7 @@ export default function ProductManager({
             )}
             {!products.length && !loading && (
               <p className="py-6 text-sm text-muted-foreground">
-                No products in catalog yet. Create products from verified intelligence records.
+                No products configured yet. Create and publish products here to display them in the Information Directory.
               </p>
             )}
           </CardContent>

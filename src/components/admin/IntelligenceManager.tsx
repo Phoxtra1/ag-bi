@@ -399,15 +399,11 @@ export default function IntelligenceManager({
 
     setBusy(true);
     try {
-      const values = {
+      const baseValues: Record<string, unknown> = {
         sector_id: record.sector_id,
-        subsector_id: record.subsector_id || null,
         source_id: record.source_id || null,
         title: record.title.trim(),
         record_type: record.record_type,
-        business_type: record.business_type || null,
-        product_category: record.product_category || null,
-        information_category: record.information_category || null,
         summary: record.summary.trim() || null,
         content,
         public_content: publicContent,
@@ -416,16 +412,34 @@ export default function IntelligenceManager({
         source_reference: record.source_reference.trim() || null,
         evidence_url: record.evidence_url.trim() || null,
         verification_status: record.verification_status,
-        verification_method: record.verification_method || null,
-        verified_by: record.verified_by.trim() || null,
-        reviewer_notes: record.reviewer_notes.trim() || null,
         publication_status: record.publication_status,
         next_review_at: record.next_review_at ? new Date(record.next_review_at + "T23:59:59").toISOString() : null,
         last_verified_at: record.verification_status === "verified" ? new Date().toISOString() : null,
         published_at: record.publication_status === "published" ? new Date().toISOString() : null,
       };
-      if (editingId) await adminApi.update("intelligence_records", "id=eq." + editingId, values);
-      else await adminApi.insert("intelligence_records", values);
+      const extendedValues = {
+        ...baseValues,
+        subsector_id: record.subsector_id || null,
+        business_type: record.business_type || null,
+        product_category: record.product_category || null,
+        information_category: record.information_category || null,
+        verification_method: record.verification_method || null,
+        verified_by: record.verified_by.trim() || null,
+        reviewer_notes: record.reviewer_notes.trim() || null,
+      };
+      const write = async (payload: Record<string, unknown>) =>
+        editingId
+          ? await adminApi.update("intelligence_records", "id=eq." + editingId, payload)
+          : await adminApi.insert("intelligence_records", payload);
+      try {
+        await write(extendedValues);
+      } catch (colErr: any) {
+        if (/does not exist|schema cache/i.test(String(colErr?.message || ""))) {
+          await write(baseValues);
+        } else {
+          throw colErr;
+        }
+      }
       setNotice({
         kind: "success",
         text: editingId ? "Intelligence record updated." : "Intelligence record saved to the Central Intelligence Database.",
@@ -535,15 +549,30 @@ export default function IntelligenceManager({
     e.preventDefault();
     if (!sourceForm.name.trim()) return;
     setBusy(true);
+    const baseSource = {
+      name: sourceForm.name.trim(),
+      institution: sourceForm.institution.trim() || null,
+      source_type: sourceForm.source_type,
+      acquisition_mode: sourceForm.acquisition_mode,
+      source_url: sourceForm.source_url.trim() || null,
+      access_status: sourceForm.access_status,
+      notes: sourceForm.notes.trim() || null,
+    };
     try {
-      await adminApi.insert("intelligence_sources", {
-        ...sourceForm,
-        name: sourceForm.name.trim(),
-        institution: sourceForm.institution.trim() || null,
-        source_url: sourceForm.source_url.trim() || null,
-        contact_reference: sourceForm.contact_reference.trim() || null,
-        notes: sourceForm.notes.trim() || null,
-      });
+      try {
+        await adminApi.insert("intelligence_sources", {
+          ...baseSource,
+          reliability_rating: sourceForm.reliability_rating,
+          contact_reference: sourceForm.contact_reference.trim() || null,
+          connection_status: sourceForm.connection_status,
+        });
+      } catch (colErr: any) {
+        if (/does not exist|schema cache/i.test(String(colErr?.message || ""))) {
+          await adminApi.insert("intelligence_sources", baseSource);
+        } else {
+          throw colErr;
+        }
+      }
       setSourceForm({
         name: "",
         institution: "",
@@ -674,7 +703,19 @@ export default function IntelligenceManager({
     }
     setBusy(true);
     try {
-      await adminApi.insert("intelligence_records", csvPreview.valid);
+      try {
+        await adminApi.insert("intelligence_records", csvPreview.valid);
+      } catch (colErr: any) {
+        if (/does not exist|schema cache/i.test(String(colErr?.message || ""))) {
+          const baseRows = csvPreview.valid.map(
+            ({ subsector_id: _s, business_type: _b, product_category: _pc, information_category: _ic, ...rest }) =>
+              rest,
+          );
+          await adminApi.insert("intelligence_records", baseRows);
+        } else {
+          throw colErr;
+        }
+      }
       setNotice({
         kind: "success",
         text: `Imported ${csvPreview.valid.length} records as unverified drafts (${csvPreview.duplicates.length} duplicates skipped).`,

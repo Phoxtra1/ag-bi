@@ -35,7 +35,7 @@ export function PlatformFooter() {
   return (
     <footer className="simple-footer">
       <div className="container">
-        <span>© {new Date().getFullYear()} Amineva Info Solution · Powered by Amineva Global</span>
+        <span>© {new Date().getFullYear()} Info Solution · Powered by Amineva Global</span>
         <span className="security-signal">
           <i /> Evidence-led · Confidentiality protected
         </span>
