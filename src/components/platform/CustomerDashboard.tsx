@@ -20,7 +20,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { backend } from "@/lib/backend";
-import { AppShellFrame } from "./AppShellFrame";
+import { AppShellFrame, type AppNavSection } from "./AppShellFrame";
 import { formatMoney, niceLabel, type Notice } from "./types";
 
 type DashTab =
@@ -554,70 +554,52 @@ export function CustomerDashboard({
       ? "Account Settings"
       : deliveryNavItems.find((item) => item.id === tab)?.label || "Customer Dashboard";
 
+  const dashboardNavSections: AppNavSection[] = [
+    {
+      items: [
+        {
+          id: "directory",
+          label: "Information Directory",
+          icon: Compass,
+          to: "/directory",
+        },
+      ],
+    },
+    {
+      heading: "Delivery & Account",
+      items: deliveryNavItems.map((item) => ({
+        id: item.id,
+        label: item.label,
+        icon: item.icon,
+        badge: item.badge,
+        active: tab === item.id,
+        onClick: () => setTab(item.id),
+      })),
+    },
+  ];
+
   return (
     <AppShellFrame
       homeTo="/directory"
       headerTitle="Customer Dashboard"
       headerSubtitle={activeTabLabel}
       headerActions={
-        <>
-          <Link className="btn btn-secondary btn-small" to="/directory">
-            <Compass size={14} /> Information Directory
+        <div className="flex items-center gap-3">
+          <Link className="text-xs font-semibold text-[#5935a8] hover:underline" to="/directory">
+            Information Directory
           </Link>
-          <button type="button" className="btn btn-secondary btn-small" onClick={() => void load()} title="Refresh">
-            <RefreshCw size={14} /> Refresh
+          <button
+            type="button"
+            className="grid h-8 w-8 place-items-center rounded-lg text-[#5c5370] hover:bg-[#f5f1fc] hover:text-[#241638]"
+            onClick={() => void load()}
+            title="Refresh"
+            aria-label="Refresh"
+          >
+            <RefreshCw size={15} />
           </button>
-        </>
-      }
-      topAction={
-        <Link
-          to="/directory"
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#7650c8] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#5935a8]"
-        >
-          <Compass size={15} /> Information Directory
-        </Link>
-      }
-      sidebarBody={
-        <div className="space-y-4">
-          <div>
-            <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#c9b8ff]/75">
-              Delivery &amp; Account
-            </p>
-            <nav className="space-y-1">
-              {deliveryNavItems.map((item) => {
-                const Icon = item.icon;
-                const active = tab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setTab(item.id)}
-                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition ${
-                      active
-                        ? "bg-[#7650c8] font-semibold text-white shadow-sm"
-                        : "text-[#e5dcfa] hover:bg-white/10 hover:text-white"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Icon size={15} className={active ? "text-white" : "text-[#c9b8ff]"} />
-                      {item.label}
-                    </span>
-                    {item.badge ? (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          active ? "bg-white/25 text-white" : "bg-[#382052] text-[#c9b8ff]"
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
         </div>
       }
+      navSections={dashboardNavSections}
       bottomAccount={{
         name: fullName || user?.email?.split("@")[0] || "Customer Account",
         subtitle: organization || user?.email || "Account Settings",

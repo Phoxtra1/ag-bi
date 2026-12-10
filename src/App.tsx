@@ -58,12 +58,12 @@ function AppShell() {
   }
 
   const path = location.pathname;
-  const isAuth = ["/login", "/signup", "/verify-email", "/forgot-password", "/reset-password"].includes(path);
-  const usesAppShell = ["/", "/directory", "/platform", "/dashboard", "/workspace", "/reports", "/admin"].includes(path);
+  const showPublicChrome = ["/", "/login", "/signup", "/verify-email", "/forgot-password", "/reset-password"].includes(path);
+  const usesAppShell = ["/directory", "/platform", "/dashboard", "/workspace", "/reports", "/admin"].includes(path);
 
   return (
     <>
-      {isAuth && <HomeHeader user={user} />}
+      {showPublicChrome && <HomeHeader user={user} />}
       <NoticeBar notice={notice} clear={() => setNotice(null)} />
 
       <Routes>

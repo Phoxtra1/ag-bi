@@ -22,7 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { adminApi } from "@/lib/backend";
 import IntelligenceManager from "@/components/admin/IntelligenceManager";
 import ProductManager from "@/components/admin/ProductManager";
-import { AppShellFrame } from "@/components/platform/AppShellFrame";
+import { AppShellFrame, type AppNavSection } from "@/components/platform/AppShellFrame";
 
 type Props = { setNotice: (n: { kind: "success" | "error" | "info"; text: string }) => void };
 type Tab =
@@ -691,90 +691,43 @@ export default function AdminDashboard({ setNotice }: Props) {
   const activeNavItem =
     navGroups.flatMap((g) => g.items).find((item) => item.id === tab) || { label: "Overview" };
 
+  const adminNavSections: AppNavSection[] = navGroups.map((group) => ({
+    heading: group.heading,
+    items: group.items.map((n) => ({
+      id: n.id,
+      label: n.label,
+      icon: n.icon,
+      active: tab === n.id,
+      badge: n.id === "appointments" ? appointments.length : n.id === "requests" ? activeRequests.length : undefined,
+      onClick: () => setTab(n.id),
+    })),
+  }));
+
   return (
     <AppShellFrame
       homeTo="/admin"
       headerTitle="System Manager"
       headerSubtitle={activeNavItem.label}
       headerActions={
-        <>
-          <Link
-            to="/directory"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e0f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#241638] transition hover:border-[#7650c8]"
-          >
-            <Compass size={14} /> Directory
+        <div className="flex items-center gap-3">
+          <Link to="/directory" className="text-xs font-semibold text-[#5935a8] hover:underline">
+            Directory
           </Link>
-          <Button
-            variant="outline"
-            size="sm"
+          <button
+            type="button"
             onClick={() => void load()}
-            className="h-8 border-[#e7e0f0] text-xs font-semibold text-[#241638]"
+            className="grid h-8 w-8 place-items-center rounded-lg text-[#5c5370] hover:bg-[#f5f1fc] hover:text-[#241638]"
+            title="Refresh data"
+            aria-label="Refresh data"
           >
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh
-          </Button>
-        </>
-      }
-      topAction={
-        <button
-          type="button"
-          onClick={() => setTab("products")}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#7650c8] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#5935a8]"
-        >
-          <PackageCheck size={15} /> Publish Product
-        </button>
-      }
-      sidebarBody={
-        <div className="space-y-4">
-          {navGroups.map((group) => (
-            <div key={group.heading}>
-              <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#c9b8ff]/75">
-                {group.heading}
-              </p>
-              <div className="space-y-1">
-                {group.items.map((n) => {
-                  const I = n.icon;
-                  const active = tab === n.id;
-                  const badgeCount =
-                    n.id === "appointments"
-                      ? appointments.length
-                      : n.id === "requests"
-                        ? activeRequests.length
-                        : 0;
-                  return (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => setTab(n.id)}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition ${
-                        active
-                          ? "bg-[#7650c8] font-semibold text-white shadow-sm"
-                          : "text-[#e5dcfa] hover:bg-white/10 hover:text-white"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <I size={15} className={active ? "text-white" : "text-[#c9b8ff]"} />
-                        {n.label}
-                      </span>
-                      {badgeCount > 0 && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            active ? "bg-white/25 text-white" : "bg-[#382052] text-[#c9b8ff]"
-                          }`}
-                        >
-                          {badgeCount}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+            <RefreshCw size={15} />
+          </button>
         </div>
       }
+      navSections={adminNavSections}
       bottomAccount={{
         name: "System Manager",
-        subtitle: "Platform Operations",
+        subtitle: "Operations",
         onSettingsClick: () => setTab("settings"),
         settingsActive: tab === "settings",
       }}

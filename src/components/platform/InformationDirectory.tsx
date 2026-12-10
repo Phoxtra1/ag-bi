@@ -26,7 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { backend } from "@/lib/backend";
-import { AppShellFrame } from "./AppShellFrame";
+import { AppShellFrame, type AppNavSection } from "./AppShellFrame";
 import { ServiceRequestPanel } from "./ServiceRequestPanel";
 import {
   formatMoney,
@@ -407,6 +407,72 @@ export function InformationDirectory({
 
   const accountDisplayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Customer";
 
+  const directoryNavSections: AppNavSection[] = [
+    {
+      items: [
+        {
+          id: "directory",
+          label: "Information Directory",
+          icon: Search,
+          active: channel === "self-service",
+          onClick: () => setChannel("self-service"),
+        },
+        {
+          id: "dashboard",
+          label: "Customer Dashboard",
+          icon: LayoutDashboard,
+          to: "/dashboard",
+        },
+        {
+          id: "service-request",
+          label: "Service Request",
+          icon: ClipboardList,
+          active: channel === "service-request" && requestMode === "direct",
+          onClick: () => openServiceRequestWithTopic("", "direct"),
+        },
+        {
+          id: "appointment",
+          label: "Appointment",
+          icon: CalendarDays,
+          active: channel === "service-request" && requestMode === "appointment",
+          onClick: () => openServiceRequestWithTopic("", "appointment"),
+        },
+      ],
+    },
+    ...(sectors.length > 0
+      ? [
+          {
+            heading: "Industries",
+            items: [
+              {
+                id: "sector-all",
+                label: "All Industries",
+                icon: Globe2,
+                active: channel === "self-service" && sectorId === "all",
+                onClick: () => {
+                  setChannel("self-service");
+                  setSectorId("all");
+                  setSubsectorId("all");
+                },
+              },
+              ...sectors.map((x, n) => ({
+                id: `sector-${x.id}`,
+                label: x.name,
+                icon: SECTOR_ICONS[n % SECTOR_ICONS.length],
+                badge: countForSector(x.id),
+                active: channel === "self-service" && sectorId === x.id,
+                onClick: () => {
+                  setChannel("self-service");
+                  setSectorId(x.id);
+                  setSubsectorId("all");
+                },
+              })),
+            ],
+          },
+        ]
+      : []),
+  ];
+
   return (
     <AppShellFrame
       homeTo="/directory"
@@ -417,154 +483,19 @@ export function InformationDirectory({
             : "Service Request"
           : "Information Directory"
       }
-      headerSubtitle={channel === "service-request" ? "Channel 2 · Commissioned" : "Channel 1 · Self-Service"}
+      headerSubtitle={channel === "service-request" ? "Commissioned" : "Self-Service"}
       headerActions={
-        <>
-          <button
-            type="button"
-            className={`btn btn-small ${channel === "service-request" && requestMode === "appointment" ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => openServiceRequestWithTopic("", "appointment")}
-          >
-            <CalendarDays size={14} />
-            <span>Appointment</span>
-          </button>
-          <button
-            type="button"
-            className={`btn btn-small ${channel === "service-request" && requestMode === "direct" ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => {
-              if (channel === "service-request" && requestMode === "direct") {
-                setChannel("self-service");
-              } else {
-                openServiceRequestWithTopic("", "direct");
-              }
-            }}
-          >
-            <ClipboardList size={14} />
-            <span>{channel === "service-request" && requestMode === "direct" ? "Directory" : "Service Request"}</span>
-          </button>
-          <Link className="btn btn-primary btn-small" to="/dashboard">
-            <LayoutDashboard size={14} />
-            <span>Customer Dashboard</span>
-          </Link>
-        </>
-      }
-      topAction={
-        <button
-          type="button"
-          onClick={() => {
-            clearFilters();
-            setChannel("self-service");
-          }}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#7650c8] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#5935a8]"
+        <Link
+          to="/dashboard"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5935a8] hover:underline"
         >
-          <Plus size={15} /> New Search
-        </button>
+          <LayoutDashboard size={14} /> Customer Dashboard
+        </Link>
       }
-      sidebarBody={
-        <div className="space-y-4">
-          <div>
-            <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#c9b8ff]/75">
-              Service Channels
-            </p>
-            <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => setChannel("self-service")}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition ${
-                  channel === "self-service"
-                    ? "bg-[#7650c8] font-semibold text-white"
-                    : "text-[#e5dcfa] hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Search size={15} /> Information Directory
-              </button>
-              <button
-                type="button"
-                onClick={() => openServiceRequestWithTopic("", "direct")}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition ${
-                  channel === "service-request" && requestMode === "direct"
-                    ? "bg-[#7650c8] font-semibold text-white"
-                    : "text-[#e5dcfa] hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <ClipboardList size={15} /> Service Request
-              </button>
-              <button
-                type="button"
-                onClick={() => openServiceRequestWithTopic("", "appointment")}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition ${
-                  channel === "service-request" && requestMode === "appointment"
-                    ? "bg-[#7650c8] font-semibold text-white"
-                    : "text-[#e5dcfa] hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <CalendarDays size={15} /> Appointment
-              </button>
-            </div>
-          </div>
-
-          {sectors.length > 0 && (
-            <div>
-              <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#c9b8ff]/75">
-                Industries
-              </p>
-              <div className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChannel("self-service");
-                    setSectorId("all");
-                    setSubsectorId("all");
-                  }}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition ${
-                    channel === "self-service" && sectorId === "all"
-                      ? "bg-white/15 font-semibold text-white"
-                      : "text-[#d6cde8] hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <span>All Industries</span>
-                </button>
-                {sectors.map((x, n) => {
-                  const Icon = SECTOR_ICONS[n % SECTOR_ICONS.length];
-                  const active = channel === "self-service" && sectorId === x.id;
-                  return (
-                    <button
-                      key={x.id}
-                      type="button"
-                      onClick={() => {
-                        setChannel("self-service");
-                        setSectorId(x.id);
-                        setSubsectorId("all");
-                      }}
-                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition ${
-                        active ? "bg-white/15 font-semibold text-white" : "text-[#d6cde8] hover:bg-white/10 hover:text-white"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <Icon size={14} className="shrink-0 text-[#c9b8ff]" />
-                        <span className="truncate">{x.name}</span>
-                      </span>
-                      <span className="text-[10px] text-[#c9b8ff]">{countForSector(x.id)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="border-t border-white/10 pt-3">
-            <Link
-              to="/dashboard"
-              className="flex w-full items-center gap-2.5 rounded-lg bg-[#382052] px-3 py-2.5 text-xs font-semibold text-[#e9e2ff] transition hover:bg-[#492b6b]"
-            >
-              <LayoutDashboard size={15} className="text-[#c9b8ff]" /> Open Customer Dashboard
-            </Link>
-          </div>
-        </div>
-      }
+      navSections={directoryNavSections}
       bottomAccount={{
         name: accountDisplayName,
-        subtitle: user?.email || "Account Settings",
+        subtitle: user?.email || "Settings",
         settingsTo: "/dashboard?tab=account",
         onSignOut: handleSignOut,
       }}
@@ -581,15 +512,16 @@ export function InformationDirectory({
         />
       ) : (
         <>
-          {/* Hero with animated cosmic particles */}
+          {/* Compact Search Header with animated cosmic particles */}
           <section className="dir-hero">
             <div className="dir-stars" />
-            <div className="container dir-hero-inner">
-              <div className="dir-kicker">AMINEVA INFO SOLUTION DIRECTORY</div>
-              <h1>Discover verified businesses, suppliers, and industry intelligence</h1>
-              <p>
-                Search verified datasets, manufacturers, exporters and market reports across industries — or submit a
-                Service Request or book an Appointment when specialised research is required.
+            <div className="container dir-hero-inner" style={{ paddingTop: 34, paddingBottom: 46 }}>
+              <div className="dir-kicker">AMINEVA INFO SOLUTION</div>
+              <h1 style={{ fontSize: "clamp(24px, 3.2vw, 36px)", margin: "10px auto 8px" }}>
+                Search business &amp; industry intelligence
+              </h1>
+              <p style={{ fontSize: 13 }}>
+                Find verified datasets, exporters, manufacturers, suppliers and market reports.
               </p>
 
               <form
