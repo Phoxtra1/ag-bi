@@ -1,16 +1,11 @@
-// Server-side authorization rules for the password-only System Manager.
-export const MIN_ADMIN_CODE_LENGTH = 12;
-
-export function adminCodeMatches(provided: unknown, expected: string | undefined | null): boolean {
-  if (typeof provided !== "string" || typeof expected !== "string") return false;
-  const candidate = provided.trim();
-  const secret = expected.trim();
-  if (secret.length < MIN_ADMIN_CODE_LENGTH || candidate.length !== secret.length) return false;
-  const a = new TextEncoder().encode(candidate);
-  const b = new TextEncoder().encode(secret);
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) diff |= a[i] ^ b[i];
-  return diff === 0;
+// Server-side authorization rules for the Amineva Console System Manager role.
+export function hasSystemManagerRole(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== "object") return false;
+  const claims = metadata as Record<string, unknown>;
+  const role = String(claims.role || claims.system_role || "").toLowerCase();
+  const roles = Array.isArray(claims.roles) ? claims.roles.map((value) => String(value).toLowerCase()) : [];
+  return ["admin", "system_manager", "system manager"].includes(role) ||
+    roles.some((value) => ["admin", "system_manager", "system manager"].includes(value));
 }
 
 const DESK_ACCESS: Record<string, string[]> = {
