@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { adminCodeMatches, deskAccessAllowed } from "../_shared/admin-access-rules.ts";
+import { deskAccessAllowed, hasSystemManagerRole } from "../_shared/admin-access-rules.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -17,19 +17,24 @@ Deno.serve(async (req) => {
 
   try {
     const input = await req.json().catch(() => ({}));
-    const expected = Deno.env.get("ADMIN_ACCESS_CODE");
-    if (!expected) return json({ error: "The admin code has not been configured in Supabase Edge Function secrets." }, 503);
-    if (!adminCodeMatches(input.code, expected)) {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      return json({ error: "That admin code is not correct." }, 401);
-    }
+    const authorization = req.headers.get("Authorization") || "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    if (!token) return json({ error: "Sign in through Amineva Global Suite to access System Manager." }, 401);
 
     const url = Deno.env.get("SUPABASE_URL");
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!url || !service) return json({ error: "Admin backend configuration is incomplete." }, 503);
+    const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+    if (!url || !service || !anon) return json({ error: "System Manager backend configuration is incomplete." }, 503);
+
+    const identity = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await identity.auth.getUser(token);
+    const user = userData?.user;
+    if (userError || !user || !hasSystemManagerRole(user.app_metadata)) {
+      return json({ error: "Your Amineva Console account is not authorised for System Manager." }, 403);
+    }
 
     const action = String(input.action || "");
-    if (action === "check") return json({ ok: true });
+    if (action === "authorize") return json({ ok: true, user_id: user.id });
 
     if (action === "rest") {
       const method = String(input.method || "GET").toUpperCase();

@@ -1,5 +1,5 @@
 -- Central Intelligence Database for the System Manager.
--- All reads and writes are performed through the password-checked admin-desk Edge Function.
+-- All reads and writes are performed through the authenticated Amineva Console System Manager Edge Function.
 create table if not exists public.intelligence_sectors (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,
