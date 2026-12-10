@@ -64,7 +64,14 @@ async function request(path:string,init:RequestInit={},useSession=true) {
 }
 /** System Manager API. Every operation is authorised server-side using the signed-in Amineva Console session and its admin role. */
 async function desk<T=any>(action:string,payload:Record<string,unknown>={}):Promise<T>{
-  return request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload})});
+  const controller=new AbortController();
+  const timeout=window.setTimeout(()=>controller.abort(),20000);
+  try {
+    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload}),signal:controller.signal});
+  } catch(error:any) {
+    if(controller.signal.aborted) throw new Error("System Manager connection timed out. Check the deployed admin-desk function and Amineva Console session.");
+    throw error;
+  } finally { window.clearTimeout(timeout); }
 }
 export const adminApi = {
   async authorize(){ return desk("authorize"); },
