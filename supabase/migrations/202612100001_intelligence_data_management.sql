@@ -91,31 +91,59 @@ alter table public.intelligence_records enable row level security;
 revoke all on public.intelligence_sectors, public.intelligence_sources, public.intelligence_records from anon, authenticated;
 grant all on public.intelligence_sectors, public.intelligence_sources, public.intelligence_records to service_role;
 
--- Customer-facing access is deliberately limited to a sanitized view.
--- Internal content, source references, evidence links and collection notes remain private.
-create or replace view public.published_intelligence_directory as
+-- Public roles can read only the fields intended for the public directory.
+-- Internal content, source names, evidence links and collection notes remain private.
+grant select (id, name, slug, description, display_order, is_active)
+  on public.intelligence_sectors to anon, authenticated;
+grant select (id, is_active, access_status)
+  on public.intelligence_sources to anon, authenticated;
+grant select (id, sector_id, title, record_type, summary, public_content, geography, country, published_at, updated_at)
+  on public.intelligence_records to anon, authenticated;
+
+drop policy if exists public_read_active_intelligence_sectors on public.intelligence_sectors;
+create policy public_read_active_intelligence_sectors
+  on public.intelligence_sectors for select to anon, authenticated
+  using (is_active = true);
+
+drop policy if exists public_read_approved_intelligence_sources on public.intelligence_sources;
+create policy public_read_approved_intelligence_sources
+  on public.intelligence_sources for select to anon, authenticated
+  using (is_active = true and access_status = 'approved');
+
+drop policy if exists public_read_published_intelligence_records on public.intelligence_records;
+create policy public_read_published_intelligence_records
+  on public.intelligence_records for select to anon, authenticated
+  using (
+    publication_status = 'published'
+    and verification_status = 'verified'
+    and exists (
+      select 1 from public.intelligence_sources src
+      where src.id = intelligence_records.source_id
+        and src.is_active = true
+        and src.access_status = 'approved'
+    )
+  );
+
+revoke all on function public.set_intelligence_updated_at() from public, anon, authenticated;
+grant execute on function public.set_intelligence_updated_at() to service_role;
+
+create or replace view public.published_intelligence_directory
+with (security_invoker = true) as
 select r.id, r.sector_id, s.name as sector_name, r.title, r.record_type,
        r.summary, r.public_content, r.geography, r.country, r.published_at, r.updated_at
 from public.intelligence_records r
 join public.intelligence_sectors s on s.id = r.sector_id
-join public.intelligence_sources src on src.id = r.source_id and src.is_active = true and src.access_status = 'approved'
 where r.publication_status = 'published'
   and r.verification_status = 'verified'
   and s.is_active = true;
 
-create or replace view public.published_intelligence_sectors as
+create or replace view public.published_intelligence_sectors
+with (security_invoker = true) as
 select s.id, s.name, s.slug, s.description, s.display_order
 from public.intelligence_sectors s
-where s.is_active = true
-  and exists (
-    select 1 from public.intelligence_records r
-    where r.sector_id = s.id
-      and r.publication_status = 'published'
-      and r.verification_status = 'verified'
-  );
+where s.is_active = true;
 
 grant select on public.published_intelligence_directory, public.published_intelligence_sectors to anon, authenticated;
-
 insert into public.intelligence_sectors(name,slug,description,display_order)
 values
  ('Cold Chain & Refrigeration','cold-chain-refrigeration','Cold storage, refrigeration equipment, frozen-food handling, cold logistics and related commercial supply chains.',10),
