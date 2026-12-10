@@ -1,4 +1,4 @@
-// Server-side authorization rules for the password-only administrator desk.
+// Server-side authorization rules for the password-only System Manager.
 export const MIN_ADMIN_CODE_LENGTH = 12;
 
 export function adminCodeMatches(provided: unknown, expected: string | undefined | null): boolean {
@@ -14,9 +14,9 @@ export function adminCodeMatches(provided: unknown, expected: string | undefined
 }
 
 const DESK_ACCESS: Record<string, string[]> = {
-  GET: ["infoservice_requests", "info_discovery_requests", "invoices", "appointments", "appointment_slots", "infoservice_attachments", "payment_records", "reports", "profiles"],
-  PATCH: ["infoservice_requests", "info_discovery_requests", "appointments", "invoices"],
-  POST: ["invoices", "reports"],
+  GET: ["infoservice_requests", "info_discovery_requests", "invoices", "appointments", "appointment_slots", "infoservice_attachments", "payment_records", "reports", "profiles", "intelligence_sectors", "intelligence_sources", "intelligence_records"],
+  PATCH: ["infoservice_requests", "info_discovery_requests", "appointments", "invoices", "intelligence_sectors", "intelligence_sources", "intelligence_records"],
+  POST: ["invoices", "reports", "intelligence_sectors", "intelligence_sources", "intelligence_records"],
 };
 
 export function deskAccessAllowed(method: string, table: string): boolean {
