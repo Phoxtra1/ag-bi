@@ -27,7 +27,7 @@ export default function IntelligenceManager({setNotice}:{setNotice:(n:{kind:"suc
   const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
   const [search,setSearch]=useState(""),[sectorFilter,setSectorFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all");
   const [editingId,setEditingId]=useState<string|null>(null);
-  const [record,setRecord]=useState({sector_id:"",source_id:"",title:"",record_type:"industry_information",summary:"",details:"",publicDetails:"",geography:"",country:"Ghana",source_reference:"",evidence_url:"",verification_status:"unverified",publication_status:"draft",next_review_at:""});
+  const [record,setRecord]=useState({sector_id:"",source_id:"",title:"",record_type:"industry_information",summary:"",details:"",publicDetails:"",geography:"",country:"",source_reference:"",evidence_url:"",verification_status:"unverified",publication_status:"draft",next_review_at:""});
   const [sectorForm,setSectorForm]=useState({name:"",description:""});
   const [sourceForm,setSourceForm]=useState({name:"",institution:"",source_type:"official",acquisition_mode:"manual",source_url:"",access_status:"pending",notes:""});
   const [csvFile,setCsvFile]=useState<File|null>(null);
@@ -58,7 +58,7 @@ export default function IntelligenceManager({setNotice}:{setNotice:(n:{kind:"suc
   const sourceName=(id:string|null)=>sources.find(s=>s.id===id)?.name||"Source not linked";
   const sectorName=(id:string)=>sectors.find(s=>s.id===id)?.name||"Sector unavailable";
 
-  function resetRecord(){setEditingId(null);setRecord({sector_id:sectors[0]?.id||"",source_id:"",title:"",record_type:"industry_information",summary:"",details:"",publicDetails:"",geography:"",country:"Ghana",source_reference:"",evidence_url:"",verification_status:"unverified",publication_status:"draft",next_review_at:""});}
+  function resetRecord(){setEditingId(null);setRecord({sector_id:sectors[0]?.id||"",source_id:"",title:"",record_type:"industry_information",summary:"",details:"",publicDetails:"",geography:"",country:"",source_reference:"",evidence_url:"",verification_status:"unverified",publication_status:"draft",next_review_at:""});}
   function editRecord(r:RecordRow){setEditingId(r.id);setRecord({sector_id:r.sector_id,source_id:r.source_id||"",title:r.title,record_type:r.record_type,summary:r.summary||"",details:JSON.stringify(r.content||{},null,2),publicDetails:JSON.stringify(r.public_content||{},null,2),geography:r.geography||"",country:r.country||"",source_reference:r.source_reference||"",evidence_url:r.evidence_url||"",verification_status:r.verification_status,publication_status:r.publication_status,next_review_at:r.next_review_at?r.next_review_at.slice(0,10):""});setPane("intake");}
   async function saveRecord(e:React.FormEvent){
     e.preventDefault();
