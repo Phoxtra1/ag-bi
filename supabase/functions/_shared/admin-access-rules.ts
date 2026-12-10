@@ -9,9 +9,9 @@ export function hasSystemManagerRole(metadata: unknown): boolean {
 }
 
 const DESK_ACCESS: Record<string, string[]> = {
-  GET: ["infoservice_requests", "info_discovery_requests", "invoices", "appointments", "appointment_slots", "infoservice_attachments", "payment_records", "reports", "profiles", "intelligence_sectors", "intelligence_sources", "intelligence_records"],
+  GET: ["infoservice_requests", "info_discovery_requests", "invoices", "appointments", "appointment_slots", "infoservice_attachments", "payment_records", "reports", "profiles", "intelligence_sectors", "intelligence_sources", "intelligence_records", "information_products"],
   PATCH: ["infoservice_requests", "info_discovery_requests", "appointments", "invoices", "intelligence_sectors", "intelligence_sources", "intelligence_records"],
-  POST: ["invoices", "reports", "intelligence_sectors", "intelligence_sources", "intelligence_records"],
+  POST: ["invoices", "reports", "intelligence_sectors", "intelligence_sources", "intelligence_records", "information_products"],
 };
 
 export function deskAccessAllowed(method: string, table: string): boolean {
