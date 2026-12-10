@@ -34,6 +34,7 @@ type Props = {
   headerSubtitle?: string;
   headerActions?: React.ReactNode;
   footerText?: string;
+  lockViewport?: boolean;
   children: React.ReactNode;
 };
 
@@ -45,6 +46,7 @@ export function AppShellFrame({
   headerSubtitle,
   headerActions,
   footerText = `© ${new Date().getFullYear()} Info Solution · Powered by Amineva Global`,
+  lockViewport = false,
   children,
 }: Props) {
   const [collapsed, setCollapsed] = useState(false);
@@ -283,7 +285,9 @@ export function AppShellFrame({
   };
 
   return (
-    <div className="flex min-h-screen lg:min-h-0 lg:h-[100dvh] lg:overflow-hidden bg-[#faf9fd] text-[#241638]">
+    <div
+      className={`flex ${lockViewport ? "fixed inset-0 h-[100dvh] min-h-0 w-full overflow-hidden" : "min-h-screen lg:min-h-0 lg:h-[100dvh] lg:overflow-hidden"} bg-[#faf9fd] text-[#241638]`}
+    >
       {/* Desktop Collapsible Left Rail */}
       <aside
         className={`hidden lg:flex shrink-0 flex-col border-r border-[#331f4d] transition-[width] duration-200 ${
