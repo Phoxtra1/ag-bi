@@ -75,7 +75,7 @@ export const adminApi = {
   lock(){ try { sessionStorage.removeItem(DESK_KEY); } catch {} },
   table<T=any>(table:string,query="select=*"):Promise<T[]>{ return desk("rest",{method:"GET",table,query}); },
   update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"PATCH",table,query:filters,values}); },
-  insert<T=any>(table:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"POST",table,query:"select=*",values}); },
+  insert<T=any>(table:string,values:Record<string,unknown>|Record<string,unknown>[]):Promise<T[]>{ return desk("rest",{method:"POST",table,query:"select=*",values}); },
   async confirmPayment(invoiceId:string,reference:string){ return desk("confirm_payment",{invoice_id:invoiceId,reference}); },
   async sign(path:string):Promise<string>{ return (await desk<{url:string}>("sign_attachment",{path})).url; },
   send(payload:Record<string,unknown>){ return desk("send_message",payload); },
