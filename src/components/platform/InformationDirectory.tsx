@@ -151,7 +151,7 @@ export function InformationDirectory({
           ),
           backend.table<InformationProduct>(
             "information_products",
-            "select=id,intelligence_record_id,title,slug,product_type,description,scope,sector_id,geography,currency,price,pricing_method,access_duration_days,delivery_format,preview_content,published_at,updated_at,product_status&product_status=eq.published&order=published_at.desc",
+            "select=id,title,slug,product_type,description,scope,sector_id,geography,currency,price,pricing_method,access_duration_days,delivery_format,preview_content,published_at,updated_at,product_status&product_status=eq.published&order=published_at.desc",
           ),
         ]);
 

@@ -254,13 +254,13 @@ export function CustomerDashboard({
         backend
           .table<any>(
             "information_product_orders",
-            `select=*,information_products(id,title,description,product_type,geography,delivery_format,pricing_method,access_duration_days,last_verified_at)&user_id=eq.${uid}&order=created_at.desc`,
+            `select=*,information_products(id,title,description,product_type,geography,delivery_format,pricing_method,access_duration_days)&user_id=eq.${uid}&order=created_at.desc`,
           )
           .catch(() => []),
         backend
           .table<any>(
             "information_product_entitlements",
-            `select=*,information_products(id,title,description,product_type,geography,delivery_format,pricing_method,access_duration_days,last_verified_at)&user_id=eq.${uid}&order=granted_at.desc`,
+            `select=*,information_products(id,title,description,product_type,geography,delivery_format,pricing_method,access_duration_days)&user_id=eq.${uid}&order=granted_at.desc`,
           )
           .catch(() => []),
         backend.table<any>("infoservice_requests", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
