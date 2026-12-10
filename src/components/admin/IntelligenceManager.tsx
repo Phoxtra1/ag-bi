@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Archive, CheckCircle2, Database, FileUp, Plus, RefreshCw, Search, ShieldCheck, Tags, UploadCloud } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Database, FileUp, Plus, RefreshCw, Search, ShieldCheck, Tags, UploadCloud } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +32,7 @@ export default function IntelligenceManager({setNotice}:{setNotice:(n:{kind:"suc
   const [sourceForm,setSourceForm]=useState({name:"",institution:"",source_type:"official",acquisition_mode:"manual",source_url:"",access_status:"pending",notes:""});
   const [csvFile,setCsvFile]=useState<File|null>(null);
 
-  async function load(){
+  const load=useCallback(async()=>{
     setLoading(true);
     try {
       const [s,so,r]=await Promise.all([
@@ -44,8 +44,8 @@ export default function IntelligenceManager({setNotice}:{setNotice:(n:{kind:"suc
       if(!record.sector_id&&s[0])setRecord(p=>({...p,sector_id:s[0].id}));
     } catch(e:any){setNotice({kind:"error",text:e.message||"Intelligence data could not be loaded."});}
     finally{setLoading(false);}
-  }
-  useEffect(()=>{void load();},[]);
+  },[record.sector_id,setNotice]);
+  useEffect(()=>{void load();},[load]);
 
   const visible=useMemo(()=>records.filter(r=>{
     const hay=[r.title,r.summary,r.geography,r.country,r.source_reference].join(" ").toLowerCase();
@@ -63,6 +63,7 @@ export default function IntelligenceManager({setNotice}:{setNotice:(n:{kind:"suc
   async function saveRecord(e:React.FormEvent){
     e.preventDefault();
     if(!record.sector_id||!record.title.trim()){setNotice({kind:"error",text:"Choose a sector and enter a record title."});return;}
+    if(record.publication_status==="published"&&record.verification_status!=="verified"){setNotice({kind:"error",text:"Only verified records can be published."});return;}
     let content:Record<string,unknown>={};
     if(record.details.trim()){try{content=JSON.parse(record.details);}catch{setNotice({kind:"error",text:"Record details must be valid JSON. Use simple key-value JSON for structured details."});return;}}
     setBusy(true);
@@ -91,7 +92,7 @@ export default function IntelligenceManager({setNotice}:{setNotice:(n:{kind:"suc
         return {sector_id:sector.id,title:value("title"),record_type:recordTypes.includes(value("record_type"))?value("record_type"):"industry_information",summary:value("summary")||null,geography:value("geography")||null,country:value("country")||null,source_reference:value("source_reference")||null,evidence_url:value("evidence_url")||null,verification_status:"unverified",publication_status:"draft",content:{}};
       }).filter(r=>r.title);
       if(!payload.length)throw new Error("No usable records were found in the CSV.");
-      for(const item of payload)await adminApi.insert("intelligence_records",item);
+      await adminApi.insert("intelligence_records",payload);
       setCsvFile(null);setNotice({kind:"success",text:payload.length+" records imported as unverified drafts. Review each record before publication."});await load();setPane("repository");
     }catch(e:any){setNotice({kind:"error",text:e.message||"CSV import failed."});}
     finally{setBusy(false);}
