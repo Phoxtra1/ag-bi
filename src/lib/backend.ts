@@ -62,17 +62,12 @@ async function request(path:string,init:RequestInit={},useSession=true) {
   if(!response.ok) throw new Error(body?.msg||body?.message||body?.error_description||body?.error||`Request failed (${response.status})`);
   return body;
 }
-const DESK_KEY="amineva-admin-desk-code";
-async function desk<T=any>(action:string,payload:Record<string,unknown>={},code?:string):Promise<T>{
-  const deskCode=code??adminApi.deskCode();
-  if(!deskCode) throw new Error("Enter the admin code to open the admin desk.");
-  return request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({code:deskCode,action,...payload})},false);
+/** System Manager API. Every operation is authorised server-side using the signed-in Amineva Console session and its admin role. */
+async function desk<T=any>(action:string,payload:Record<string,unknown>={}):Promise<T>{
+  return request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload})});
 }
-/** Admin desk calls: use the private admin code entered on /admin (no sign-in), otherwise the signed-in staff session. */
 export const adminApi = {
-  deskCode: ()=>{ try { return sessionStorage.getItem(DESK_KEY); } catch { return null; } },
-  async unlock(code:string){ await desk("check",{},code.trim()); sessionStorage.setItem(DESK_KEY,code.trim()); },
-  lock(){ try { sessionStorage.removeItem(DESK_KEY); } catch {} },
+  async authorize(){ return desk("authorize"); },
   table<T=any>(table:string,query="select=*"):Promise<T[]>{ return desk("rest",{method:"GET",table,query}); },
   update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"PATCH",table,query:filters,values}); },
   insert<T=any>(table:string,values:Record<string,unknown>|Record<string,unknown>[]):Promise<T[]>{ return desk("rest",{method:"POST",table,query:"select=*",values}); },
