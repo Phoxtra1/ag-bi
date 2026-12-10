@@ -98,6 +98,7 @@ select r.id, r.sector_id, s.name as sector_name, r.title, r.record_type,
        r.summary, r.public_content, r.geography, r.country, r.published_at, r.updated_at
 from public.intelligence_records r
 join public.intelligence_sectors s on s.id = r.sector_id
+join public.intelligence_sources src on src.id = r.source_id and src.is_active = true and src.access_status = 'approved'
 where r.publication_status = 'published'
   and r.verification_status = 'verified'
   and s.is_active = true;
