@@ -126,7 +126,7 @@ grant select (id, name, slug, description, display_order, is_active)
   on public.intelligence_sectors to anon, authenticated;
 grant select (id, is_active, access_status)
   on public.intelligence_sources to anon, authenticated;
-grant select (id, sector_id, title, record_type, summary, public_content, geography, country, published_at, updated_at)
+grant select (id, sector_id, title, record_type, summary, public_content, geography, country, published_at, updated_at, publication_status, verification_status)
   on public.intelligence_records to anon, authenticated;
 
 drop policy if exists public_read_active_intelligence_sectors on public.intelligence_sectors;
