@@ -38,6 +38,7 @@ create table if not exists public.intelligence_records (
     check (record_type in ('business_profile','supplier','manufacturer','producer','importer','exporter','buyer','market_information','trade_data','industry_information','commercial_opportunity','research_finding','other')),
   summary text,
   content jsonb not null default '{}'::jsonb,
+  public_content jsonb not null default '{}'::jsonb,
   geography text,
   country text,
   source_reference text,
@@ -53,6 +54,10 @@ create table if not exists public.intelligence_records (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.intelligence_records
+  add constraint intelligence_verified_records_need_provenance
+  check (verification_status <> 'verified' or (source_id is not null and (evidence_url is not null or source_reference is not null)));
 
 create index if not exists intelligence_records_sector_idx on public.intelligence_records(sector_id, created_at desc);
 create index if not exists intelligence_records_status_idx on public.intelligence_records(publication_status, verification_status);
@@ -83,6 +88,30 @@ alter table public.intelligence_records enable row level security;
 
 revoke all on public.intelligence_sectors, public.intelligence_sources, public.intelligence_records from anon, authenticated;
 grant all on public.intelligence_sectors, public.intelligence_sources, public.intelligence_records to service_role;
+
+-- Customer-facing access is deliberately limited to a sanitized view.
+-- Internal content, source references, evidence links and collection notes remain private.
+create or replace view public.published_intelligence_directory as
+select r.id, r.sector_id, s.name as sector_name, r.title, r.record_type,
+       r.summary, r.public_content, r.geography, r.country, r.published_at, r.updated_at
+from public.intelligence_records r
+join public.intelligence_sectors s on s.id = r.sector_id
+where r.publication_status = 'published'
+  and r.verification_status = 'verified'
+  and s.is_active = true;
+
+create or replace view public.published_intelligence_sectors as
+select s.id, s.name, s.slug, s.description, s.display_order
+from public.intelligence_sectors s
+where s.is_active = true
+  and exists (
+    select 1 from public.intelligence_records r
+    where r.sector_id = s.id
+      and r.publication_status = 'published'
+      and r.verification_status = 'verified'
+  );
+
+grant select on public.published_intelligence_directory, public.published_intelligence_sectors to anon, authenticated;
 
 insert into public.intelligence_sectors(name,slug,description,display_order)
 values
