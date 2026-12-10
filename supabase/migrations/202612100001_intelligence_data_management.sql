@@ -74,6 +74,32 @@ begin
 end;
 $$;
 
+create or replace function public.enforce_intelligence_record_provenance()
+returns trigger language plpgsql set search_path=public as $
+declare
+  source_is_approved boolean;
+begin
+  if new.verification_status = 'verified' then
+    if new.source_id is null or (new.evidence_url is null and new.source_reference is null) then
+      raise exception 'Verified records require a source and an evidence URL or source reference.';
+    end if;
+    select exists (
+      select 1 from public.intelligence_sources src
+      where src.id = new.source_id
+        and src.is_active = true
+        and src.access_status = 'approved'
+    ) into source_is_approved;
+    if not source_is_approved then
+      raise exception 'The linked information source must be active and approved before verification.';
+    end if;
+  end if;
+  if new.publication_status = 'published' and new.verification_status <> 'verified' then
+    raise exception 'Only verified records can be published.';
+  end if;
+  return new;
+end;
+$;
+
 drop trigger if exists intelligence_sectors_updated_at on public.intelligence_sectors;
 create trigger intelligence_sectors_updated_at before update on public.intelligence_sectors
 for each row execute function public.set_intelligence_updated_at();
@@ -83,6 +109,9 @@ for each row execute function public.set_intelligence_updated_at();
 drop trigger if exists intelligence_records_updated_at on public.intelligence_records;
 create trigger intelligence_records_updated_at before update on public.intelligence_records
 for each row execute function public.set_intelligence_updated_at();
+drop trigger if exists intelligence_record_provenance_guard on public.intelligence_records;
+create trigger intelligence_record_provenance_guard before insert or update of source_id, evidence_url, source_reference, verification_status, publication_status on public.intelligence_records
+for each row execute function public.enforce_intelligence_record_provenance();
 
 alter table public.intelligence_sectors enable row level security;
 alter table public.intelligence_sources enable row level security;
@@ -126,6 +155,8 @@ create policy public_read_published_intelligence_records
 
 revoke all on function public.set_intelligence_updated_at() from public, anon, authenticated;
 grant execute on function public.set_intelligence_updated_at() to service_role;
+revoke all on function public.enforce_intelligence_record_provenance() from public, anon, authenticated;
+grant execute on function public.enforce_intelligence_record_provenance() to service_role;
 
 create or replace view public.published_intelligence_directory
 with (security_invoker = true) as
