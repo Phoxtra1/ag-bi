@@ -57,7 +57,9 @@ create table if not exists public.intelligence_records (
 
 alter table public.intelligence_records
   add constraint intelligence_verified_records_need_provenance
-  check (verification_status <> 'verified' or (source_id is not null and (evidence_url is not null or source_reference is not null)));
+  check (verification_status <> 'verified' or (source_id is not null and (evidence_url is not null or source_reference is not null))),
+  add constraint intelligence_published_records_must_be_verified
+  check (publication_status <> 'published' or verification_status = 'verified');
 
 create index if not exists intelligence_records_sector_idx on public.intelligence_records(sector_id, created_at desc);
 create index if not exists intelligence_records_status_idx on public.intelligence_records(publication_status, verification_status);
