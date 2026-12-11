@@ -1,6 +1,32 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { deskAccessAllowed } from "../_shared/admin-access-rules.ts";
 
+const encoder = new TextEncoder();
+const toHex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer)).map((value) => value.toString(16).padStart(2, "0")).join("");
+const safeEqual = (a: string, b: string) => {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+};
+async function validSuiteSession(token: unknown): Promise<boolean> {
+  if (typeof token !== "string" || token.length > 4096) return false;
+  const secret = Deno.env.get("SEAL_SESSION_SECRET");
+  if (!secret) throw new Error("SEAL_SESSION_SECRET is not configured for Suite single sign-on.");
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [payload, signature] = parts;
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const expected = toHex(await crypto.subtle.sign("HMAC", key, encoder.encode(payload)));
+  if (!safeEqual(expected, signature)) return false;
+  try {
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
+    const session = JSON.parse(decoded);
+    return session?.aid === "suite-manager" && session?.pos === "System Administrator" && Number(session?.exp) > Date.now();
+  } catch { return false; }
+}
+
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -20,6 +46,11 @@ Deno.serve(async (req) => {
     if (!url || !service) return json({ error: "System Manager backend configuration is incomplete." }, 503);
 
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    let suiteAllowed = false;
+    try { suiteAllowed = await validSuiteSession(input.suite_token); }
+    catch (error) { return json({ error: error instanceof Error ? error.message : "Suite authentication is not configured." }, 503); }
+    if (!suiteAllowed) return json({ error: "Open System Manager from the Amineva Suite Console and sign in there first." }, 401);
+
     const action = String(input.action || "");
 
     if (action === "run_entity_mapping") {
