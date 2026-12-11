@@ -9,8 +9,6 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-// Temporary inspection mode: auth/code lock removed on System Manager route per owner instruction.
-// Re-enable staff/code enforcement before production launch.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -23,9 +21,13 @@ Deno.serve(async (req) => {
 
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const action = String(input.action || "");
+    const expectedCode = Deno.env.get("ADMIN_ACCESS_CODE");
+    const suppliedCode = String(input.access_code || "");
+    if (!expectedCode) return json({ error: "System Manager access is not configured." }, 503);
+    if (!suppliedCode || suppliedCode !== expectedCode) return json({ error: "System Manager access code is invalid." }, 401);
 
     if (action === "authorize" || action === "check") {
-      return json({ ok: true, mode: "inspection" });
+      return json({ ok: true });
     }
 
     if (action === "rest") {
