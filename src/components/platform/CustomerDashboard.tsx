@@ -285,7 +285,7 @@ export function CustomerDashboard({
         backend.table<any>("profiles", `select=*&id=eq.${uid}&limit=1`).catch(() => []),
         backend.table<any>("customer_intelligence_alerts", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
         backend.table<any>("published_intelligence_sectors", "select=id,name&order=display_order.asc").catch(() => []),
-        backend.table<any>("information_product_subscriptions", `select=*,information_products(id,title,description,product_type,geography)&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
+        backend.table<any>("information_product_subscriptions", `select=id,user_id,product_id,status,billing_interval,billing_interval_count,current_period_start,current_period_end,cancel_at_period_end,canceled_at,created_at,updated_at,information_products(id,title,description,product_type,geography)&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
       ]);
 
       setOrders(ord || []);
