@@ -13,6 +13,131 @@ async function validSignature(raw: string, header: string, secret: string) {
   return sigs.some((sig) => sig.length === expected.length && sig === expected);
 }
 
+
+function stripeTimestamp(value: unknown): string | null {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? new Date(number * 1000).toISOString() : null;
+}
+
+async function retrieveStripeSubscription(subscriptionId: string, stripeSecret: string) {
+  const response = await fetch("https://api.stripe.com/v1/subscriptions/" + encodeURIComponent(subscriptionId), {
+    headers: { Authorization: "Bearer " + stripeSecret },
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.id) {
+    throw new Error(payload.error?.message || "Stripe subscription details could not be retrieved.");
+  }
+  return payload;
+}
+
+async function syncInformationProductSubscription(
+  admin: any,
+  stripeSecret: string,
+  subscription: any,
+  forcedStatus?: string,
+) {
+  const subscriptionId = String(subscription?.id || "");
+  if (!subscriptionId) throw new Error("Stripe subscription ID is missing.");
+
+  const metadata = subscription.metadata || {};
+  let order: any = null;
+  if (metadata.order_id) {
+    const result = await admin
+      .from("information_product_orders")
+      .select("*")
+      .eq("id", String(metadata.order_id))
+      .maybeSingle();
+    if (result.error) throw result.error;
+    order = result.data;
+  }
+  if (!order) {
+    const lookup = await admin
+      .from("information_product_subscriptions")
+      .select("order_id")
+      .eq("stripe_subscription_id", subscriptionId)
+      .maybeSingle();
+    if (lookup.error) throw lookup.error;
+    if (lookup.data?.order_id) {
+      const result = await admin.from("information_product_orders").select("*").eq("id", lookup.data.order_id).maybeSingle();
+      if (result.error) throw result.error;
+      order = result.data;
+    }
+  }
+  if (!order) throw new Error("The purchase order linked to this Stripe subscription was not found.");
+
+  if (
+    metadata.user_id && String(metadata.user_id) !== String(order.user_id) ||
+    metadata.product_id && String(metadata.product_id) !== String(order.product_id)
+  ) {
+    throw new Error("Stripe subscription metadata does not match the purchase order.");
+  }
+
+  const { data: product, error: productError } = await admin
+    .from("information_products")
+    .select("access_duration_days,pricing_method,subscription_interval,subscription_interval_count")
+    .eq("id", order.product_id)
+    .single();
+  if (productError || !product) throw new Error("The subscribed information product was not found.");
+  if (product.pricing_method !== "subscription") throw new Error("The Stripe subscription is linked to a non-subscription product.");
+
+  const firstItem = subscription.items?.data?.[0] || {};
+  const recurring = firstItem.price?.recurring || {};
+  const interval = ["week","month","year"].includes(recurring.interval)
+    ? recurring.interval
+    : product.subscription_interval || "month";
+  const intervalCount = Math.max(1, Math.min(12, Number(recurring.interval_count || product.subscription_interval_count) || 3));
+  const currentPeriodStart = stripeTimestamp(subscription.current_period_start ?? firstItem.current_period_start);
+  const currentPeriodEnd = stripeTimestamp(subscription.current_period_end ?? firstItem.current_period_end);
+  const customerId = typeof subscription.customer === "string"
+    ? subscription.customer
+    : subscription.customer?.id || null;
+  const status = forcedStatus || subscription.status || "incomplete";
+
+  const { error: subscriptionError } = await admin
+    .from("information_product_subscriptions")
+    .upsert({
+      user_id: order.user_id,
+      product_id: order.product_id,
+      order_id: order.id,
+      stripe_subscription_id: subscriptionId,
+      stripe_customer_id: customerId,
+      status,
+      billing_interval: interval,
+      billing_interval_count: intervalCount,
+      current_period_start: currentPeriodStart,
+      current_period_end: currentPeriodEnd,
+      cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
+      canceled_at: stripeTimestamp(subscription.canceled_at),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "stripe_subscription_id" });
+  if (subscriptionError) throw subscriptionError;
+
+  if (order.payment_status === "paid" && ["active","trialing","past_due"].includes(status)) {
+    const fallbackDays = Number(product.access_duration_days || 90);
+    const expiresAt = currentPeriodEnd || new Date(Date.now() + fallbackDays * 86400000).toISOString();
+    const { error: entitlementError } = await admin
+      .from("information_product_entitlements")
+      .upsert({
+        user_id: order.user_id,
+        product_id: order.product_id,
+        order_id: order.id,
+        expires_at: expiresAt,
+        access_status: "active",
+      }, { onConflict: "order_id" });
+    if (entitlementError) throw entitlementError;
+  }
+
+  if (["canceled","incomplete_expired","unpaid"].includes(status)) {
+    const { error: revokeError } = await admin
+      .from("information_product_entitlements")
+      .update({ access_status: status === "canceled" ? "revoked" : "expired" })
+      .eq("order_id", order.id);
+    if (revokeError) throw revokeError;
+  }
+
+  return { order, product, currentPeriodEnd, status };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   try {
@@ -92,23 +217,38 @@ Deno.serve(async (req) => {
       }
 
       const paymentIntent = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id || null;
+      const subscriptionId = typeof session.subscription === "string"
+        ? session.subscription
+        : session.subscription?.id || null;
+      const isRecurring = session.mode === "subscription" || session.metadata?.pricing_method === "subscription";
       const { error: updateError } = await admin
         .from("information_product_orders")
         .update({
           payment_status: "paid",
           stripe_payment_intent_id: paymentIntent,
+          stripe_subscription_id: subscriptionId,
           paid_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
         .eq("id", order.id);
       if (updateError) return new Response("Could not record verified payment", { status: 500 });
 
+      if (isRecurring) {
+        if (!subscriptionId) return new Response("Stripe checkout completed without a subscription ID", { status: 400 });
+        const subscription = await retrieveStripeSubscription(subscriptionId, secret);
+        const synced = await syncInformationProductSubscription(admin, secret, subscription);
+        if (!["active","trialing"].includes(synced.status)) {
+          return new Response("Initial subscription payment was recorded; awaiting Stripe subscription activation.");
+        }
+        return new Response("Verified recurring payment and subscription access activated.");
+      }
+
       const { data: product } = await admin
         .from("information_products")
         .select("access_duration_days,pricing_method")
         .eq("id", order.product_id)
         .single();
-      const days = product?.access_duration_days ?? (product?.pricing_method === "subscription" ? 90 : null);
+      const days = product?.access_duration_days ?? null;
       const expires = days ? new Date(Date.now() + Number(days) * 86400000).toISOString() : null;
       const { error: grantError } = await admin
         .from("information_product_entitlements")
@@ -123,7 +263,35 @@ Deno.serve(async (req) => {
           { onConflict: "order_id" },
         );
       if (grantError) return new Response("Payment recorded but entitlement grant failed; retry webhook", { status: 500 });
-      return new Response("Verified payment and customer access granted.");
+      return new Response("Verified one-time payment and customer access granted.");
+    }
+
+    if (["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type)) {
+      const subscription = event.data?.object;
+      const forcedStatus = event.type === "customer.subscription.deleted" ? "canceled" : undefined;
+      await syncInformationProductSubscription(admin, secret, subscription, forcedStatus);
+      return new Response("Stripe subscription lifecycle recorded.");
+    }
+
+    if (event.type === "invoice.paid" || event.type === "invoice.payment_failed") {
+      const invoice = event.data?.object;
+      const subscriptionId = typeof invoice?.subscription === "string"
+        ? invoice.subscription
+        : invoice?.subscription?.id || null;
+      if (subscriptionId) {
+        if (event.type === "invoice.paid") {
+          const subscription = await retrieveStripeSubscription(subscriptionId, secret);
+          await syncInformationProductSubscription(admin, secret, subscription);
+          return new Response("Recurring invoice payment recorded and subscription access refreshed.");
+        }
+        const { error: pastDueError } = await admin
+          .from("information_product_subscriptions")
+          .update({ status: "past_due", updated_at: new Date().toISOString() })
+          .eq("stripe_subscription_id", subscriptionId);
+        if (pastDueError) return new Response("Could not update subscription payment status", { status: 500 });
+        return new Response("Subscription payment failure recorded; access remains limited to the paid-through period.");
+      }
+      return new Response("Invoice is not linked to an information product subscription.");
     }
 
     if (event.type === "charge.refunded") {
