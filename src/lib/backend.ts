@@ -15,7 +15,7 @@ function receiveSuiteSessionToken(token: unknown) {
   suiteSessionResolver = null;
 }
 
-async function waitForSuiteSession(timeoutMs = 1800): Promise<void> {
+async function waitForSuiteSession(timeoutMs = 5000): Promise<void> {
   if (suiteSessionToken) return;
   await new Promise<void>((resolve) => {
     let settled = false;
