@@ -62,31 +62,23 @@ async function request(path:string,init:RequestInit={},useSession=true) {
   if(!response.ok) throw new Error(body?.msg||body?.message||body?.error_description||body?.error||`Request failed (${response.status})`);
   return body;
 }
-const ADMIN_CODE_STORAGE_KEY = "amineva-system-manager-access-code";
-
-/** System Manager requests always carry the operator access code. */
+/** System Manager calls are made from the Amineva Suite Console context. */
 async function desk<T=any>(action:string,payload:Record<string,unknown>={}):Promise<T>{
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),20000);
   try {
-    const accessCode = sessionStorage.getItem(ADMIN_CODE_STORAGE_KEY);
-    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload,access_code:accessCode}),signal:controller.signal},false);
+    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload}),signal:controller.signal},false);
   } catch(error:any) {
     if(controller.signal.aborted) throw new Error("System Manager connection timed out. Check the deployed admin-desk function and network connection.");
     throw error;
   } finally { window.clearTimeout(timeout); }
 }
 export const adminApi = {
-  async authorize(accessCode:string){
-    const result = await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action:"authorize",access_code:accessCode})},false);
-    if(result?.ok) sessionStorage.setItem(ADMIN_CODE_STORAGE_KEY,accessCode);
-    return result as {ok:boolean};
-  },
-  clearAccessCode(){ sessionStorage.removeItem(ADMIN_CODE_STORAGE_KEY); },
   table<T=any>(table:string,query="select=*"):Promise<T[]>{ return desk("rest",{method:"GET",table,query}); },
   update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"PATCH",table,query:filters,values}); },
   insert<T=any>(table:string,values:Record<string,unknown>|Record<string,unknown>[]):Promise<T[]>{ return desk("rest",{method:"POST",table,query:"select=*",values}); },
   async runAcquisition(){ return desk("run_acquisition"); },
+  async suggestEntityRelationships(entity_id:string){ return desk("run_entity_mapping",{entity_id}); },
   async confirmPayment(invoiceId:string,reference:string){ return desk("confirm_payment",{invoice_id:invoiceId,reference}); },
   async grantEntitlement(payload:{user_id:string;product_id:string;amount?:number;currency?:string;duration_days?:number;reference?:string}){ return desk("grant_entitlement",payload); },
   async sign(path:string):Promise<string>{ return (await desk<{url:string}>("sign_attachment",{path})).url; },
