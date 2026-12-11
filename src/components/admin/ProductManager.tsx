@@ -20,6 +20,13 @@ type Product = {
   price: number;
   pricing_method: string;
   access_duration_days: number | null;
+  subscription_interval: string;
+  subscription_interval_count: number;
+  coverage_start_date: string | null;
+  coverage_end_date: string | null;
+  record_count: number | null;
+  refresh_frequency: string | null;
+  methodology: string | null;
   delivery_format: string;
   product_status: string;
   preview_content: Record<string, any>;
@@ -53,6 +60,13 @@ const blank = {
   price: "",
   pricing_method: "one_time",
   access_duration_days: "",
+  subscription_interval: "month",
+  subscription_interval_count: "3",
+  coverage_start_date: "",
+  coverage_end_date: "",
+  record_count: "",
+  refresh_frequency: "",
+  methodology: "",
   delivery_format: "dashboard_and_download",
   product_status: "draft",
   sample_preview: "",
@@ -137,6 +151,13 @@ export default function ProductManager({
       price: String(p.price),
       pricing_method: p.pricing_method,
       access_duration_days: p.access_duration_days == null ? "" : String(p.access_duration_days),
+      subscription_interval: p.subscription_interval || "month",
+      subscription_interval_count: String(p.subscription_interval_count || 3),
+      coverage_start_date: p.coverage_start_date || "",
+      coverage_end_date: p.coverage_end_date || "",
+      record_count: p.record_count == null ? "" : String(p.record_count),
+      refresh_frequency: p.refresh_frequency || "",
+      methodology: p.methodology || "",
       delivery_format: p.delivery_format,
       product_status: p.product_status,
       sample_preview: sampleVal && Object.keys(sampleVal).length ? JSON.stringify(sampleVal, null, 2) : "",
@@ -148,8 +169,10 @@ export default function ProductManager({
     setForm((p) => ({
       ...p,
       pricing_method: method,
-      // Auto-configure quarterly (90 days) for subscriptions unless customized
+      // Default to genuine quarterly recurring billing; the billing portal manages renewal/cancellation.
       access_duration_days: method === "subscription" ? p.access_duration_days || "90" : method === "one_time" ? "" : p.access_duration_days,
+      subscription_interval: method === "subscription" ? p.subscription_interval || "month" : p.subscription_interval,
+      subscription_interval_count: method === "subscription" ? p.subscription_interval_count || "3" : p.subscription_interval_count,
       product_type: method === "subscription" && p.product_type === "dataset" ? "subscription" : p.product_type,
     }));
   }
@@ -202,6 +225,18 @@ export default function ProductManager({
       if (priceVal < 0 || !Number.isFinite(priceVal)) {
         throw new Error("Enter a valid non-negative USD price.");
       }
+      if (form.pricing_method === "subscription") {
+        const intervalCount = Number(form.subscription_interval_count);
+        if (!["week","month","year"].includes(form.subscription_interval) || !Number.isInteger(intervalCount) || intervalCount < 1 || intervalCount > 12) {
+          throw new Error("Choose a valid recurring billing interval and interval count (1–12).");
+        }
+      }
+      if (form.record_count && (!Number.isInteger(Number(form.record_count)) || Number(form.record_count) < 0)) {
+        throw new Error("Record count must be a non-negative whole number.");
+      }
+      if (form.coverage_start_date && form.coverage_end_date && form.coverage_start_date > form.coverage_end_date) {
+        throw new Error("Coverage end date must be on or after the coverage start date.");
+      }
 
       // Store overview, scope summary, and classification tags in preview_content so it is compatible with 0007 schema
       const previewPayload: Record<string, unknown> = {
@@ -210,6 +245,11 @@ export default function ProductManager({
         subsector: form.subsector_name.trim() || null,
         information_category: form.information_category || null,
         business_type: form.business_type || null,
+        coverage_start_date: form.coverage_start_date || null,
+        coverage_end_date: form.coverage_end_date || null,
+        record_count: form.record_count ? Number(form.record_count) : null,
+        refresh_frequency: form.refresh_frequency.trim() || null,
+        methodology: form.methodology.trim() || null,
         last_verified_at: form.product_status === "published" ? new Date().toISOString() : null,
         sample: sampleObj,
       };
@@ -235,6 +275,13 @@ export default function ProductManager({
         price: priceVal,
         pricing_method: form.pricing_method,
         access_duration_days: durationDays,
+        subscription_interval: form.subscription_interval,
+        subscription_interval_count: form.pricing_method === "subscription" ? Number(form.subscription_interval_count || 3) : 3,
+        coverage_start_date: form.coverage_start_date || null,
+        coverage_end_date: form.coverage_end_date || null,
+        record_count: form.record_count ? Number(form.record_count) : null,
+        refresh_frequency: form.refresh_frequency.trim() || null,
+        methodology: form.methodology.trim() || null,
         delivery_format: form.delivery_format,
         product_status: form.product_status,
         preview_content: previewPayload,
@@ -513,6 +560,31 @@ export default function ProductManager({
 
               <div className="grid gap-2 sm:grid-cols-3">
                 <label className="block text-sm">
+                  Coverage start date
+                  <input type="date" className="mt-1 h-10 w-full rounded border bg-background px-3" value={form.coverage_start_date} onChange={(e) => setForm((p) => ({ ...p, coverage_start_date: e.target.value }))} />
+                </label>
+                <label className="block text-sm">
+                  Coverage end date
+                  <input type="date" className="mt-1 h-10 w-full rounded border bg-background px-3" value={form.coverage_end_date} onChange={(e) => setForm((p) => ({ ...p, coverage_end_date: e.target.value }))} />
+                </label>
+                <label className="block text-sm">
+                  Number of records
+                  <input type="number" min="0" step="1" className="mt-1 h-10 w-full rounded border bg-background px-3" value={form.record_count} onChange={(e) => setForm((p) => ({ ...p, record_count: e.target.value }))} placeholder="e.g. 450" />
+                </label>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="block text-sm">
+                  Refresh / update frequency
+                  <input className="mt-1 h-10 w-full rounded border bg-background px-3" value={form.refresh_frequency} onChange={(e) => setForm((p) => ({ ...p, refresh_frequency: e.target.value }))} placeholder="e.g. Monthly, quarterly, annual" />
+                </label>
+                <label className="block text-sm">
+                  Methodology / data notes
+                  <input className="mt-1 h-10 w-full rounded border bg-background px-3" value={form.methodology} onChange={(e) => setForm((p) => ({ ...p, methodology: e.target.value }))} placeholder="e.g. Official registry and field verification" />
+                </label>
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-3">
+                <label className="block text-sm">
                   Purchase type
                   <select
                     className="mt-1 h-10 w-full rounded border bg-background px-2"
@@ -520,7 +592,7 @@ export default function ProductManager({
                     onChange={(e) => onPricingMethodChange(e.target.value)}
                   >
                     <option value="one_time">One-time purchase</option>
-                    <option value="subscription">Quarterly sector subscription</option>
+                    <option value="subscription">Recurring sector subscription</option>
                     <option value="quote">Quotation / Service Request</option>
                   </select>
                 </label>
@@ -545,6 +617,26 @@ export default function ProductManager({
                   />
                 </label>
               </div>
+
+              {form.pricing_method === "subscription" && (
+                <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
+                  <label className="block text-sm">
+                    Billing interval
+                    <select className="mt-1 h-10 w-full rounded border bg-background px-2" value={form.subscription_interval} onChange={(e) => setForm((p) => ({ ...p, subscription_interval: e.target.value }))}>
+                      <option value="week">Weekly</option>
+                      <option value="month">Monthly</option>
+                      <option value="year">Yearly</option>
+                    </select>
+                  </label>
+                  <label className="block text-sm">
+                    Repeat interval count
+                    <input type="number" min="1" max="12" step="1" required className="mt-1 h-10 w-full rounded border bg-background px-3" value={form.subscription_interval_count} onChange={(e) => setForm((p) => ({ ...p, subscription_interval_count: e.target.value }))} />
+                  </label>
+                  <p className="text-xs text-muted-foreground sm:col-span-2">
+                    Stripe charges again automatically at this interval. Customers can manage or cancel renewals through the billing portal.
+                  </p>
+                </div>
+              )}
 
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="block text-sm">
@@ -661,13 +753,13 @@ export default function ProductManager({
                       <p className="text-sm text-muted-foreground">
                         {p.currency} {Number(p.price).toFixed(2)} ·{" "}
                         {p.pricing_method === "subscription"
-                          ? `Quarterly (${p.access_duration_days || 90}d)`
+                          ? `Recurring every ${p.subscription_interval_count || 3} ${p.subscription_interval || "month"}(s)`
                           : p.pricing_method.replaceAll("_", " ")}{" "}
                         · {paidSalesFor(p.id)} paid order(s)
                       </p>
                       <p className="text-sm">{p.description}</p>
                       <small>
-                        {p.geography || "Coverage not set"} · {p.delivery_format.replaceAll("_", " ")}
+                        {p.geography || "Coverage not set"} · {p.record_count == null ? "Record count not stated" : Number(p.record_count).toLocaleString() + " records"} · {p.delivery_format.replaceAll("_", " ")}
                       </small>
                     </div>
                     <div className="flex items-center gap-2">
