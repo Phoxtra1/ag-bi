@@ -17,6 +17,7 @@ const DESK_ACCESS: Record<string, string[]> = {
     "intelligence_sources",
     "intelligence_records",
     "intelligence_verification_logs",
+    "intelligence_acquisition_jobs",
     "platform_audit_logs",
     "information_products",
     "information_product_orders",
