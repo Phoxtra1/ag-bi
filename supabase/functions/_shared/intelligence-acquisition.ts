@@ -243,6 +243,9 @@ async function fetchSourcePayload(source: AcquisitionSource, rules: Record<strin
       const location = response.headers.get("location");
       if (!location) throw new Error("The source returned a redirect without a Location header.");
       current = new URL(location, current);
+      if (apiKeyEnv && current.hostname.toLowerCase() !== base.hostname.toLowerCase()) {
+        throw new Error("Credentialed JSON APIs cannot redirect to a different host. Configure the provider's canonical API endpoint.");
+      }
       validateSourceUrl(current, base.hostname, rules.allowed_hosts);
       continue;
     }
