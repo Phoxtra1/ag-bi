@@ -30,6 +30,14 @@ async function processJobs(admin: ReturnType<typeof createClient>, jobs: Job[]) 
         .eq("id", job.source_id)
         .single();
       if (sourceError || !source) throw new Error(sourceError?.message || "The registered source no longer exists.");
+      await admin
+        .from("intelligence_sources")
+        .update({
+          last_acquisition_status: "running",
+          last_acquisition_attempt_at: new Date().toISOString(),
+          last_acquisition_error: null,
+        })
+        .eq("id", job.source_id);
       if (!source.is_active || source.access_status !== "approved" || !source.acquisition_enabled) {
         throw new Error("Source acquisition stopped because the source is no longer active, approved and enabled.");
       }
@@ -61,7 +69,7 @@ async function processJobs(admin: ReturnType<typeof createClient>, jobs: Job[]) 
 
       const { error: jobUpdateError } = await admin
         .from("intelligence_acquisition_jobs")
-        .update({ ...metrics, status, finished_at: now, error_message: null })
+        .update({ ...metrics, status, finished_at: now, updated_at: now, error_message: null })
         .eq("id", job.id);
       if (jobUpdateError) throw jobUpdateError;
 
@@ -89,6 +97,7 @@ async function processJobs(admin: ReturnType<typeof createClient>, jobs: Job[]) 
         .from("intelligence_acquisition_jobs")
         .update({
           status,
+          updated_at: new Date().toISOString(),
           next_retry_at: retryAt,
           finished_at: terminal ? new Date().toISOString() : null,
           error_message: message,
