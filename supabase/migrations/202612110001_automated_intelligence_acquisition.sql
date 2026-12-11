@@ -102,7 +102,8 @@ begin
     end if;
   else
     new.next_acquisition_at := null;
-    if new.last_acquisition_status not in ('failed','partial') then
+    if tg_op = 'UPDATE' and old.acquisition_enabled
+       and new.last_acquisition_status not in ('failed','partial') then
       new.last_acquisition_status := 'disabled';
     end if;
   end if;
@@ -137,6 +138,12 @@ begin
       and src.acquisition_mode = 'api'
       and src.source_url is not null
       and (src.next_acquisition_at is null or src.next_acquisition_at <= pg_catalog.now())
+      and not exists (
+        select 1
+        from public.intelligence_acquisition_jobs pending
+        where pending.source_id = src.id
+          and pending.status in ('queued','running','retry_wait')
+      )
     order by src.next_acquisition_at nulls first, src.created_at
     for update skip locked
     limit greatest(1, least(coalesce(p_limit, 20), 50))
