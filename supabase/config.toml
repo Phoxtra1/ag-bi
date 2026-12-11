@@ -29,3 +29,9 @@ verify_jwt = false
 
 [functions.intelligence-acquisition]
 verify_jwt = false
+
+[functions.marketplace-intelligence-alerts]
+verify_jwt = false
+
+[functions.information-product-billing-portal]
+verify_jwt = false
