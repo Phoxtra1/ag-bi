@@ -112,6 +112,9 @@ from public.intelligence_entities entity
 join public.intelligence_entity_records link
   on link.entity_id = entity.id
  and link.link_status = 'confirmed'
+join public.intelligence_record_evidence accepted_profile_evidence
+  on accepted_profile_evidence.id = link.evidence_id
+ and accepted_profile_evidence.evidence_status = 'accepted'
 join public.intelligence_records record
   on record.id = link.record_id
  and record.verification_status = 'verified'
