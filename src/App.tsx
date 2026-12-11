@@ -29,6 +29,7 @@ function NoticeBar({ notice, clear }: { notice: Notice | null; clear: () => void
 
 function AppShell() {
   const location = useLocation();
+  const path = location.pathname;
   const [user, setUser] = useState<any>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [boot, setBoot] = useState(true);
@@ -43,11 +44,31 @@ function AppShell() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    // A public landing page must never wait for a third-party auth/session lookup.
+    // Keep protected routes behind session resolution, but release the shell if an
+    // auth provider or network request stalls.
+    const fallback = window.setTimeout(() => {
+      if (active) setBoot(false);
+    }, 8000);
+
     backend
       .user()
-      .then(setUser)
-      .catch(() => setUser(null))
-      .finally(() => setBoot(false));
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        window.clearTimeout(fallback);
+        if (active) setBoot(false);
+      });
+
+    return () => {
+      active = false;
+      window.clearTimeout(fallback);
+    };
   }, []);
 
   const showNotice = useCallback((n: Notice) => {
@@ -55,9 +76,17 @@ function AppShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  if (boot) {
+  const requiresSessionResolution = [
+    "/directory",
+    "/platform",
+    "/dashboard",
+    "/workspace",
+    "/reports",
+  ].includes(path);
+
+  if (boot && requiresSessionResolution) {
     return (
-      <div className="boot-screen">
+      <div className="boot-screen" role="status" aria-live="polite">
         <div className="brand-mark">
           <Compass />
         </div>
@@ -66,7 +95,6 @@ function AppShell() {
     );
   }
 
-  const path = location.pathname;
   const usesOwnLayout = [
     "/",
     "/login",
@@ -89,7 +117,7 @@ function AppShell() {
       <Routes>
         <Route path="/" element={<HomePage user={user} />} />
 
-        {/* Required Customer Authentication before entering Information Directory */}
+        {/* Public authentication and account recovery pages */}
         <Route path="/login" element={<AuthPage mode="login" user={user} setUser={setUser} setNotice={showNotice} />} />
         <Route path="/signup" element={<AuthPage mode="signup" user={user} setUser={setUser} setNotice={showNotice} />} />
         <Route
@@ -102,7 +130,7 @@ function AppShell() {
           element={<ResetPasswordPage user={user} setUser={setUser} setNotice={showNotice} />}
         />
 
-        {/* Environment A: Information Directory (protected behind account sign-in) */}
+        {/* Customer areas remain protected behind account sign-in */}
         <Route
           path="/directory"
           element={
@@ -120,7 +148,6 @@ function AppShell() {
           }
         />
 
-        {/* Environment B: Customer Dashboard */}
         <Route
           path="/dashboard"
           element={
