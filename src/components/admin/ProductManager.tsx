@@ -173,7 +173,6 @@ export default function ProductManager({
       access_duration_days: method === "subscription" ? p.access_duration_days || "90" : method === "one_time" ? "" : p.access_duration_days,
       subscription_interval: method === "subscription" ? p.subscription_interval || "month" : p.subscription_interval,
       subscription_interval_count: method === "subscription" ? p.subscription_interval_count || "3" : p.subscription_interval_count,
-      product_type: method === "subscription" && p.product_type === "dataset" ? "subscription" : p.product_type,
     }));
   }
 
