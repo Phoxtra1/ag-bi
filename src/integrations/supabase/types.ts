@@ -30,6 +30,28 @@ export type Database = {
         }
         Relationships: []
       }
+      appointment_day_blocks: {
+        Row: {
+          blocked_date: string
+          created_at: string
+          created_by: string | null
+          reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_date: string
+          created_at?: string
+          created_by?: string | null
+          reason?: string | null
+        }
+        Update: {
+          blocked_date?: string
+          created_at?: string
+          created_by?: string | null
+          reason?: string | null
+        }
+        Relationships: []
+      }
       appointment_slots: {
         Row: {
           capacity: number
@@ -58,6 +80,47 @@ export type Database = {
           id?: string
           published?: boolean
           starts_at?: string
+        }
+        Relationships: []
+      }
+      appointment_weekday_rotation: {
+        Row: {
+          next_position: number
+          singleton: boolean
+          updated_at: string
+          weekday_order: number[]
+        }
+        ComputedFields: never
+        Insert: {
+          next_position?: number
+          singleton?: boolean
+          updated_at?: string
+          weekday_order: number[]
+        }
+        Update: {
+          next_position?: number
+          singleton?: boolean
+          updated_at?: string
+          weekday_order?: number[]
+        }
+        Relationships: []
+      }
+      appointment_weekly_days: {
+        Row: {
+          created_at: string
+          selected_weekdays: number[]
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          selected_weekdays: number[]
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          selected_weekdays?: number[]
+          week_start?: string
         }
         Relationships: []
       }
@@ -1200,6 +1263,10 @@ export type Database = {
           p_slot_id: string
         }
         Returns: Json
+      }
+      ensure_automatic_appointment_slots: {
+        Args: { p_until?: string }
+        Returns: undefined
       }
       get_public_appointment_slots: {
         Args: { p_from?: string; p_to?: string }
