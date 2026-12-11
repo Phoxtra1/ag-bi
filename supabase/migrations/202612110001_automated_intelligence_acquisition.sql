@@ -13,6 +13,10 @@ alter table public.intelligence_sources
   add column if not exists last_acquisition_error text,
   add column if not exists last_acquisition_count integer not null default 0;
 
+create index if not exists intelligence_sources_acquisition_due_idx
+  on public.intelligence_sources(next_acquisition_at)
+  where acquisition_enabled = true and is_active = true and access_status = 'approved' and acquisition_mode = 'api';
+
 alter table public.intelligence_sources
   drop constraint if exists intelligence_sources_acquisition_connector_check,
   drop constraint if exists intelligence_sources_acquisition_interval_check,
@@ -191,17 +195,27 @@ as $$
 declare
   v_count integer;
 begin
-  update public.intelligence_acquisition_jobs job
-  set status = case when job.attempt_count >= job.max_attempts then 'failed' else 'retry_wait' end,
-      next_retry_at = case
-        when job.attempt_count >= job.max_attempts then job.next_retry_at
-        else pg_catalog.now() + interval '2 minutes'
-      end,
-      finished_at = case when job.attempt_count >= job.max_attempts then pg_catalog.now() else null end,
-      error_message = coalesce(job.error_message, 'Worker lease expired; job recovered by the scheduler.'),
-      updated_at = pg_catalog.now()
-  where job.status = 'running'
-    and job.started_at < pg_catalog.now() - pg_catalog.make_interval(mins => greatest(5, least(coalesce(p_stale_minutes, 20), 240)));
+  with recovered_jobs as (
+    update public.intelligence_acquisition_jobs job
+    set status = case when job.attempt_count >= job.max_attempts then 'failed' else 'retry_wait' end,
+        next_retry_at = case
+          when job.attempt_count >= job.max_attempts then job.next_retry_at
+          else pg_catalog.now() + interval '2 minutes'
+        end,
+        finished_at = case when job.attempt_count >= job.max_attempts then pg_catalog.now() else null end,
+        error_message = coalesce(job.error_message, 'Worker lease expired; job recovered by the scheduler.'),
+        updated_at = pg_catalog.now()
+    where job.status = 'running'
+      and job.started_at < pg_catalog.now() - pg_catalog.make_interval(mins => greatest(5, least(coalesce(p_stale_minutes, 20), 240)))
+    returning job.source_id, job.status, job.error_message
+  )
+  update public.intelligence_sources src
+  set last_acquisition_status = recovered_jobs.status,
+      last_acquisition_error = recovered_jobs.error_message,
+      connection_status = case when recovered_jobs.status = 'failed' then 'error' else src.connection_status end,
+      last_acquisition_attempt_at = pg_catalog.now()
+  from recovered_jobs
+  where src.id = recovered_jobs.source_id;
 
   get diagnostics v_count = row_count;
   return v_count;
