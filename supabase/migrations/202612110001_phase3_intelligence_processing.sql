@@ -211,15 +211,22 @@ end;
 $$;
 
 create or replace function public.log_intelligence_verification_change()
-returns trigger language plpgsql set search_path=public as $$
+returns trigger language plpgsql set search_path=public as $
+declare
+  linked_evidence_ids uuid[];
 begin
   if tg_op = 'INSERT'
      or new.verification_status is distinct from old.verification_status
      or new.publication_status is distinct from old.publication_status then
+    select coalesce(array_agg(e.id), '{}'::uuid[])
+      into linked_evidence_ids
+      from public.intelligence_record_evidence e
+      where e.record_id = new.id and e.evidence_status = 'accepted';
+
     insert into public.intelligence_verification_logs(
       record_id, previous_verification_status, new_verification_status,
       previous_publication_status, new_publication_status,
-      verification_method, reviewer, notes
+      verification_method, reviewer, notes, evidence_ids
     ) values (
       new.id,
       case when tg_op = 'INSERT' then null else old.verification_status end,
@@ -228,12 +235,13 @@ begin
       new.publication_status,
       new.verification_method,
       new.verified_by,
-      new.reviewer_notes
+      new.reviewer_notes,
+      linked_evidence_ids
     );
   end if;
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists intelligence_record_version_bump on public.intelligence_records;
 create trigger intelligence_record_version_bump
