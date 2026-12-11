@@ -329,7 +329,7 @@ export default function IntelligenceManager({
     (r) => r.next_review_at && new Date(r.next_review_at).getTime() <= Date.now() && r.publication_status !== "archived",
   ).length;
   const reviewCount = records.filter(
-    (r) => r.publication_status === "review" || r.verification_status === "under_review",
+    (r) => r.publication_status === "review" || ["under_review", "disputed", "outdated", "requires_further_confirmation"].includes(r.verification_status),
   ).length;
   const publishedCount = records.filter((r) => r.publication_status === "published").length;
 
@@ -827,6 +827,9 @@ export default function IntelligenceManager({
     setBusy(true);
     try {
       const patch: any = { [field]: value };
+      if (field === "verification_status" && ["disputed", "outdated", "rejected", "contradicted"].includes(value) && r.publication_status === "published") {
+        patch.publication_status = "review";
+      }
       if (field === "verification_status" && value === "verified") {
         const src = sources.find((s) => s.id === r.source_id);
         if (!src || src.access_status !== "approved" || !src.is_active || (!r.evidence_url && !r.source_reference)) {
