@@ -116,6 +116,12 @@ export default function EntityIntelligenceManager({ setNotice }: {
     setBusy(true);
     try {
       const normalized = form.display_name.trim().normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+      if (form.website_url.trim()) {
+        const website = new URL(form.website_url.trim());
+        if (!["https:","http:"].includes(website.protocol) || website.username || website.password) {
+          throw new Error("Company website URLs must use HTTP or HTTPS and cannot include embedded credentials.");
+        }
+      }
       if (form.marketplace_visibility && (!["business","organization"].includes(form.entity_type) || form.marketplace_role === "none")) {
         throw new Error("Only business or organization entities with a buyer, seller or company role can be published in the marketplace.");
       }
