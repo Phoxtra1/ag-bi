@@ -48,12 +48,19 @@ Deno.serve(async (req) => {
       .eq("evidence_status", "accepted")
       .limit(160);
     if (evidenceError) return json({ error: evidenceError.message }, 400);
-    const targetEvidence = (evidence || []).filter((item) => item.entity_id === entity_id);
+    const sourceIds = [...new Set((evidence || []).map((item) => item.source_id).filter(Boolean))];
+    const { data: approvedSources, error: sourceError } = sourceIds.length
+      ? await db.from("intelligence_sources").select("id").in("id", sourceIds).eq("is_active", true).eq("access_status", "approved")
+      : { data: [], error: null };
+    if (sourceError) return json({ error: sourceError.message }, 400);
+    const approvedSourceIds = new Set((approvedSources || []).map((item) => item.id));
+    const approvedEvidence = (evidence || []).filter((item) => item.source_id && approvedSourceIds.has(item.source_id));
+    const targetEvidence = approvedEvidence.filter((item) => item.entity_id === entity_id);
     if (!targetEvidence.length) {
       return json({ created: 0, message: "Add and accept source-backed evidence for this entity before mapping relationships." });
     }
 
-    const allowedEvidenceIds = new Set((evidence || []).map((item) => item.id));
+    const allowedEvidenceIds = new Set(approvedEvidence.map((item) => item.id));
     const prompt = `You are assisting a business-intelligence analyst. Identify only plausible, evidence-supported relationships between the focal entity and the candidate entities.
 
 Rules:
@@ -74,7 +81,7 @@ CANDIDATE ENTITIES:
 ${JSON.stringify(candidates)}
 
 ACCEPTED EVIDENCE:
-${JSON.stringify(evidence || [])}`;
+${JSON.stringify(approvedEvidence)}`;
 
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey), {
       method: "POST",
@@ -95,6 +102,7 @@ ${JSON.stringify(evidence || [])}`;
     const valid = suggestions.filter((item: any) =>
       item?.from_entity_id === entity_id &&
       candidates.some((candidate) => candidate.id === item.to_entity_id) &&
+      approvedEvidence.some((entry) => entry.entity_id === item.to_entity_id) &&
       RELATION_TYPES.includes(item.relationship_type) &&
       allowedEvidenceIds.has(item.evidence_id) &&
       Number.isFinite(Number(item.confidence)) &&
