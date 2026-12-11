@@ -640,7 +640,6 @@ export function InformationDirectory({
                     value={search}
                     onChange={(e) => {
                       setSearch(e.target.value);
-                      setHasSearched(Boolean(e.target.value.trim()));
                     }}
                   />
                 </label>
