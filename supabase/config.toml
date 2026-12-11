@@ -26,3 +26,6 @@ verify_jwt = false
 
 [functions.invoice-checkout]
 verify_jwt = false
+
+[functions.intelligence-acquisition]
+verify_jwt = false
