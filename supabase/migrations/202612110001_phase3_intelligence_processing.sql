@@ -16,6 +16,14 @@ create table if not exists public.intelligence_subsectors (
 );
 
 alter table public.intelligence_records
+  drop constraint if exists intelligence_records_verification_status_check,
+  drop constraint if exists intelligence_records_publication_status_check,
+  add constraint intelligence_records_verification_status_phase3_check
+    check (verification_status in ('unverified','under_review','corroborated','verified','disputed','outdated','rejected','contradicted','inconclusive','requires_further_confirmation')),
+  add constraint intelligence_records_publication_status_phase3_check
+    check (publication_status in ('draft','review','approved','published','rejected','archived'));
+
+alter table public.intelligence_records
   add column if not exists subsector_id uuid references public.intelligence_subsectors(id) on delete set null,
   add column if not exists business_type text,
   add column if not exists product_category text,
@@ -176,7 +184,7 @@ begin
      (to_jsonb(old) - 'updated_at' - 'version' - 'search_vector') then
     new.version := old.version + 1;
   end if;
-  if new.verification_status = 'verified' and new.next_review_at is null then
+  if new.verification_status = 'verified' and (new.next_review_at is null or new.next_review_at <= now()) then
     new.next_review_at := now() + interval '180 days';
   end if;
   return new;
