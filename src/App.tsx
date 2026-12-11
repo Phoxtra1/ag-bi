@@ -30,6 +30,7 @@ function NoticeBar({ notice, clear }: { notice: Notice | null; clear: () => void
 
 function AppShell() {
   const location = useLocation();
+  const path = location.pathname;
   const [user, setUser] = useState<any>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [boot, setBoot] = useState(true);
@@ -77,7 +78,7 @@ function AppShell() {
   // Public routes must render without waiting for a possibly stalled session refresh or SSO lookup.
   if (boot && requiresSessionBootstrap) {
     return (
-      <div className="boot-screen">
+      <div className="boot-screen" role="status" aria-live="polite">
         <div className="brand-mark">
           <Compass />
         </div>
@@ -110,7 +111,7 @@ function AppShell() {
         <Route path="/" element={<HomePage user={user} />} />
         <Route path="/market-outlook" element={<MarketOutlookPage />} />
 
-        {/* Required Customer Authentication before entering Information Directory */}
+        {/* Public authentication and account recovery pages */}
         <Route path="/login" element={<AuthPage mode="login" user={user} setUser={setUser} setNotice={showNotice} />} />
         <Route path="/signup" element={<AuthPage mode="signup" user={user} setUser={setUser} setNotice={showNotice} />} />
         <Route
@@ -123,7 +124,7 @@ function AppShell() {
           element={<ResetPasswordPage user={user} setUser={setUser} setNotice={showNotice} />}
         />
 
-        {/* Environment A: Information Directory (protected behind account sign-in) */}
+        {/* Customer areas remain protected behind account sign-in */}
         <Route
           path="/directory"
           element={
@@ -141,7 +142,6 @@ function AppShell() {
           }
         />
 
-        {/* Environment B: Customer Dashboard */}
         <Route
           path="/dashboard"
           element={
