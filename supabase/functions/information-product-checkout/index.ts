@@ -100,7 +100,6 @@ Deno.serve(async (req) => {
     if (orderError || !order) return json({ error: "Could not create a purchase record." }, 500);
 
     const isSub = product.pricing_method === "subscription";
-    const subDays = product.access_duration_days || 90;
     const interval = ["week","month","year"].includes(product.subscription_interval)
       ? String(product.subscription_interval)
       : "month";
@@ -111,7 +110,7 @@ Deno.serve(async (req) => {
         ? "quarter"
         : interval + "s × " + intervalCount;
     const itemDesc = isSub
-      ? "Recurring sector intelligence subscription (" + intervalLabel + "; access entitlement " + subDays + " days): " + String(product.description || "")
+      ? "Recurring sector intelligence subscription (" + intervalLabel + "; access follows the Stripe billing period): " + String(product.description || "")
       : String(product.description || "Amineva Info Solution Product");
 
     const params = new URLSearchParams();
