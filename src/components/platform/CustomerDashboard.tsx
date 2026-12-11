@@ -31,6 +31,7 @@ type DashTab =
   | "subscriptions"
   | "transactions"
   | "saved"
+  | "alerts"
   | "notifications"
   | "account";
 
@@ -42,6 +43,7 @@ const VALID_TABS: DashTab[] = [
   "subscriptions",
   "transactions",
   "saved",
+  "alerts",
   "notifications",
   "account",
 ];
@@ -215,7 +217,19 @@ export function CustomerDashboard({
   const [discovery, setDiscovery] = useState<any[]>([]);
   const [savedItems, setSavedItems] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [intelligenceAlerts, setIntelligenceAlerts] = useState<any[]>([]);
+  const [alertSectors, setAlertSectors] = useState<any[]>([]);
+  const [stripeSubscriptions, setStripeSubscriptions] = useState<any[]>([]);
   const [profile, setProfile] = useState<any>(null);
+  const [creatingAlert, setCreatingAlert] = useState(false);
+  const [billingPortalId, setBillingPortalId] = useState<string | null>(null);
+  const [alertForm, setAlertForm] = useState({
+    alert_name: "",
+    keywords: "",
+    sector_id: "",
+    record_types: [] as string[],
+    frequency: "daily",
+  });
 
   const [openedProduct, setOpenedProduct] = useState<any>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -248,7 +262,7 @@ export function CustomerDashboard({
     setLoading(true);
     try {
       const uid = user.id;
-      const [ord, ent, reqs, reps, invs, pays, disc, saved, notifs, profRows] = await Promise.all([
+      const [ord, ent, reqs, reps, invs, pays, disc, saved, notifs, profRows, alertRows, alertSectorRows, productSubs] = await Promise.all([
         backend
           .table<any>(
             "information_product_orders",
@@ -269,6 +283,9 @@ export function CustomerDashboard({
         backend.table<any>("customer_saved_items", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
         backend.table<any>("customer_notifications", `select=*&user_id=eq.${uid}&order=created_at.desc&limit=50`).catch(() => []),
         backend.table<any>("profiles", `select=*&id=eq.${uid}&limit=1`).catch(() => []),
+        backend.table<any>("customer_intelligence_alerts", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
+        backend.table<any>("published_intelligence_sectors", "select=id,name&order=display_order.asc").catch(() => []),
+        backend.table<any>("information_product_subscriptions", `select=*,information_products(id,title,description,product_type,geography)&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
       ]);
 
       setOrders(ord || []);
@@ -280,6 +297,9 @@ export function CustomerDashboard({
       setDiscovery(disc || []);
       setSavedItems(saved || []);
       setNotifications(notifs || []);
+      setIntelligenceAlerts(alertRows || []);
+      setAlertSectors(alertSectorRows || []);
+      setStripeSubscriptions(productSubs || []);
 
       const prof = profRows?.[0] || null;
       setProfile(prof);
@@ -460,6 +480,69 @@ export function CustomerDashboard({
     }
   }
 
+  async function createIntelligenceAlert(event: React.FormEvent) {
+    event.preventDefault();
+    if (!user?.id || !alertForm.alert_name.trim()) return;
+    const keywords = alertForm.keywords.split(/[\n,;]/).map((value) => value.trim()).filter(Boolean);
+    if (!keywords.length && !alertForm.sector_id && !alertForm.record_types.length) {
+      setNotice({ kind: "error", text: "Choose at least one keyword, industry sector or record type for this alert." });
+      return;
+    }
+    setCreatingAlert(true);
+    try {
+      const [created] = await backend.insert<any>("customer_intelligence_alerts", {
+        user_id: user.id,
+        alert_name: alertForm.alert_name.trim(),
+        keywords,
+        sector_id: alertForm.sector_id || null,
+        record_types: alertForm.record_types,
+        frequency: alertForm.frequency,
+        is_active: true,
+      });
+      if (created) setIntelligenceAlerts((previous) => [created, ...previous]);
+      setAlertForm({ alert_name: "", keywords: "", sector_id: "", record_types: [], frequency: "daily" });
+      setNotice({ kind: "success", text: "Your intelligence alert has been created." });
+      await load();
+    } catch (error: any) {
+      setNotice({ kind: "error", text: error.message || "The intelligence alert could not be created." });
+    } finally {
+      setCreatingAlert(false);
+    }
+  }
+
+  async function updateIntelligenceAlert(alert: any, values: Record<string, unknown>) {
+    try {
+      await backend.update("customer_intelligence_alerts", "id=eq." + alert.id, values);
+      setIntelligenceAlerts((previous) => previous.map((item) => item.id === alert.id ? { ...item, ...values } : item));
+    } catch (error: any) {
+      setNotice({ kind: "error", text: error.message || "The alert could not be updated." });
+    }
+  }
+
+  async function deleteIntelligenceAlert(alert: any) {
+    try {
+      await backend.remove("customer_intelligence_alerts", "id=eq." + alert.id);
+      setIntelligenceAlerts((previous) => previous.filter((item) => item.id !== alert.id));
+      setNotice({ kind: "success", text: "Intelligence alert deleted." });
+    } catch (error: any) {
+      setNotice({ kind: "error", text: error.message || "The alert could not be deleted." });
+    }
+  }
+
+  async function manageBillingSubscription(subscription: any) {
+    setBillingPortalId(subscription.id);
+    try {
+      const result = await backend.invoke<any>("information-product-billing-portal", {
+        subscription_id: subscription.id,
+      });
+      if (!result?.url) throw new Error("Stripe did not return a billing portal URL.");
+      window.location.assign(result.url);
+    } catch (error: any) {
+      setNotice({ kind: "error", text: error.message || "Subscription billing settings could not be opened." });
+      setBillingPortalId(null);
+    }
+  }
+
   async function markNotificationRead(id: string) {
     try {
       await backend.update("customer_notifications", `id=eq.${id}`, { is_read: true });
@@ -546,6 +629,7 @@ export function CustomerDashboard({
     { id: "subscriptions", label: "My Subscriptions", icon: Repeat },
     { id: "transactions", label: "Payments & Transactions", icon: CreditCard },
     { id: "saved", label: "Saved Information", icon: Bookmark },
+    { id: "alerts", label: "Intelligence Alerts", icon: Bell },
     { id: "notifications", label: "Notifications", icon: Bell, badge: unreadCount },
   ];
 
@@ -1059,12 +1143,64 @@ export function CustomerDashboard({
               )}
 
               {tab === "subscriptions" && (
-                <section className="space-y-4">
+                <section className="space-y-5">
                   <div>
                     <h2 className="text-xl font-bold text-[#241638]">My Subscriptions</h2>
                     <p className="text-xs text-[#6b7080]">
-                      Active, expired or revoked time-bound intelligence access plans.
+                      Recurring Stripe plans, renewal dates and cancellation settings.
                     </p>
+                  </div>
+                  {stripeSubscriptions.length ? (
+                    <div className="space-y-3">
+                      {stripeSubscriptions.map((subscription) => (
+                        <article key={subscription.id} className="report-card report-card-full">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <b className="text-sm text-[#241638]">
+                                {subscription.information_products?.title || "Intelligence Subscription"}
+                              </b>
+                              <small className="mt-1 block text-xs text-[#6b7080]">
+                                {subscription.billing_interval_count > 1
+                                  ? subscription.billing_interval_count + " " + subscription.billing_interval + "s"
+                                  : subscription.billing_interval}
+                                {" · "}
+                                {subscription.current_period_end
+                                  ? "Current paid-through period: " + new Date(subscription.current_period_end).toLocaleDateString()
+                                  : "Billing period not yet confirmed"}
+                              </small>
+                              {subscription.cancel_at_period_end && (
+                                <small className="mt-1 block text-xs text-amber-700">Cancellation scheduled at the end of this billing period.</small>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <StatusPill value={subscription.status} />
+                              {["active","trialing","past_due","unpaid","paused"].includes(subscription.status) && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-small"
+                                  disabled={billingPortalId === subscription.id}
+                                  onClick={() => void manageBillingSubscription(subscription)}
+                                >
+                                  {billingPortalId === subscription.id ? "Opening…" : "Manage billing"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="empty-state">
+                      <Repeat size={24} />
+                      <p>No recurring Stripe subscriptions are linked to your account yet.</p>
+                    </div>
+                  )}
+
+                  <div className="section-row mt-8">
+                    <div>
+                      <h3 className="text-base font-bold text-[#241638]">Time-limited information access</h3>
+                      <p className="text-xs text-[#6b7080]">Access entitlements and their expiry dates.</p>
+                    </div>
                   </div>
                   {subscriptions.length ? (
                     <div className="report-list">
@@ -1076,13 +1212,11 @@ export function CustomerDashboard({
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
                                 <b className="text-sm text-[#241638]">
-                                  {sub.information_products?.title || "Subscription Plan"}
+                                  {sub.information_products?.title || "Information Access"}
                                 </b>
                                 <small className="block text-xs text-[#6b7080]">
-                                  Started {new Date(sub.granted_at).toLocaleDateString()} ·{" "}
-                                  {sub.expires_at
-                                    ? `Renewal / Expiry: ${new Date(sub.expires_at).toLocaleDateString()}`
-                                    : "No expiry"}
+                                  Granted {new Date(sub.granted_at).toLocaleDateString()} ·{" "}
+                                  {sub.expires_at ? "Paid-through / expiry: " + new Date(sub.expires_at).toLocaleDateString() : "No expiry"}
                                 </small>
                               </div>
                               <StatusPill value={status} />
@@ -1094,7 +1228,7 @@ export function CustomerDashboard({
                   ) : (
                     <div className="empty-state">
                       <Repeat size={24} />
-                      <p>No subscription plans active on your account.</p>
+                      <p>No time-limited access entitlements yet.</p>
                     </div>
                   )}
                 </section>
@@ -1277,6 +1411,130 @@ export function CustomerDashboard({
                       <p>No saved items yet. Bookmark products or records in the Information Directory.</p>
                     </div>
                   )}
+                </section>
+              )}
+
+              {tab === "alerts" && (
+                <section className="space-y-5">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#241638]">My Intelligence Alerts</h2>
+                    <p className="text-xs text-[#6b7080]">
+                      Track verified new company, supplier, buyer/seller and market intelligence matching your interests.
+                    </p>
+                  </div>
+
+                  <form onSubmit={createIntelligenceAlert} className="grid gap-3 rounded-xl border border-[#e7e0f0] bg-white p-4 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      Alert name
+                      <input
+                        required
+                        maxLength={100}
+                        className="mt-1 h-10 w-full rounded border bg-background px-3"
+                        value={alertForm.alert_name}
+                        onChange={(event) => setAlertForm((previous) => ({ ...previous, alert_name: event.target.value }))}
+                        placeholder="e.g. Ghana cold-chain suppliers"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      Industry sector
+                      <select
+                        className="mt-1 h-10 w-full rounded border bg-background px-2"
+                        value={alertForm.sector_id}
+                        onChange={(event) => setAlertForm((previous) => ({ ...previous, sector_id: event.target.value }))}
+                      >
+                        <option value="">Any sector</option>
+                        {alertSectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
+                      </select>
+                    </label>
+                    <label className="block text-sm sm:col-span-2">
+                      Keywords (comma-separated)
+                      <textarea
+                        rows={2}
+                        className="mt-1 w-full rounded border bg-background p-2"
+                        value={alertForm.keywords}
+                        onChange={(event) => setAlertForm((previous) => ({ ...previous, keywords: event.target.value }))}
+                        placeholder="cold storage, frozen food, refrigeration, wholesalers"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      Record type
+                      <select
+                        className="mt-1 h-10 w-full rounded border bg-background px-2"
+                        value=""
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          if (value) setAlertForm((previous) => ({
+                            ...previous,
+                            record_types: previous.record_types.includes(value)
+                              ? previous.record_types
+                              : [...previous.record_types, value],
+                          }));
+                        }}
+                      >
+                        <option value="">Add a record type…</option>
+                        {["business_profile","supplier","manufacturer","producer","importer","exporter","buyer","market_information","trade_data","industry_information","commercial_opportunity"].filter((type) => !alertForm.record_types.includes(type)).map((type) => (
+                          <option key={type} value={type}>{niceLabel(type)}</option>
+                        ))}
+                      </select>
+                      {!!alertForm.record_types.length && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {alertForm.record_types.map((type) => (
+                            <button key={type} type="button" className="rounded-full bg-[#f4f0fa] px-2 py-1 text-xs text-[#4b3a5a]" onClick={() => setAlertForm((previous) => ({ ...previous, record_types: previous.record_types.filter((item) => item !== type) }))}>
+                              {niceLabel(type)} ×
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </label>
+                    <label className="block text-sm">
+                      Alert frequency
+                      <select className="mt-1 h-10 w-full rounded border bg-background px-2" value={alertForm.frequency} onChange={(event) => setAlertForm((previous) => ({ ...previous, frequency: event.target.value }))}>
+                        <option value="every_15_minutes">Every 15 minutes (as new data is published)</option>
+                        <option value="daily">Daily digest</option>
+                        <option value="weekly">Weekly digest</option>
+                      </select>
+                    </label>
+                    <div className="flex items-end sm:col-span-2">
+                      <button type="submit" className="btn btn-primary btn-small" disabled={creatingAlert}>
+                        {creatingAlert ? "Saving alert…" : "Create intelligence alert"}
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="space-y-2">
+                    <div className="section-row">
+                      <h3 className="text-base font-bold text-[#241638]">Your saved alerts ({intelligenceAlerts.length})</h3>
+                    </div>
+                    {intelligenceAlerts.length ? intelligenceAlerts.map((alert) => (
+                      <article key={alert.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#e7e0f0] bg-white p-4">
+                        <div className="min-w-0">
+                          <b className="text-sm text-[#241638]">{alert.alert_name}</b>
+                          <p className="mt-1 text-xs text-[#6b7080]">
+                            {alert.keywords?.length ? alert.keywords.join(", ") : "No keyword filter"}
+                            {alert.sector_id ? " · " + (alertSectors.find((sector) => sector.id === alert.sector_id)?.name || "Selected sector") : ""}
+                          </p>
+                          <p className="mt-1 text-xs text-[#6b7080]">
+                            {niceLabel(alert.frequency)} · {alert.record_types?.length ? alert.record_types.map(niceLabel).join(", ") : "All record types"}
+                          </p>
+                          {alert.last_checked_at && <p className="mt-1 text-[11px] text-[#81748d]">Last checked: {new Date(alert.last_checked_at).toLocaleString()}</p>}
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <label className="flex items-center gap-2 text-xs">
+                            <input type="checkbox" checked={Boolean(alert.is_active)} onChange={(event) => void updateIntelligenceAlert(alert, { is_active: event.target.checked })} />
+                            Active
+                          </label>
+                          <button type="button" className="btn btn-ghost btn-small" onClick={() => void deleteIntelligenceAlert(alert)}>
+                            <Trash2 size={14} /> Delete
+                          </button>
+                        </div>
+                      </article>
+                    )) : (
+                      <div className="empty-state">
+                        <Bell size={24} />
+                        <p>You have not created any intelligence alerts yet.</p>
+                      </div>
+                    )}
+                  </div>
                 </section>
               )}
 
