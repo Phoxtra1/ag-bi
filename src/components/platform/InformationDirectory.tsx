@@ -107,6 +107,17 @@ function purchaseTypeLabel(p: InformationProduct) {
   return "One-Time Purchase";
 }
 
+function safeExternalUrl(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    if (!["https:","http:"].includes(url.protocol) || url.username || url.password) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 function accessPermissionLabel(format: string) {
   if (format === "dashboard") return "View in Customer Dashboard";
   if (format === "download") return "Downloadable from Customer Dashboard";
@@ -1048,8 +1059,8 @@ export function InformationDirectory({
                     )}
                     <div className="mt-4 flex items-center justify-between border-t border-[#f0ebf6] pt-3">
                       <span className="text-xs text-[#6b7080]">{profile.entity_type === "organization" ? "Organization" : "Company"}</span>
-                      {profile.website_url && (
-                        <a className="text-xs font-semibold text-[#5935a8] hover:underline" href={profile.website_url} target="_blank" rel="noreferrer">Company website ↗</a>
+                      {safeExternalUrl(profile.website_url) && (
+                        <a className="text-xs font-semibold text-[#5935a8] hover:underline" href={safeExternalUrl(profile.website_url) || undefined} target="_blank" rel="noopener noreferrer">Company website ↗</a>
                       )}
                     </div>
                   </article>
