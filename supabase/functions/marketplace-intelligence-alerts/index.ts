@@ -93,38 +93,13 @@ Deno.serve(async (req) => {
 
       const matches = (records || []).filter((record) => matchesKeywords(record, alert.keywords || []));
       if (matches.length) {
-        const deliveries = matches.map((record) => ({
-          alert_id: alert.id,
-          record_id: record.id,
-          user_id: alert.user_id,
-        }));
-        const { data: inserted, error: deliveryError } = await admin
-          .from("customer_intelligence_alert_deliveries")
-          .upsert(deliveries, {
-            onConflict: "alert_id,record_id",
-            ignoreDuplicates: true,
-          })
-          .select("record_id");
+        const { data: delivered, error: deliveryError } = await admin.rpc(
+          "deliver_customer_intelligence_alert",
+          { p_alert_id: alert.id, p_record_ids: matches.map((record) => record.id) },
+        );
         if (deliveryError) throw deliveryError;
-
-        const newIds = new Set((inserted || []).map((row) => row.record_id));
-        const newMatches = matches.filter((record) => newIds.has(record.id));
-        if (newMatches.length) {
-          const notifications = newMatches.map((record) => ({
-            user_id: alert.user_id,
-            event_type: "intelligence_alert",
-            title: "New intelligence matches your alert",
-            message: record.title + ' matches "' + alert.alert_name + '".',
-            link_tab: "alerts",
-            related_id: record.id,
-          }));
-          const { error: notificationError } = await admin
-            .from("customer_notifications")
-            .insert(notifications);
-          if (notificationError) throw notificationError;
-          notificationsCreated += notifications.length;
-          matchedRecords += newMatches.length;
-        }
+        notificationsCreated += Number(delivered || 0);
+        matchedRecords += Number(delivered || 0);
       }
 
       const { error: updateError } = await admin
