@@ -281,7 +281,7 @@ Deno.serve(async (req) => {
         : invoice?.subscription?.id || null;
       if (subscriptionId) {
         if (event.type === "invoice.paid") {
-          const subscription = await retrieveStripeSubscription(subscriptionId, secret);
+          const subscription = await retrieveStripeSubscription(subscriptionId, stripeApiSecret);
           await syncInformationProductSubscription(admin, secret, subscription);
           return new Response("Recurring invoice payment recorded and subscription access refreshed.");
         }
