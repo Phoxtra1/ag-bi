@@ -124,7 +124,11 @@ const recordTypes = [
 const verificationStates = [
   "unverified",
   "under_review",
+  "corroborated",
   "verified",
+  "disputed",
+  "outdated",
+  "rejected",
   "contradicted",
   "inconclusive",
   "requires_further_confirmation",
