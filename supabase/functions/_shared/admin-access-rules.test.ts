@@ -9,3 +9,12 @@ test("the admin desk cannot delete intelligence records", () => expect(deskAcces
 test("the admin desk can manage sectors and sources", () => expect(deskAccessAllowed("POST", "intelligence_sectors") && deskAccessAllowed("PATCH", "intelligence_sources")).toBe(true));
 test("the admin desk can read acquisition job monitoring", () => expect(deskAccessAllowed("GET", "intelligence_acquisition_jobs")).toBe(true));
 test("the admin desk cannot directly write acquisition jobs", () => expect(deskAccessAllowed("POST", "intelligence_acquisition_jobs") || deskAccessAllowed("PATCH", "intelligence_acquisition_jobs")).toBe(false));
+
+test("the admin desk can read and manage entity-record publication links", () => expect(
+  deskAccessAllowed("GET", "intelligence_entity_records") &&
+  deskAccessAllowed("POST", "intelligence_entity_records") &&
+  deskAccessAllowed("PATCH", "intelligence_entity_records")
+).toBe(true));
+test("the admin desk does not allow public users to manage entity-record publication links", () => expect(
+  deskAccessAllowed("DELETE", "intelligence_entity_records")
+).toBe(false));
