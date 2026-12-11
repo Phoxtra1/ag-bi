@@ -10,8 +10,9 @@ The active product is a business information directory and intelligence marketpl
 - **Customer Dashboard:** customer profile, service requests, reports, purchases, payment verification and product entitlements.
 - **Info Services:** trade and supplier information, company/document/claim verification, and tailored business information requests.
 - **System Manager:** source and intelligence record management, verification and publication review, product catalog, requests, appointments, quotations, payments, customer access and audit history.
-- **Intelligence foundation:** sectors, subsectors, registered sources, structured records, evidence provenance, verification history and product catalog.
+- **Intelligence foundation:** sectors, subsectors, canonical business/entity profiles, source-backed evidence, relationship suggestions, immutable record versions, verification history and searchable structured records.
 - **Automated intelligence acquisition:** scheduled RSS, Atom and permitted JSON API connectors, source-specific collection rules, extraction, rule-based classification, per-source deduplication, job monitoring and retry/recovery. New material remains unverified until reviewed.
+- **Phase 3 processing:** business/entity identity profiles, evidence registers, human-reviewed AI relationship suggestions, automatic record version history, verification audit trails and full-text search indexing.
 
 ## Active architecture
 
@@ -41,7 +42,7 @@ The existing Paystack appointment/consultation flow is separate and must also re
 
 ## Administration security
 
-The `/admin` route is protected by the `ADMIN_ACCESS_CODE` Supabase Edge Function secret. The code is checked server-side on every administrative request. The admin desk also enforces its explicit table/method allowlist in `supabase/functions/_shared/admin-access-rules.ts`.
+The `/admin` System Manager is entered through the existing Amineva Suite Console administrator gateway; AG-BI does not add a second route-level access-code prompt. The admin desk retains its explicit table/method allowlist in `supabase/functions/_shared/admin-access-rules.ts`.
 
 ## Development
 
