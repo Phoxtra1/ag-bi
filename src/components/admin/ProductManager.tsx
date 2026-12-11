@@ -651,15 +651,20 @@ export default function ProductManager({
                   </select>
                 </label>
                 <label className="block text-sm">
-                  Entitlement duration (days)
+                  {form.pricing_method === "subscription" ? "Fallback access duration (days)" : "Entitlement duration (days)"}
                   <input
                     type="number"
                     min="1"
                     className="mt-1 h-10 w-full rounded border bg-background px-3"
                     value={form.access_duration_days}
                     onChange={(e) => setForm((p) => ({ ...p, access_duration_days: e.target.value }))}
-                    placeholder={form.pricing_method === "subscription" ? "90 (Quarterly)" : "Unlimited"}
+                    placeholder={form.pricing_method === "subscription" ? "Only used if Stripe period is unavailable" : "Unlimited"}
                   />
+                  {form.pricing_method === "subscription" && (
+                    <small className="mt-1 block text-muted-foreground">
+                      Normal subscription access follows Stripe's current paid billing period. This is only a fallback value.
+                    </small>
+                  )}
                 </label>
               </div>
 
