@@ -1,6 +1,15 @@
 -- Commercial marketplace: verified entity profiles, recurring product subscriptions,
 -- customer intelligence alerts, and a safe public directory surface.
 
+-- Keep this migration self-contained for installations where the earlier acquisition
+-- worker migration has not yet installed these scheduler/Vault dependencies.
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+create extension if not exists supabase_vault with schema vault;
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to postgres, service_role;
+
 -- 1) Richer commercial product packaging and real recurring billing intervals.
 alter table public.information_products
   add column if not exists subscription_interval text not null default 'month',
@@ -368,6 +377,11 @@ end;
 $$;
 
 revoke all on function private.invoke_marketplace_intelligence_alerts() from public, anon, authenticated;
+
+-- Make the scheduler declaration safe to re-run during a controlled recovery.
+select cron.unschedule(jobid)
+from cron.job
+where jobname = 'agbi-marketplace-intelligence-alerts';
 
 select cron.schedule(
   'agbi-marketplace-intelligence-alerts',
