@@ -643,7 +643,7 @@ export function InformationDirectory({
                 className="dir-search"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  setHasSearched(true);
+                  setHasSearched(Boolean(search.trim() || place.trim()));
                   document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
                 }}
               >
