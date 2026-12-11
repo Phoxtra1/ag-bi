@@ -16,4 +16,4 @@ jobs:
       - run: npm run build
       - uses: oven-sh/setup-bun@v2
       - name: Test acquisition parsing and admin permissions
-        run: bun test supabase/functions/_shared/intelligence-acquisition.test.ts supabase/functions/_shared/marketplace-alerts.test.ts supabase/functions/_shared/admin-access-rules.test.ts
+        run: bun test supabase/functions/_shared/intelligence-acquisition.test.ts supabase/functions/_shared/marketplace-alerts.test.ts supabase/functions/_shared/market-forecast.test.ts supabase/functions/_shared/admin-access-rules.test.ts

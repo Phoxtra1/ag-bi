@@ -102,6 +102,7 @@ export const adminApi = {
   update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"PATCH",table,query:filters,values}); },
   insert<T=any>(table:string,values:Record<string,unknown>|Record<string,unknown>[]):Promise<T[]>{ return desk("rest",{method:"POST",table,query:"select=*",values}); },
   async runAcquisition(){ return desk("run_acquisition"); },
+  async runMarketForecasts(horizon_months = 3){ return desk("run_market_forecasts", { horizon_months }); },
   async suggestEntityRelationships(entity_id:string){ return desk("run_entity_mapping",{entity_id}); },
   async confirmPayment(invoiceId:string,reference:string){ return desk("confirm_payment",{invoice_id:invoiceId,reference}); },
   async grantEntitlement(payload:{user_id:string;product_id:string;amount?:number;currency?:string;duration_days?:number;reference?:string}){ return desk("grant_entitlement",payload); },

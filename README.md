@@ -14,6 +14,8 @@ The active product is a business information directory and intelligence marketpl
 - **Automated intelligence acquisition:** scheduled RSS, Atom and permitted JSON API connectors, source-specific collection rules, extraction, rule-based classification, per-source deduplication, job monitoring and retry/recovery. New material remains unverified until reviewed.
 - **Phase 3 processing:** business/entity identity profiles, evidence registers, human-reviewed AI relationship suggestions, automatic record version history, verification audit trails and full-text search indexing.
 - **Commercial intelligence marketplace:** search-gated popular searches, public verified company/supplier profiles, confirmed buyer/seller intelligence, packaged datasets and reports, Stripe recurring subscriptions and customer-specific verified-intelligence alerts.
+- **Predictive market analytics:** source-evidenced monthly market indicators, minimum-history checks, transparent trend forecasts, error measures and human-reviewed publication.
+- **Scale and innovation model:** reusable sector/country data structures, institutional and enterprise access pathways, partner-led market expansion and measurable impact reporting.
 
 ## Active architecture
 
@@ -62,3 +64,6 @@ AG-BI is not a general-purpose conspiracy, classified-information or universal r
 Automated acquisition now has a repository implementation. See [Automated Intelligence Acquisition](docs/INTELLIGENCE_ACQUISITION.md) for connector rules, secret configuration, deployment and operations. Additional connectors and richer extraction can be added source by source as access terms are approved.
 
 See [Commercial Intelligence Marketplace](docs/COMMERCIAL_INTELLIGENCE_MARKETPLACE.md) for company profile publication rules, buyer/seller relationships, datasets/reports, recurring Stripe subscriptions, customer alerts and deployment configuration.
+
+
+See [Innovation and Startup Application](docs/INNOVATION_STARTUP_APPLICATION.md) for the technology architecture, differentiation, scaling strategy, institutional access model, measurable impact framework and a draft innovation-led startup application.

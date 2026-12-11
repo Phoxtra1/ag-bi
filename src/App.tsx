@@ -12,6 +12,7 @@ import {
   ResetPasswordPage,
 } from "@/components/platform/AuthPages";
 import { InformationDirectory } from "@/components/platform/InformationDirectory";
+import { MarketOutlookPage } from "@/pages/MarketOutlookPage";
 import { CustomerDashboard } from "@/components/platform/CustomerDashboard";
 import type { Notice } from "@/components/platform/types";
 
@@ -45,29 +46,22 @@ function AppShell() {
 
   useEffect(() => {
     let active = true;
-    // A public landing page must never wait for a third-party auth/session lookup.
-    // Keep protected routes behind session resolution, but release the shell if an
-    // auth provider or network request stalls.
-    const fallback = window.setTimeout(() => {
+    const bootstrapLimit = window.setTimeout(() => {
       if (active) setBoot(false);
-    }, 8000);
+    }, 4500);
 
     backend
       .user()
-      .then((currentUser) => {
-        if (active) setUser(currentUser);
-      })
-      .catch(() => {
-        if (active) setUser(null);
-      })
+      .then((nextUser) => { if (active) setUser(nextUser); })
+      .catch(() => { if (active) setUser(null); })
       .finally(() => {
-        window.clearTimeout(fallback);
+        window.clearTimeout(bootstrapLimit);
         if (active) setBoot(false);
       });
 
     return () => {
       active = false;
-      window.clearTimeout(fallback);
+      window.clearTimeout(bootstrapLimit);
     };
   }, []);
 
@@ -76,15 +70,13 @@ function AppShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  const requiresSessionResolution = [
-    "/directory",
-    "/platform",
-    "/dashboard",
-    "/workspace",
-    "/reports",
+  const path = location.pathname;
+  const requiresSessionBootstrap = [
+    "/directory", "/platform", "/dashboard", "/workspace", "/reports", "/admin",
   ].includes(path);
 
-  if (boot && requiresSessionResolution) {
+  // Public routes must render without waiting for a possibly stalled session refresh or SSO lookup.
+  if (boot && requiresSessionBootstrap) {
     return (
       <div className="boot-screen" role="status" aria-live="polite">
         <div className="brand-mark">
@@ -97,6 +89,7 @@ function AppShell() {
 
   const usesOwnLayout = [
     "/",
+    "/market-outlook",
     "/login",
     "/signup",
     "/verify-email",
@@ -116,6 +109,7 @@ function AppShell() {
 
       <Routes>
         <Route path="/" element={<HomePage user={user} />} />
+        <Route path="/market-outlook" element={<MarketOutlookPage />} />
 
         {/* Public authentication and account recovery pages */}
         <Route path="/login" element={<AuthPage mode="login" user={user} setUser={setUser} setNotice={showNotice} />} />

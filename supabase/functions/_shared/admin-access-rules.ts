@@ -29,6 +29,9 @@ const DESK_ACCESS: Record<string, string[]> = {
     "information_product_orders",
     "information_product_entitlements",
     "customer_notifications",
+    "market_metric_observations",
+    "market_metric_forecast_runs",
+    "market_metric_forecast_points",
   ],
   PATCH: [
     "infoservice_requests",
@@ -48,6 +51,7 @@ const DESK_ACCESS: Record<string, string[]> = {
     "intelligence_record_evidence",
     "information_products",
     "information_product_entitlements",
+    "market_metric_forecast_runs",
   ],
   POST: [
     "invoices",
@@ -66,6 +70,7 @@ const DESK_ACCESS: Record<string, string[]> = {
     "information_product_entitlements",
     "platform_audit_logs",
     "customer_notifications",
+    "market_metric_observations",
   ],
 };
 
