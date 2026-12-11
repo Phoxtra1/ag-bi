@@ -13,14 +13,14 @@ test("RSS items extract source metadata without verifying claims", () => {
 
 test("JSON API field maps and nested item paths are respected", () => {
   const items = parseJsonItems(
-    { data: { results: [{ headline: "Steel distributor profile", link: "https://example.org/a", record_id: "a1" }] } },
+    { data: { results: [{ headline: "Steel distributor profile", link: "https://example.org/a?api_key=do-not-store&utm_source=feed&item=1", record_id: "a1" }] } },
     {
       items_path: "data.results",
       fields: { title: "headline", url: "link", id: "record_id" },
     },
   );
   expect(items[0].title).toBe("Steel distributor profile");
-  expect(items[0].url).toBe("https://example.org/a");
+  expect(items[0].url).toBe("https://example.org/a?item=1");
   expect(items[0].externalId).toBe("a1");
 });
 
