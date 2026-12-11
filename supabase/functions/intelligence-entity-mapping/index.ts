@@ -100,8 +100,11 @@ ${JSON.stringify(approvedEvidence)}`;
 
     const suggestions = Array.isArray(parsed?.suggestions) ? parsed.suggestions : [];
     const valid = suggestions.filter((item: any) =>
-      item?.from_entity_id === entity_id &&
-      candidates.some((candidate) => candidate.id === item.to_entity_id) &&
+      ids.includes(item?.from_entity_id) &&
+      ids.includes(item?.to_entity_id) &&
+      item.from_entity_id !== item.to_entity_id &&
+      (item.from_entity_id === entity_id || item.to_entity_id === entity_id) &&
+      approvedEvidence.some((entry) => entry.entity_id === item.from_entity_id) &&
       approvedEvidence.some((entry) => entry.entity_id === item.to_entity_id) &&
       RELATION_TYPES.includes(item.relationship_type) &&
       allowedEvidenceIds.has(item.evidence_id) &&
