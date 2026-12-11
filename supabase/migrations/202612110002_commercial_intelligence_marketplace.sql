@@ -150,6 +150,9 @@ select
   relationship.confidence,
   relationship.created_at
 from public.intelligence_entity_relationships relationship
+join public.intelligence_record_evidence accepted_evidence
+  on accepted_evidence.id = relationship.evidence_id
+ and accepted_evidence.evidence_status = 'accepted'
 join public.published_intelligence_entity_directory buyer
   on buyer.id = relationship.from_entity_id
  and buyer.marketplace_role in ('buyer','buyer_seller')
@@ -176,6 +179,9 @@ select
   relationship.confidence,
   relationship.created_at
 from public.intelligence_entity_relationships relationship
+join public.intelligence_record_evidence accepted_evidence
+  on accepted_evidence.id = relationship.evidence_id
+ and accepted_evidence.evidence_status = 'accepted'
 join public.published_intelligence_entity_directory seller
   on seller.id = relationship.from_entity_id
  and seller.marketplace_role in ('seller','buyer_seller')
