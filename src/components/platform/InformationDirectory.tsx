@@ -401,6 +401,10 @@ export function InformationDirectory({
         navigate("/dashboard?tab=my-information&open=" + encodeURIComponent(productId));
         return;
       }
+      if (result?.already_subscribed) {
+        navigate("/dashboard?tab=subscriptions");
+        return;
+      }
       if (!result?.checkout_url) {
         throw new Error("Stripe checkout did not return a payment URL.");
       }
