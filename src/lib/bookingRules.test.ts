@@ -1,10 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createWeekdayRotation, isTemporaryPublicRoute, localDateKey, slotFitsDuration, takeRotatingWeekdays } from "./bookingRules";
-
-describe("private management routes", () => {
-  test("/admin requires an authenticated user", () => expect(isTemporaryPublicRoute("/admin")).toBe(false));
-  test("private workspace remains protected", () => expect(isTemporaryPublicRoute("/workspace")).toBe(false));
-});
+import { createWeekdayRotation, localDateKey, slotFitsDuration, takeRotatingWeekdays } from "./bookingRules";
 
 describe("automatic appointment availability", () => {
   const slot = { starts_at: "2026-12-01T09:00:00Z", ends_at: "2026-12-01T11:00:00Z", remaining: 1 };

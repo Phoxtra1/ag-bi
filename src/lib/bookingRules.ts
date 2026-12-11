@@ -36,10 +36,6 @@ export function takeRotatingWeekdays(
   return { weekdays: selected, rotation: order, nextIndex: cursor };
 }
 
-export function isTemporaryPublicRoute(pathname: string): boolean {
-  return false;
-}
-
 export function localDateKey(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

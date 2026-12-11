@@ -200,12 +200,6 @@ export default function AdminDashboard({ setNotice }: Props) {
   }, []);
 
   useEffect(() => {
-    try {
-      sessionStorage.removeItem("amineva-admin-desk-code");
-      sessionStorage.removeItem("amineva-system-manager-code");
-    } catch {
-      // Ignore storage access errors in restricted contexts
-    }
     void load();
   }, [load]);
 

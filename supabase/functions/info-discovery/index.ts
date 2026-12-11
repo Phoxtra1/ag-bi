@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3";
 import { acquireApprovedSources } from "../_shared/source-acquisition.ts";
 import { AiFeatureError, generateJsonText } from "../_shared/ai-json.ts";
 
@@ -49,6 +50,13 @@ MANDATORY SOURCE-ACCURACY RULES: The supplied records are live discovery leads f
 COMMERCIAL VALUE AND HONESTY: Customers pay for the research work product — synthesis, assessment, verification effort, source traceability, context, analysis and decision-useful presentation — not for access to public records or links that are freely available elsewhere. Never imply that a public source itself is exclusive. If only catalogue metadata was retrieved, describe it as a source lead and do not use it as proof for the underlying claim. If the source material needed to verify a claim was not actually accessed and examined, label the claim accordingly and state the evidence gap. A paid report must never imply that all claims have been independently verified merely because the report contains source links. Do not manufacture analysis to justify a higher price tier.
 `;
 
+
+const DiscoveryInputSchema = z.object({
+  action: z.enum(["discover", "unlock"]),
+  question: z.string().trim().min(2).max(6000).optional(),
+  mode: z.enum(["general", "sensitive"]).optional().default("general"),
+  run_id: z.string().uuid().optional(),
+});
 
 const discoverySchema = {
   type: "object",
@@ -110,7 +118,9 @@ Deno.serve(async (req) => {
   if (!admin) return json({ error: "Secure report storage is not configured." }, 503);
 
   try {
-    const input = await req.json();
+    const parsed = DiscoveryInputSchema.safeParse(await req.json());
+    if (!parsed.success) return json({ error: "Enter a valid discovery request." }, 400);
+    const input = parsed.data;
     if (input.action === "discover") {
       const question = String(input.question || "").trim();
       const discoveryMode = input.mode === "sensitive" ? "sensitive" : "general";
