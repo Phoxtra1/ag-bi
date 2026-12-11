@@ -268,7 +268,7 @@ returns integer
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $alert_fn$
 declare
   v_user_id uuid;
   v_alert_name text;
@@ -307,7 +307,7 @@ begin
   get diagnostics v_count = row_count;
   return v_count;
 end;
-$;
+$alert_fn$;
 
 revoke all on function public.deliver_customer_intelligence_alert(uuid, uuid[]) from public, anon, authenticated;
 grant execute on function public.deliver_customer_intelligence_alert(uuid, uuid[]) to service_role;
