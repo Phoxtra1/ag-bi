@@ -17,6 +17,11 @@ alter table public.information_products
   drop constraint if exists information_products_record_count_check,
   drop constraint if exists information_products_coverage_dates_check;
 
+grant select (
+  subscription_interval, subscription_interval_count, coverage_start_date, coverage_end_date,
+  record_count, refresh_frequency, methodology
+) on public.information_products to anon, authenticated;
+
 alter table public.information_products
   add constraint information_products_subscription_interval_check
     check (subscription_interval in ('week','month','year')),
@@ -62,7 +67,11 @@ create index if not exists information_product_subscriptions_product_idx
 
 alter table public.information_product_subscriptions enable row level security;
 revoke all on public.information_product_subscriptions from anon, authenticated;
-grant select on public.information_product_subscriptions to authenticated;
+grant select (
+  id, user_id, product_id, status, billing_interval, billing_interval_count,
+  current_period_start, current_period_end, cancel_at_period_end, canceled_at,
+  created_at, updated_at
+) on public.information_product_subscriptions to authenticated;
 grant all on public.information_product_subscriptions to service_role;
 
 drop policy if exists information_product_subscriptions_read_own on public.information_product_subscriptions;
