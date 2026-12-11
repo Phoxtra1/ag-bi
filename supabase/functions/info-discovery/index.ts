@@ -1,11 +1,9 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { acquireApprovedSources } from "../_shared/source-acquisition.ts";
+import { AiFeatureError, generateJsonText } from "../_shared/ai-json.ts";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const cors = { ...corsHeaders, "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -42,9 +40,7 @@ Return valid JSON only with this shape:
  "full_report":{"content":"Complete decision-useful document with the five pillars, findings, methodology, evidence assessment, source provenance, analysis, limitations and conclusion."},
  "recommendations":[
    {"name":"AgroClimate | Adesua | Inventra | SikaSem | DataLens","reason":"...","url":""}
- ],
- "price":number,
- "currency":"USD"
+ ]
 }
 Do NOT recommend Amineva Suite. It is the company's productivity workspace and is accessed separately from the Amineva Global homepage; it is not a recommendation within Info Discovery. You may recommend the following existing Amineva products only when the user's actual information need is materially related to what that product does: AgroClimate for agriculture, farming, crops, livestock, farm operations and agricultural climate/risk; Adesua for education, learning and career development/exploration; Inventra for inventory, stock and sales operations; SikaSem for mobile money, microfinance, savings, loans and financial operations; DataLens for IT support and web application maintenance. The AI must decide relevance from the complete meaning of the user's search, not from hardcoded keyword rules. Do not recommend a product just because a related word appears in an unrelated question. If none of these products genuinely addresses the need, return an empty recommendations array and simply complete the information report.
 Do not invent facts, citations, source URLs, or claim verification that was not performed. Clearly distinguish established information from uncertain or unavailable evidence.
@@ -53,6 +49,37 @@ MANDATORY SOURCE-ACCURACY RULES: The supplied records are live discovery leads f
 COMMERCIAL VALUE AND HONESTY: Customers pay for the research work product — synthesis, assessment, verification effort, source traceability, context, analysis and decision-useful presentation — not for access to public records or links that are freely available elsewhere. Never imply that a public source itself is exclusive. If only catalogue metadata was retrieved, describe it as a source lead and do not use it as proof for the underlying claim. If the source material needed to verify a claim was not actually accessed and examined, label the claim accordingly and state the evidence gap. A paid report must never imply that all claims have been independently verified merely because the report contains source links. Do not manufacture analysis to justify a higher price tier.
 `;
 
+
+const discoverySchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "summary", "overview", "pricing_tier", "full_report", "recommendations"],
+  properties: {
+    title: { type: "string" },
+    summary: { type: "string" },
+    overview: { type: "string" },
+    pricing_tier: { type: "string", enum: ["Quick Discovery", "Insight Report", "Deep Research", "Sensitive Info"] },
+    full_report: {
+      type: "object",
+      additionalProperties: false,
+      required: ["content"],
+      properties: { content: { type: "string" } },
+    },
+    recommendations: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "reason", "url"],
+        properties: {
+          name: { type: "string", enum: ["AgroClimate", "Adesua", "Inventra", "SikaSem", "DataLens"] },
+          reason: { type: "string" },
+          url: { type: "string" },
+        },
+      },
+    },
+  },
+};
 
 const SENSITIVE_INFO_PROMPT = `
 SPECIAL MODE: SENSITIVE INFO.
@@ -80,8 +107,6 @@ Deno.serve(async (req) => {
 
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const admin = serviceRoleKey ? createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
-  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-  if (!lovableKey) return json({ error: "Lovable AI is not connected to this Cloud project yet." }, 503);
   if (!admin) return json({ error: "Secure report storage is not configured." }, 503);
 
   try {
@@ -97,24 +122,16 @@ Deno.serve(async (req) => {
         sources: acquisition.sources.map((source, index) => ({ ...source, reference_id: `LOC-${index + 1}` })),
         source_status: acquisition.source_status,
       });
-      const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${lovableKey}` },
-        body: JSON.stringify({
-          model: "google/gemini-2.5-flash",
-          temperature: 0.2,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: discoveryMode === "sensitive" ? SYSTEM_PROMPT + "\n\n" + SENSITIVE_INFO_PROMPT : SYSTEM_PROMPT },
-            { role: "user", content: "USER QUESTION:\n" + question + "\n\nAPPROVED SOURCE ACQUISITION RESULTS (metadata only):\n" + sourcePack + "\n\nFollow the mandatory source-accuracy rules. Do not claim to have read full records when only metadata is supplied." }
-          ]
-        }),
+      const raw = await generateJsonText({
+        instructions: discoveryMode === "sensitive" ? SYSTEM_PROMPT + "\n\n" + SENSITIVE_INFO_PROMPT : SYSTEM_PROMPT,
+        input: "USER QUESTION:\n" + question + "\n\nAPPROVED SOURCE ACQUISITION RESULTS (metadata only):\n" + sourcePack + "\n\nFollow the mandatory source-accuracy rules. Do not claim to have read full records when only metadata is supplied. Return JSON only.",
+        schemaName: "information_discovery_report",
+        schema: discoverySchema,
+        runId: crypto.randomUUID(),
+        feature: "info_discovery",
       });
-      const aiData = await aiResponse.json().catch(() => ({}));
-      if (!aiResponse.ok) return json({ error: aiData.error?.message || "Lovable AI could not complete this discovery." }, aiResponse.status === 429 || aiResponse.status === 402 ? aiResponse.status : 502);
-      const raw = aiData.choices?.[0]?.message?.content;
       let generated: any;
-      try { generated = typeof raw === "string" ? JSON.parse(raw) : raw; }
+      try { generated = JSON.parse(raw); }
       catch { return json({ error: "The AI returned an unreadable report. Please try again." }, 502); }
       if (!generated || !generated.full_report) return json({ error: "The AI did not return a complete document. Please try again." }, 502);
 
@@ -181,6 +198,7 @@ Deno.serve(async (req) => {
     }
     return json({ error: "Unsupported discovery action." }, 400);
   } catch (error) {
+    if (error instanceof AiFeatureError) return json({ error: error.message }, error.status);
     return json({ error: error instanceof Error ? error.message : "Unexpected discovery error." }, 500);
   }
 });

@@ -392,7 +392,7 @@ export function CustomerDashboard({
         return;
       }
       if (!res?.checkout_url) throw new Error("Stripe checkout URL was not returned.");
-      location.assign(res.checkout_url);
+      window.location.assign(res.checkout_url);
     } catch (e: any) {
       setNotice({ kind: "error", text: e.message || "Could not start invoice payment." });
     } finally {

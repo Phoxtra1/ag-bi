@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Compass, Download, ShieldCheck } from "lucide-react";
+import { isInstalledEnvironment } from "@/lib/installPrompt";
 
 export function Brand({ to = "/" }: { to?: string }) {
   return (
@@ -41,23 +42,68 @@ export function PlatformFooter() {
   );
 }
 
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+};
+
+function appIsInstalled() {
+  return isInstalledEnvironment({
+    standalone: window.matchMedia("(display-mode: standalone)").matches,
+    windowControlsOverlay: window.matchMedia("(display-mode: window-controls-overlay)").matches,
+    iosStandalone: (window.navigator as Navigator & { standalone?: boolean }).standalone === true,
+  });
+}
+
 export function HomePage({ user }: { user: any }) {
   const startTo = user ? "/directory" : "/login";
-  const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(appIsInstalled);
 
   useEffect(() => {
-    const handler = (e: any) => {
-      e.preventDefault();
-      setInstallPrompt(e);
+    if (appIsInstalled()) {
+      setInstalled(true);
+      return;
+    }
+
+    const displayMode = window.matchMedia("(display-mode: standalone)");
+    const handleDisplayModeChange = () => {
+      if (appIsInstalled()) {
+        setInstalled(true);
+        setInstallPrompt(null);
+      }
     };
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
+    const handleInstallPrompt = (event: Event) => {
+      if (appIsInstalled()) return;
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+    const handleInstalled = () => {
+      setInstalled(true);
+      setInstallPrompt(null);
+    };
+
+    window.addEventListener("beforeinstallprompt", handleInstallPrompt);
+    window.addEventListener("appinstalled", handleInstalled);
+    displayMode.addEventListener("change", handleDisplayModeChange);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
+      window.removeEventListener("appinstalled", handleInstalled);
+      displayMode.removeEventListener("change", handleDisplayModeChange);
+    };
   }, []);
 
   async function installApp() {
-    if (!installPrompt) return;
-    await installPrompt.prompt();
+    if (!installPrompt || installed) return;
+    const promptEvent = installPrompt;
     setInstallPrompt(null);
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice.outcome === "accepted") setInstalled(true);
+    } catch {
+      // The browser can withdraw its install prompt; keep the homepage usable.
+    }
   }
 
   return (
@@ -133,7 +179,7 @@ export function HomePage({ user }: { user: any }) {
             >
               Get Started <ArrowRight size={15} />
             </Link>
-            {installPrompt && (
+            {!installed && installPrompt && (
               <button
                 type="button"
                 onClick={() => void installApp()}

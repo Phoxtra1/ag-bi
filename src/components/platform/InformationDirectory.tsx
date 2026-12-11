@@ -305,7 +305,7 @@ export function InformationDirectory({
       if (!result?.checkout_url) {
         throw new Error("Stripe checkout did not return a payment URL.");
       }
-      location.assign(result.checkout_url);
+      window.location.assign(result.checkout_url);
     } catch (e: any) {
       setNotice({ kind: "error", text: e.message || "Could not initiate Stripe Checkout." });
     } finally {

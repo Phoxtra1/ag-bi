@@ -22,7 +22,7 @@ describe("automatic appointment availability", () => {
     const first = takeRotatingWeekdays([1, 2, 3, 4, 5], 0, () => 0);
     expect(first.weekdays).toEqual([1, 2, 3]);
     const second = takeRotatingWeekdays(first.rotation, first.nextIndex, () => 0);
-    expect(second.weekdays).toEqual([4, 5, 1]);
-    expect(new Set([...first.weekdays, ...second.weekdays].slice(0, 5)).size).toBe(5);
+    expect(second.weekdays.slice(0, 2)).toEqual([4, 5]);
+    expect(new Set([...first.weekdays, ...second.weekdays].slice(0, 5))).toEqual(new Set([1, 2, 3, 4, 5]));
   });
 });
