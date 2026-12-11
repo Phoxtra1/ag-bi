@@ -26,6 +26,20 @@ type Evidence = {
   claim_text: string; evidence_url?: string | null; source_reference?: string | null;
   stance: string; evidence_status: string; captured_at: string;
 };
+type EntityRecordLink = {
+  entity_id: string;
+  record_id: string;
+  link_type: string;
+  link_status: "suggested" | "under_review" | "confirmed" | "rejected";
+  confidence?: number | null;
+  evidence_id?: string | null;
+  intelligence_records?: {
+    id: string;
+    title: string;
+    verification_status: string;
+    publication_status: string;
+  } | null;
+};
 
 const human = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -35,6 +49,7 @@ export default function EntityIntelligenceManager({ setNotice }: {
   const [entities, setEntities] = useState<Entity[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [evidence, setEvidence] = useState<Evidence[]>([]);
+  const [recordLinks, setRecordLinks] = useState<EntityRecordLink[]>([]);
   const [sources, setSources] = useState<any[]>([]);
   const [records, setRecords] = useState<any[]>([]);
   const [sectors, setSectors] = useState<any[]>([]);
@@ -54,15 +69,17 @@ export default function EntityIntelligenceManager({ setNotice }: {
   });
 
   const load = useCallback(async () => {
-    const [e, r, v, s, sec, rec] = await Promise.all([
+    const [e, r, v, s, sec, rec, links] = await Promise.all([
       adminApi.table<Entity>("intelligence_entities", "select=*&order=display_name.asc&limit=1000"),
       adminApi.table<Relationship>("intelligence_entity_relationships", "select=*&order=created_at.desc&limit=500").catch(() => []),
       adminApi.table<Evidence>("intelligence_record_evidence", "select=*&order=captured_at.desc&limit=500").catch(() => []),
       adminApi.table<any>("intelligence_sources", "select=id,name,access_status,is_active&order=name.asc").catch(() => []),
       adminApi.table<any>("intelligence_sectors", "select=id,name&is_active=eq.true&order=name.asc").catch(() => []),
-      adminApi.table<any>("intelligence_records", "select=id,title&order=title.asc&limit=1000").catch(() => []),
+      adminApi.table<any>("intelligence_records", "select=id,title,verification_status,publication_status&order=title.asc&limit=1000").catch(() => []),
+      adminApi.table<EntityRecordLink>("intelligence_entity_records", "select=*,intelligence_records(id,title,verification_status,publication_status)&order=created_at.desc&limit=1000").catch(() => []),
     ]);
     setEntities(e || []); setRelationships(r || []); setEvidence(v || []);
+    setRecordLinks(links || []);
     setSources(s || []); setSectors(sec || []); setRecords(rec || []);
     setSelectedId((current) => current || e?.[0]?.id || "");
   }, []);
@@ -79,6 +96,7 @@ export default function EntityIntelligenceManager({ setNotice }: {
 
   const selected = entities.find((entity) => entity.id === selectedId) || null;
   const selectedEvidence = evidence.filter((item) => item.entity_id === selectedId);
+  const selectedRecordLinks = recordLinks.filter((item) => item.entity_id === selectedId);
   useEffect(() => {
     if (!selected) return;
     setProfileDraft({
@@ -150,11 +168,22 @@ export default function EntityIntelligenceManager({ setNotice }: {
     }
     setBusy(true);
     try {
-      await adminApi.insert("intelligence_record_evidence", {
+      const [createdEvidence] = await adminApi.insert<Evidence>("intelligence_record_evidence", {
         entity_id: selected.id, record_id: evidenceForm.record_id || null, source_id: evidenceForm.source_id,
         claim_text: evidenceForm.claim_text.trim(), evidence_url: evidenceForm.evidence_url.trim() || null,
         source_reference: evidenceForm.source_reference.trim() || null, stance: evidenceForm.stance,
       });
+      if (evidenceForm.record_id && createdEvidence && !recordLinks.some((link) =>
+        link.entity_id === selected.id && link.record_id === evidenceForm.record_id && link.link_type === "describes"
+      )) {
+        await adminApi.insert("intelligence_entity_records", {
+          entity_id: selected.id,
+          record_id: evidenceForm.record_id,
+          link_type: "describes",
+          link_status: "suggested",
+          evidence_id: createdEvidence.id,
+        });
+      }
       setEvidenceForm({ claim_text: "", evidence_url: "", source_reference: "", stance: "supports", source_id: "", record_id: "" });
       await load();
       setNotice({ kind: "success", text: "Evidence linked to entity. It remains unreviewed until assessed." });
@@ -184,6 +213,35 @@ export default function EntityIntelligenceManager({ setNotice }: {
       setNotice({ kind: "success", text: status === "confirmed" ? "Relationship confirmed." : "Relationship suggestion rejected." });
     } catch (error: any) { setNotice({ kind: "error", text: error.message || "Relationship review failed." }); }
     finally { setBusy(false); }
+  }
+
+  async function reviewRecordLink(item: EntityRecordLink, status: "confirmed" | "rejected") {
+    const linkedEvidence = item.evidence_id ? evidence.find((entry) => entry.id === item.evidence_id) : null;
+    const linkedRecord = item.intelligence_records || records.find((record) => record.id === item.record_id);
+    if (status === "confirmed") {
+      if (!linkedRecord || linkedRecord.verification_status !== "verified" || linkedRecord.publication_status !== "published") {
+        setNotice({ kind: "error", text: "A public company profile can only be linked to a verified and published Central Intelligence Database record." });
+        return;
+      }
+      if (!linkedEvidence || linkedEvidence.evidence_status !== "accepted") {
+        setNotice({ kind: "error", text: "Accept the source-backed evidence before confirming this profile-to-record link." });
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      await adminApi.update(
+        "intelligence_entity_records",
+        "entity_id=eq." + item.entity_id + "&record_id=eq." + item.record_id + "&link_type=eq." + encodeURIComponent(item.link_type),
+        { link_status: status, evidence_id: item.evidence_id || null, confidence: status === "confirmed" ? 1 : null },
+      );
+      await load();
+      setNotice({ kind: "success", text: status === "confirmed" ? "Company profile link confirmed for public-directory eligibility." : "Company profile link rejected." });
+    } catch (error: any) {
+      setNotice({ kind: "error", text: error.message || "Company profile link review failed." });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function reviewEvidence(item: Evidence, status: "accepted" | "rejected") {
@@ -249,6 +307,41 @@ export default function EntityIntelligenceManager({ setNotice }: {
                   <label className="text-sm sm:col-span-2">Products / services (comma-separated)<input className="mt-1 h-9 w-full rounded border bg-background px-3" value={profileDraft.product_categories_text} onChange={(e) => setProfileDraft(p => ({...p,product_categories_text:e.target.value}))} /></label>
                   <div><Button size="sm" type="submit" disabled={busy}>Save marketplace profile</Button></div>
                 </form>
+              </section>
+              <section className="space-y-2">
+                <h4 className="font-medium">Central record links ({selectedRecordLinks.length})</h4>
+                <p className="text-xs text-muted-foreground">Confirm a link only after its evidence is accepted and the target record is verified and published. Only confirmed links make a business profile eligible for public directory display.</p>
+                {selectedRecordLinks.map((link) => {
+                  const linkedRecord = link.intelligence_records || records.find((record) => record.id === link.record_id);
+                  const linkedEvidence = link.evidence_id ? evidence.find((entry) => entry.id === link.evidence_id) : null;
+                  const eligible = linkedRecord?.verification_status === "verified" && linkedRecord?.publication_status === "published" && linkedEvidence?.evidence_status === "accepted";
+                  return (
+                    <div key={link.entity_id + ":" + link.record_id + ":" + link.link_type} className="rounded border p-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <b>{linkedRecord?.title || "Central intelligence record"}</b>
+                          <p className="text-xs text-muted-foreground">
+                            {human(link.link_type)} · {human(linkedRecord?.verification_status || "unknown")} · {human(linkedRecord?.publication_status || "unknown")}
+                            {linkedEvidence ? " · Evidence: " + human(linkedEvidence.evidence_status) : " · No linked evidence"}
+                          </p>
+                        </div>
+                        <Badge variant="outline">{human(link.link_status)}</Badge>
+                      </div>
+                      {link.link_status === "suggested" || link.link_status === "under_review" ? (
+                        <div className="mt-2 flex gap-2">
+                          <Button size="sm" variant="outline" disabled={busy || !eligible} onClick={() => void reviewRecordLink(link, "confirmed")}>
+                            <ShieldCheck className="mr-1 h-3 w-3"/>Confirm public link
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => void reviewRecordLink(link, "rejected")}>
+                            <XCircle className="mr-1 h-3 w-3"/>Reject
+                          </Button>
+                        </div>
+                      ) : null}
+                      {!eligible && link.link_status !== "confirmed" && <p className="mt-1 text-xs text-muted-foreground">Confirmation is disabled until the linked evidence is accepted and the central record is verified and published.</p>}
+                    </div>
+                  );
+                })}
+                {!selectedRecordLinks.length && <p className="text-sm text-muted-foreground">No Central Intelligence Database records are linked yet. Add a source-backed evidence entry and select its central record to create a suggested link.</p>}
               </section>
               <section className="space-y-2"><h4 className="font-medium">Evidence register ({selectedEvidence.length})</h4>
                 <form onSubmit={addEvidence} className="grid gap-2 rounded-lg border p-3">
