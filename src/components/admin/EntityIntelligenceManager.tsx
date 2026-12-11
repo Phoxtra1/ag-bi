@@ -101,13 +101,14 @@ export default function EntityIntelligenceManager({ setNotice }: {
       if (form.marketplace_visibility && (!["business","organization"].includes(form.entity_type) || form.marketplace_role === "none")) {
         throw new Error("Only business or organization entities with a buyer, seller or company role can be published in the marketplace.");
       }
+      const { product_categories_text, ...entityFields } = form;
       const [created] = await adminApi.insert<Entity>("intelligence_entities", {
-        ...form, display_name: form.display_name.trim(), normalized_name: normalized,
+        ...entityFields, display_name: form.display_name.trim(), normalized_name: normalized,
         registration_number: form.registration_number.trim() || null,
         website_url: form.website_url.trim() || null, region: form.region.trim() || null,
         city: form.city.trim() || null, sector_id: form.sector_id || null, source_id: form.source_id || null,
         public_summary: form.public_summary.trim() || null,
-        product_categories: form.product_categories_text.split(",").map((value) => value.trim()).filter(Boolean),
+        product_categories: product_categories_text.split(",").map((value) => value.trim()).filter(Boolean),
       });
       setSelectedId(created.id);
       setForm({ entity_type: "business", display_name: "", registration_number: "", website_url: "", sector_id: "", country: "Ghana", region: "", city: "", source_id: "", marketplace_role: "none", marketplace_visibility: false, public_summary: "", product_categories_text: "" });
