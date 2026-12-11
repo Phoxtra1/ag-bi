@@ -62,19 +62,27 @@ async function request(path:string,init:RequestInit={},useSession=true) {
   if(!response.ok) throw new Error(body?.msg||body?.message||body?.error_description||body?.error||`Request failed (${response.status})`);
   return body;
 }
-/** System Manager API. Open access during inspection; no access-code lock is sent. */
+const ADMIN_CODE_STORAGE_KEY = "amineva-system-manager-access-code";
+
+/** System Manager requests always carry the operator access code. */
 async function desk<T=any>(action:string,payload:Record<string,unknown>={}):Promise<T>{
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),20000);
   try {
-    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload}),signal:controller.signal},false);
+    const accessCode = sessionStorage.getItem(ADMIN_CODE_STORAGE_KEY);
+    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload,access_code:accessCode}),signal:controller.signal},false);
   } catch(error:any) {
     if(controller.signal.aborted) throw new Error("System Manager connection timed out. Check the deployed admin-desk function and network connection.");
     throw error;
   } finally { window.clearTimeout(timeout); }
 }
 export const adminApi = {
-  async authorize(){ return desk<{ok:boolean;mode:string;user_id?:string|null}>("authorize"); },
+  async authorize(accessCode:string){
+    const result = await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action:"authorize",access_code:accessCode})},false);
+    if(result?.ok) sessionStorage.setItem(ADMIN_CODE_STORAGE_KEY,accessCode);
+    return result as {ok:boolean};
+  },
+  clearAccessCode(){ sessionStorage.removeItem(ADMIN_CODE_STORAGE_KEY); },
   table<T=any>(table:string,query="select=*"):Promise<T[]>{ return desk("rest",{method:"GET",table,query}); },
   update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"PATCH",table,query:filters,values}); },
   insert<T=any>(table:string,values:Record<string,unknown>|Record<string,unknown>[]):Promise<T[]>{ return desk("rest",{method:"POST",table,query:"select=*",values}); },
