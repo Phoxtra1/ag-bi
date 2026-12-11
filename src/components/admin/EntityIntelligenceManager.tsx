@@ -10,6 +10,10 @@ type Entity = {
   registration_number?: string | null; website_url?: string | null; sector_id?: string | null;
   country?: string | null; region?: string | null; city?: string | null;
   entity_status: string; source_id?: string | null; confidence?: number | null;
+  marketplace_role?: string;
+  marketplace_visibility?: boolean;
+  public_summary?: string | null;
+  product_categories?: string[];
 };
 type Relationship = {
   id: string; from_entity_id: string; to_entity_id: string; relationship_type: string;
@@ -40,6 +44,10 @@ export default function EntityIntelligenceManager({ setNotice }: {
   const [form, setForm] = useState({
     entity_type: "business", display_name: "", registration_number: "", website_url: "",
     sector_id: "", country: "Ghana", region: "", city: "", source_id: "",
+    marketplace_role: "none", marketplace_visibility: false, public_summary: "", product_categories_text: "",
+  });
+  const [profileDraft, setProfileDraft] = useState({
+    marketplace_role: "none", marketplace_visibility: false, public_summary: "", product_categories_text: "",
   });
   const [evidenceForm, setEvidenceForm] = useState({
     claim_text: "", evidence_url: "", source_reference: "", stance: "supports", source_id: "", record_id: "",
@@ -71,6 +79,15 @@ export default function EntityIntelligenceManager({ setNotice }: {
 
   const selected = entities.find((entity) => entity.id === selectedId) || null;
   const selectedEvidence = evidence.filter((item) => item.entity_id === selectedId);
+  useEffect(() => {
+    if (!selected) return;
+    setProfileDraft({
+      marketplace_role: selected.marketplace_role || "none",
+      marketplace_visibility: Boolean(selected.marketplace_visibility),
+      public_summary: selected.public_summary || "",
+      product_categories_text: (selected.product_categories || []).join(", "),
+    });
+  }, [selected?.id, selected?.marketplace_role, selected?.marketplace_visibility, selected?.public_summary, selected?.product_categories]);
   const selectedRelationships = relationships.filter((item) =>
     item.from_entity_id === selectedId || item.to_entity_id === selectedId,
   );
@@ -81,18 +98,47 @@ export default function EntityIntelligenceManager({ setNotice }: {
     setBusy(true);
     try {
       const normalized = form.display_name.trim().normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+      if (form.marketplace_visibility && (!["business","organization"].includes(form.entity_type) || form.marketplace_role === "none")) {
+        throw new Error("Only business or organization entities with a buyer, seller or company role can be published in the marketplace.");
+      }
       const [created] = await adminApi.insert<Entity>("intelligence_entities", {
         ...form, display_name: form.display_name.trim(), normalized_name: normalized,
         registration_number: form.registration_number.trim() || null,
         website_url: form.website_url.trim() || null, region: form.region.trim() || null,
         city: form.city.trim() || null, sector_id: form.sector_id || null, source_id: form.source_id || null,
+        public_summary: form.public_summary.trim() || null,
+        product_categories: form.product_categories_text.split(",").map((value) => value.trim()).filter(Boolean),
       });
       setSelectedId(created.id);
-      setForm({ entity_type: "business", display_name: "", registration_number: "", website_url: "", sector_id: "", country: "Ghana", region: "", city: "", source_id: "" });
+      setForm({ entity_type: "business", display_name: "", registration_number: "", website_url: "", sector_id: "", country: "Ghana", region: "", city: "", source_id: "", marketplace_role: "none", marketplace_visibility: false, public_summary: "", product_categories_text: "" });
       await load();
       setNotice({ kind: "success", text: "Business/entity profile created." });
     } catch (error: any) { setNotice({ kind: "error", text: error.message || "Entity could not be saved." }); }
     finally { setBusy(false); }
+  }
+
+  async function saveMarketplaceProfile(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selected) return;
+    if (profileDraft.marketplace_visibility && (!["business","organization"].includes(selected.entity_type) || profileDraft.marketplace_role === "none")) {
+      setNotice({ kind: "error", text: "Only business or organization entities with a buyer, seller or company role can be published." });
+      return;
+    }
+    setBusy(true);
+    try {
+      await adminApi.update("intelligence_entities", "id=eq." + selected.id, {
+        marketplace_role: profileDraft.marketplace_role,
+        marketplace_visibility: profileDraft.marketplace_visibility,
+        public_summary: profileDraft.public_summary.trim() || null,
+        product_categories: profileDraft.product_categories_text.split(",").map((value) => value.trim()).filter(Boolean),
+      });
+      await load();
+      setNotice({ kind: "success", text: profileDraft.marketplace_visibility ? "Marketplace profile settings saved. The public profile appears only when linked verified records are published." : "Marketplace profile hidden from the public directory." });
+    } catch (error: any) {
+      setNotice({ kind: "error", text: error.message || "Marketplace profile could not be saved." });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function addEvidence(event: React.FormEvent) {
@@ -182,6 +228,10 @@ export default function EntityIntelligenceManager({ setNotice }: {
               <label className="text-sm">Country<input className="mt-1 h-9 w-full rounded border bg-background px-3" value={form.country} onChange={(e) => setForm(p => ({...p,country:e.target.value}))} /></label>
               <label className="text-sm">Region<input className="mt-1 h-9 w-full rounded border bg-background px-3" value={form.region} onChange={(e) => setForm(p => ({...p,region:e.target.value}))} /></label>
               <label className="text-sm">City<input className="mt-1 h-9 w-full rounded border bg-background px-3" value={form.city} onChange={(e) => setForm(p => ({...p,city:e.target.value}))} /></label>
+              <label className="text-sm">Marketplace role<select className="mt-1 h-9 w-full rounded border bg-background px-2" value={form.marketplace_role} onChange={(e) => setForm(p => ({...p,marketplace_role:e.target.value}))}><option value="none">Not published</option><option value="company">Company profile</option><option value="buyer">Buyer</option><option value="seller">Seller / Supplier</option><option value="buyer_seller">Buyer &amp; Seller</option></select></label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.marketplace_visibility} onChange={(e) => setForm(p => ({...p,marketplace_visibility:e.target.checked}))} />Allow public marketplace profile</label>
+              <label className="text-sm sm:col-span-2">Public profile summary<textarea rows={2} className="mt-1 w-full rounded border bg-background p-2" value={form.public_summary} onChange={(e) => setForm(p => ({...p,public_summary:e.target.value}))} /></label>
+              <label className="text-sm sm:col-span-2">Products / services (comma-separated)<input className="mt-1 h-9 w-full rounded border bg-background px-3" value={form.product_categories_text} onChange={(e) => setForm(p => ({...p,product_categories_text:e.target.value}))} placeholder="e.g. Frozen chicken, cold storage, logistics" /></label>
               <div className="flex items-end"><Button type="submit" disabled={busy || !form.display_name.trim()}><Plus className="mr-2 h-4 w-4" />Save entity</Button></div>
             </form></CardContent>
           </Card>
@@ -189,6 +239,16 @@ export default function EntityIntelligenceManager({ setNotice }: {
           {selected && <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><div><CardTitle>{selected.display_name}</CardTitle><CardDescription>{human(selected.entity_type)} · {[selected.city, selected.region, selected.country].filter(Boolean).join(", ")}</CardDescription></div><Button disabled={busy} onClick={() => void runMapping()}><Network className="mr-2 h-4 w-4" />Suggest relationships</Button></div></CardHeader>
             <CardContent className="space-y-5">
               <div className="grid gap-2 sm:grid-cols-3 text-sm"><div><span className="text-muted-foreground">Registration</span><p>{selected.registration_number || "Not recorded"}</p></div><div><span className="text-muted-foreground">Website</span><p>{selected.website_url || "Not recorded"}</p></div><div><span className="text-muted-foreground">Status</span><p>{human(selected.entity_status)}</p></div></div>
+              <section className="space-y-3 rounded-lg border p-3">
+                <div><h4 className="font-medium">Public marketplace profile</h4><p className="text-xs text-muted-foreground">Only publish business/organization profiles with a verified, published Central Intelligence Database record linked to this entity.</p></div>
+                <form onSubmit={saveMarketplaceProfile} className="grid gap-2 sm:grid-cols-2">
+                  <label className="text-sm">Marketplace role<select className="mt-1 h-9 w-full rounded border bg-background px-2" value={profileDraft.marketplace_role} onChange={(e) => setProfileDraft(p => ({...p,marketplace_role:e.target.value}))}><option value="none">Not published</option><option value="company">Company profile</option><option value="buyer">Buyer</option><option value="seller">Seller / Supplier</option><option value="buyer_seller">Buyer &amp; Seller</option></select></label>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={profileDraft.marketplace_visibility} onChange={(e) => setProfileDraft(p => ({...p,marketplace_visibility:e.target.checked}))} />Visible in Information Directory</label>
+                  <label className="text-sm sm:col-span-2">Public summary<textarea rows={2} className="mt-1 w-full rounded border bg-background p-2" value={profileDraft.public_summary} onChange={(e) => setProfileDraft(p => ({...p,public_summary:e.target.value}))} /></label>
+                  <label className="text-sm sm:col-span-2">Products / services (comma-separated)<input className="mt-1 h-9 w-full rounded border bg-background px-3" value={profileDraft.product_categories_text} onChange={(e) => setProfileDraft(p => ({...p,product_categories_text:e.target.value}))} /></label>
+                  <div><Button size="sm" type="submit" disabled={busy}>Save marketplace profile</Button></div>
+                </form>
+              </section>
               <section className="space-y-2"><h4 className="font-medium">Evidence register ({selectedEvidence.length})</h4>
                 <form onSubmit={addEvidence} className="grid gap-2 rounded-lg border p-3">
                   <input required className="h-9 rounded border bg-background px-3 text-sm" placeholder="Claim supported or contradicted by this evidence" value={evidenceForm.claim_text} onChange={e => setEvidenceForm(p=>({...p,claim_text:e.target.value}))} />
