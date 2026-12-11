@@ -5,6 +5,30 @@ export type Session = { access_token: string; refresh_token: string; expires_in?
 const BASE = String(import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 const KEY = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "");
 const STORAGE_KEY = "amineva-info-solutions-session";
+let suiteSessionToken: string | null = null;
+let suiteSessionResolver: (() => void) | null = null;
+
+function receiveSuiteSessionToken(token: unknown) {
+  if (typeof token !== "string" || token.length < 10 || token.length > 4096) return;
+  suiteSessionToken = token;
+  suiteSessionResolver?.();
+  suiteSessionResolver = null;
+}
+
+async function waitForSuiteSession(timeoutMs = 1800): Promise<void> {
+  if (suiteSessionToken) return;
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      suiteSessionResolver = null;
+      resolve();
+    };
+    suiteSessionResolver = finish;
+    window.setTimeout(finish, timeoutMs);
+  });
+}
 
 function configured() {
   if (!BASE || !KEY) throw new Error("The platform backend is not configured yet. Add the Supabase URL and anon key in the deployment environment.");
@@ -67,7 +91,7 @@ async function desk<T=any>(action:string,payload:Record<string,unknown>={}):Prom
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),20000);
   try {
-    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload}),signal:controller.signal},false);
+    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload,suite_token:suiteSessionToken}),signal:controller.signal},false);
   } catch(error:any) {
     if(controller.signal.aborted) throw new Error("System Manager connection timed out. Check the deployed admin-desk function and network connection.");
     throw error;
@@ -85,6 +109,8 @@ export const adminApi = {
   send(payload:Record<string,unknown>){ return desk("send_message",payload); },
 };
 export const backend = {
+  acceptSuiteSessionToken: receiveSuiteSessionToken,
+  waitForSuiteSession,
   configured: () => Boolean(BASE && KEY),
   async signUp(email:string,password:string,fullName:string) {
     const redirect = encodeURIComponent(location.origin + "/verify-email");
