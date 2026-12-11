@@ -20,6 +20,7 @@ function stripeTimestamp(value: unknown): string | null {
 }
 
 async function retrieveStripeSubscription(subscriptionId: string, stripeSecret: string) {
+  if (!stripeSecret) throw new Error("STRIPE_SECRET_KEY is not configured for recurring subscription verification.");
   const response = await fetch("https://api.stripe.com/v1/subscriptions/" + encodeURIComponent(subscriptionId), {
     headers: { Authorization: "Bearer " + stripeSecret },
   });
@@ -32,7 +33,6 @@ async function retrieveStripeSubscription(subscriptionId: string, stripeSecret: 
 
 async function syncInformationProductSubscription(
   admin: any,
-  stripeSecret: string,
   subscription: any,
   forcedStatus?: string,
 ) {
@@ -237,7 +237,7 @@ Deno.serve(async (req) => {
       if (isRecurring) {
         if (!subscriptionId) return new Response("Stripe checkout completed without a subscription ID", { status: 400 });
         const subscription = await retrieveStripeSubscription(subscriptionId, stripeApiSecret);
-        const synced = await syncInformationProductSubscription(admin, secret, subscription);
+        const synced = await syncInformationProductSubscription(admin, subscription);
         if (!["active","trialing"].includes(synced.status)) {
           return new Response("Initial subscription payment was recorded; awaiting Stripe subscription activation.");
         }
@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
     if (["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type)) {
       const subscription = event.data?.object;
       const forcedStatus = event.type === "customer.subscription.deleted" ? "canceled" : undefined;
-      await syncInformationProductSubscription(admin, secret, subscription, forcedStatus);
+      await syncInformationProductSubscription(admin, subscription, forcedStatus);
       return new Response("Stripe subscription lifecycle recorded.");
     }
 
