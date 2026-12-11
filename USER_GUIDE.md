@@ -54,11 +54,11 @@ The dashboard provides access to account information, service requests, reports,
 
 ## System Manager
 
-The `/admin` route is reserved for authorized operations staff. Access requires the configured System Manager access code. The code is checked by the Supabase Edge Function for every administrative request. The System Manager supports intelligence records and sources, verification/publication review, information products, service requests, appointments, quotations, payments, customer access and audit history.
+The `/admin` route is reserved for authorized operations staff and should be opened from the Amineva Suite Console. Suite administrator sign-on is passed securely to AG-BI; there is no second access-code prompt. The System Manager supports business/entity profiles, evidence tracking, relationship review, record version history, intelligence sources, verification/publication review, information products, service requests, appointments, quotations, payments, customer access and audit history.
 
 ## Information quality
 
-AG-BI uses source provenance and verification states to distinguish unreviewed information from corroborated or verified records. AI-assisted extraction and summaries are not themselves proof that a claim is true. Customers should review source dates, evidence and stated limitations when making decisions.
+AG-BI uses source provenance, evidence records, verification history and immutable record versions to distinguish unreviewed, corroborated, verified, disputed, outdated and rejected information. AI-assisted relationship mapping produces suggestions only; it does not verify relationships. A human reviewer must assess the supporting evidence before confirming a relationship or publishing a record.
 
 ## Account and support
 
