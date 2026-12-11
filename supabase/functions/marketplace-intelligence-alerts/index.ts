@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
+import { alertIsDue, recordMatchesAlert } from "../_shared/marketplace-alerts.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -15,29 +16,6 @@ type Alert = {
   last_checked_at: string | null;
 };
 
-function isDue(alert: Alert, now: number): boolean {
-  if (!alert.last_checked_at) return true;
-  const elapsed = now - new Date(alert.last_checked_at).getTime();
-  if (alert.frequency === "every_15_minutes") return elapsed >= 14 * 60_000;
-  if (alert.frequency === "daily") return elapsed >= 23 * 60 * 60_000;
-  return elapsed >= 6 * 24 * 60 * 60_000;
-}
-
-function matchesKeywords(record: Record<string, unknown>, keywords: string[]): boolean {
-  if (!keywords.length) return true;
-  const searchable = [
-    record.title,
-    record.summary,
-    record.geography,
-    record.country,
-    record.business_type,
-    record.product_category,
-    record.information_category,
-    record.sector_name,
-    record.subsector_name,
-  ].filter(Boolean).join(" ").toLowerCase();
-  return keywords.some((term) => searchable.includes(term.toLowerCase().trim()));
-}
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -68,7 +46,7 @@ Deno.serve(async (req) => {
   const errors: Array<{ alert_id: string; error: string }> = [];
 
   for (const alert of (alerts || []) as Alert[]) {
-    if (!isDue(alert, nowMs)) continue;
+    if (!alertIsDue(alert.frequency, alert.last_checked_at, nowMs)) continue;
 
     const fallbackWindow = alert.frequency === "weekly" ? 7 : 1;
     const since = alert.last_checked_at
@@ -91,7 +69,7 @@ Deno.serve(async (req) => {
       const { data: records, error: recordsError } = await query;
       if (recordsError) throw recordsError;
 
-      const matches = (records || []).filter((record) => matchesKeywords(record, alert.keywords || []));
+      const matches = (records || []).filter((record) => recordMatchesAlert(record, alert.keywords || []));
       if (matches.length) {
         const { data: delivered, error: deliveryError } = await admin.rpc(
           "deliver_customer_intelligence_alert",
