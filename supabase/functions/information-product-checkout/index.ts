@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
     }
 
     if (product.pricing_method === "subscription") {
-      const { data: subscriptionRows } = await admin
+      const { data: subscriptionRows, error: subscriptionLookupError } = await admin
         .from("information_product_subscriptions")
         .select("id,status,current_period_end")
         .eq("user_id", user.id)
@@ -53,6 +53,7 @@ Deno.serve(async (req) => {
         .in("status", ["active","trialing","past_due","unpaid","paused"])
         .order("created_at", { ascending: false })
         .limit(1);
+      if (subscriptionLookupError) return json({ error: "Could not check your existing subscription. Please try again." }, 500);
       const existingSubscription = subscriptionRows?.[0];
       if (existingSubscription) {
         return json({
