@@ -152,6 +152,7 @@ Deno.serve(async (req) => {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    const stripeApiSecret = Deno.env.get("STRIPE_SECRET_KEY") || "";
 
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       const session = event.data?.object;
@@ -235,7 +236,7 @@ Deno.serve(async (req) => {
 
       if (isRecurring) {
         if (!subscriptionId) return new Response("Stripe checkout completed without a subscription ID", { status: 400 });
-        const subscription = await retrieveStripeSubscription(subscriptionId, secret);
+        const subscription = await retrieveStripeSubscription(subscriptionId, stripeApiSecret);
         const synced = await syncInformationProductSubscription(admin, secret, subscription);
         if (!["active","trialing"].includes(synced.status)) {
           return new Response("Initial subscription payment was recorded; awaiting Stripe subscription activation.");
