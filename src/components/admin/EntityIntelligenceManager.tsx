@@ -32,6 +32,7 @@ export default function EntityIntelligenceManager({ setNotice }: {
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [evidence, setEvidence] = useState<Evidence[]>([]);
   const [sources, setSources] = useState<any[]>([]);
+  const [records, setRecords] = useState<any[]>([]);
   const [sectors, setSectors] = useState<any[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [search, setSearch] = useState("");
@@ -41,19 +42,20 @@ export default function EntityIntelligenceManager({ setNotice }: {
     sector_id: "", country: "Ghana", region: "", city: "", source_id: "",
   });
   const [evidenceForm, setEvidenceForm] = useState({
-    claim_text: "", evidence_url: "", source_reference: "", stance: "supports", source_id: "",
+    claim_text: "", evidence_url: "", source_reference: "", stance: "supports", source_id: "", record_id: "",
   });
 
   const load = useCallback(async () => {
-    const [e, r, v, s, sec] = await Promise.all([
+    const [e, r, v, s, sec, rec] = await Promise.all([
       adminApi.table<Entity>("intelligence_entities", "select=*&order=display_name.asc&limit=1000"),
       adminApi.table<Relationship>("intelligence_entity_relationships", "select=*&order=created_at.desc&limit=500").catch(() => []),
       adminApi.table<Evidence>("intelligence_record_evidence", "select=*&order=captured_at.desc&limit=500").catch(() => []),
       adminApi.table<any>("intelligence_sources", "select=id,name,access_status,is_active&order=name.asc").catch(() => []),
       adminApi.table<any>("intelligence_sectors", "select=id,name&is_active=eq.true&order=name.asc").catch(() => []),
+      adminApi.table<any>("intelligence_records", "select=id,title&order=title.asc&limit=1000").catch(() => []),
     ]);
     setEntities(e || []); setRelationships(r || []); setEvidence(v || []);
-    setSources(s || []); setSectors(sec || []);
+    setSources(s || []); setSectors(sec || []); setRecords(rec || []);
     setSelectedId((current) => current || e?.[0]?.id || "");
   }, []);
 
@@ -95,18 +97,18 @@ export default function EntityIntelligenceManager({ setNotice }: {
 
   async function addEvidence(event: React.FormEvent) {
     event.preventDefault();
-    if (!selected || !evidenceForm.claim_text.trim() || (!evidenceForm.evidence_url.trim() && !evidenceForm.source_reference.trim())) {
-      setNotice({ kind: "error", text: "Select an entity and provide a claim plus an evidence URL or source reference." });
+    if (!selected || !evidenceForm.source_id || !evidenceForm.claim_text.trim() || (!evidenceForm.evidence_url.trim() && !evidenceForm.source_reference.trim())) {
+      setNotice({ kind: "error", text: "Select an entity and registered source, then provide a claim plus an evidence URL or source reference." });
       return;
     }
     setBusy(true);
     try {
       await adminApi.insert("intelligence_record_evidence", {
-        entity_id: selected.id, source_id: evidenceForm.source_id || null,
+        entity_id: selected.id, record_id: evidenceForm.record_id || null, source_id: evidenceForm.source_id,
         claim_text: evidenceForm.claim_text.trim(), evidence_url: evidenceForm.evidence_url.trim() || null,
         source_reference: evidenceForm.source_reference.trim() || null, stance: evidenceForm.stance,
       });
-      setEvidenceForm({ claim_text: "", evidence_url: "", source_reference: "", stance: "supports", source_id: "" });
+      setEvidenceForm({ claim_text: "", evidence_url: "", source_reference: "", stance: "supports", source_id: "", record_id: "" });
       await load();
       setNotice({ kind: "success", text: "Evidence linked to entity. It remains unreviewed until assessed." });
     } catch (error: any) { setNotice({ kind: "error", text: error.message || "Evidence could not be saved." }); }
@@ -191,7 +193,7 @@ export default function EntityIntelligenceManager({ setNotice }: {
                 <form onSubmit={addEvidence} className="grid gap-2 rounded-lg border p-3">
                   <input required className="h-9 rounded border bg-background px-3 text-sm" placeholder="Claim supported or contradicted by this evidence" value={evidenceForm.claim_text} onChange={e => setEvidenceForm(p=>({...p,claim_text:e.target.value}))} />
                   <div className="grid gap-2 sm:grid-cols-2"><input className="h-9 rounded border bg-background px-3 text-sm" placeholder="Evidence URL" value={evidenceForm.evidence_url} onChange={e=>setEvidenceForm(p=>({...p,evidence_url:e.target.value}))} /><input className="h-9 rounded border bg-background px-3 text-sm" placeholder="Source reference" value={evidenceForm.source_reference} onChange={e=>setEvidenceForm(p=>({...p,source_reference:e.target.value}))} /></div>
-                  <div className="flex flex-wrap gap-2"><select className="h-9 rounded border bg-background px-2 text-sm" value={evidenceForm.source_id} onChange={e=>setEvidenceForm(p=>({...p,source_id:e.target.value}))}><option value="">Select source</option>{sources.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><select className="h-9 rounded border bg-background px-2 text-sm" value={evidenceForm.stance} onChange={e=>setEvidenceForm(p=>({...p,stance:e.target.value}))}><option value="supports">Supports claim</option><option value="contradicts">Contradicts claim</option><option value="neutral">Context only</option></select><Button size="sm" type="submit" disabled={busy}>Add evidence</Button></div>
+                  <div className="flex flex-wrap gap-2"><select required className="h-9 rounded border bg-background px-2 text-sm" value={evidenceForm.source_id} onChange={e=>setEvidenceForm(p=>({...p,source_id:e.target.value}))}><option value="">Select source</option>{sources.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><select className="h-9 rounded border bg-background px-2 text-sm" value={evidenceForm.record_id} onChange={e=>setEvidenceForm(p=>({...p,record_id:e.target.value}))}><option value="">Entity evidence only</option>{records.map(r=><option key={r.id} value={r.id}>{r.title}</option>)}</select><select className="h-9 rounded border bg-background px-2 text-sm" value={evidenceForm.stance} onChange={e=>setEvidenceForm(p=>({...p,stance:e.target.value}))}><option value="supports">Supports claim</option><option value="contradicts">Contradicts claim</option><option value="neutral">Context only</option></select><Button size="sm" type="submit" disabled={busy}>Add evidence</Button></div>
                 </form>
                 {selectedEvidence.map(item=><div key={item.id} className="rounded border p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><p>{item.claim_text}</p><Badge variant="outline">{human(item.evidence_status)}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{human(item.stance)} · {new Date(item.captured_at).toLocaleString()} · {item.evidence_url || item.source_reference}</p>{item.evidence_status==="unreviewed" && <div className="mt-2 flex gap-2"><Button size="sm" variant="outline" disabled={busy} onClick={()=>void reviewEvidence(item,"accepted")}><ShieldCheck className="mr-1 h-3 w-3"/>Accept</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>void reviewEvidence(item,"rejected")}><XCircle className="mr-1 h-3 w-3"/>Reject</Button></div>}</div>)}
                 {!selectedEvidence.length && <p className="text-sm text-muted-foreground">No evidence has been linked to this entity.</p>}
