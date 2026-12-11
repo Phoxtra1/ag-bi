@@ -68,7 +68,9 @@ function safeEvidenceUrl(value: unknown): string | null {
     if (url.protocol !== "https:" || url.username || url.password) return null;
     url.hash = "";
     for (const key of Array.from(url.searchParams.keys())) {
-      if (/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$)/i.test(key)) url.searchParams.delete(key);
+      if (/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$|api[_-]?key$|access_token$|token$|auth$|signature$|x-amz-(signature|credential|security-token)$)/i.test(key)) {
+        url.searchParams.delete(key);
+      }
     }
     return url.toString();
   } catch {
@@ -92,7 +94,11 @@ function hostIsAllowed(url: URL, baseHost: string, extraHosts: unknown): boolean
 function validateSourceUrl(url: URL, baseHost: string, extraHosts: unknown): void {
   const host = url.hostname.toLowerCase();
   const ipLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
-  if (url.protocol !== "https:" ||
+  const credentialInQuery = Array.from(url.searchParams.keys()).some((key) =>
+    /^(api[_-]?key|access_token|token|auth|signature)$/i.test(key)
+  );
+  if (credentialInQuery ||
+      url.protocol !== "https:" ||
       url.username || url.password ||
       url.port ||
       ipLiteral ||
