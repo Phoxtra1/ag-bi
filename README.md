@@ -38,11 +38,12 @@ The existing Paystack appointment/consultation flow is separate and must also re
 - Edge Functions are maintained in `supabase/functions/`.
 - Frontend public configuration belongs in deployment environment variables, not committed `.env` files.
 - Never expose service-role keys, Stripe secret keys, webhook signing secrets, Paystack secret keys or other private credentials in browser code.
+- Configure `GEMINI_API_KEY` as an AG-BI Edge Function secret to enable evidence-grounded AI entity relationship suggestions. Suggestions remain unverified until a human reviewer confirms them.
 - Use `.env.example` as the local configuration template.
 
 ## Administration security
 
-The `/admin` System Manager is entered through the existing Amineva Suite Console administrator gateway; AG-BI does not add a second route-level access-code prompt. The admin desk retains its explicit table/method allowlist in `supabase/functions/_shared/admin-access-rules.ts`.
+The `/admin` System Manager is entered through the existing Amineva Suite Console administrator gateway. Suite passes its short-lived signed SEAL session to the embedded AG-BI app; the `admin-desk` function validates the HMAC signature and expiry using `SEAL_SESSION_SECRET`. No second access-code prompt is shown. Configure the same `SEAL_SESSION_SECRET` value in the AGSuite and AG-BI Supabase Edge Function secrets. The admin desk also enforces its explicit table/method allowlist in `supabase/functions/_shared/admin-access-rules.ts`.
 
 ## Development
 
