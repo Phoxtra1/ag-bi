@@ -179,16 +179,25 @@ export default function EntityIntelligenceManager({ setNotice }: {
         claim_text: evidenceForm.claim_text.trim(), evidence_url: evidenceForm.evidence_url.trim() || null,
         source_reference: evidenceForm.source_reference.trim() || null, stance: evidenceForm.stance,
       });
-      if (evidenceForm.record_id && createdEvidence && !recordLinks.some((link) =>
-        link.entity_id === selected.id && link.record_id === evidenceForm.record_id && link.link_type === "describes"
-      )) {
-        await adminApi.insert("intelligence_entity_records", {
-          entity_id: selected.id,
-          record_id: evidenceForm.record_id,
-          link_type: "describes",
-          link_status: "suggested",
-          evidence_id: createdEvidence.id,
-        });
+      if (evidenceForm.record_id && createdEvidence) {
+        const existingLink = recordLinks.find((link) =>
+          link.entity_id === selected.id && link.record_id === evidenceForm.record_id && link.link_type === "describes"
+        );
+        if (!existingLink) {
+          await adminApi.insert("intelligence_entity_records", {
+            entity_id: selected.id,
+            record_id: evidenceForm.record_id,
+            link_type: "describes",
+            link_status: "suggested",
+            evidence_id: createdEvidence.id,
+          });
+        } else if (existingLink.link_status !== "confirmed") {
+          await adminApi.update(
+            "intelligence_entity_records",
+            "entity_id=eq." + existingLink.entity_id + "&record_id=eq." + existingLink.record_id + "&link_type=eq." + encodeURIComponent(existingLink.link_type),
+            { link_status: "suggested", evidence_id: createdEvidence.id },
+          );
+        }
       }
       setEvidenceForm({ claim_text: "", evidence_url: "", source_reference: "", stance: "supports", source_id: "", record_id: "" });
       await load();
