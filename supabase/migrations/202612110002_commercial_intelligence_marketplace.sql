@@ -255,6 +255,60 @@ create table if not exists public.customer_intelligence_alert_deliveries (
 create index if not exists customer_intelligence_alert_deliveries_user_idx
   on public.customer_intelligence_alert_deliveries(user_id, delivered_at desc);
 
+-- Insert delivery receipts and their customer notifications in one transaction.
+-- This prevents lost alerts or duplicate notifications if a worker is retried.
+create or replace function public.deliver_customer_intelligence_alert(
+  p_alert_id uuid,
+  p_record_ids uuid[]
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_user_id uuid;
+  v_alert_name text;
+  v_count integer;
+begin
+  select alert.user_id, alert.alert_name
+    into v_user_id, v_alert_name
+  from public.customer_intelligence_alerts alert
+  where alert.id = p_alert_id and alert.is_active = true;
+
+  if v_user_id is null then
+    return 0;
+  end if;
+
+  with new_deliveries as (
+    insert into public.customer_intelligence_alert_deliveries(alert_id, record_id, user_id)
+    select p_alert_id, record.id, v_user_id
+    from unnest(coalesce(p_record_ids, '{}'::uuid[])) as requested(record_id)
+    join public.intelligence_records record on record.id = requested.record_id
+    where record.verification_status = 'verified'
+      and record.publication_status = 'published'
+    on conflict (alert_id, record_id) do nothing
+    returning record_id
+  )
+  insert into public.customer_notifications(user_id, event_type, title, message, link_tab, related_id)
+  select
+    v_user_id,
+    'intelligence_alert',
+    'New intelligence matches your alert',
+    record.title || ' matches "' || v_alert_name || '".',
+    'alerts',
+    record.id::text
+  from new_deliveries delivery
+  join public.intelligence_records record on record.id = delivery.record_id;
+
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$;
+
+revoke all on function public.deliver_customer_intelligence_alert(uuid, uuid[]) from public, anon, authenticated;
+grant execute on function public.deliver_customer_intelligence_alert(uuid, uuid[]) to service_role;
+
 alter table public.customer_intelligence_alert_deliveries enable row level security;
 revoke all on public.customer_intelligence_alert_deliveries from anon, authenticated;
 grant all on public.customer_intelligence_alert_deliveries to service_role;
