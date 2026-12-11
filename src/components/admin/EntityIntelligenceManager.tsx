@@ -203,6 +203,13 @@ export default function EntityIntelligenceManager({ setNotice }: {
   }
 
   async function reviewRelationship(item: Relationship, status: "confirmed" | "rejected") {
+    if (status === "confirmed") {
+      const supportingEvidence = item.evidence_id ? evidence.find((entry) => entry.id === item.evidence_id) : null;
+      if (!supportingEvidence || supportingEvidence.evidence_status !== "accepted") {
+        setNotice({ kind: "error", text: "Accept the linked source evidence before confirming a buyer/seller relationship for marketplace publication." });
+        return;
+      }
+    }
     setBusy(true);
     try {
       await adminApi.update("intelligence_entity_relationships", "id=eq." + item.id, {
