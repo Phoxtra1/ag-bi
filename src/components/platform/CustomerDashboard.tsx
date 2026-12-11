@@ -266,7 +266,7 @@ export function CustomerDashboard({
         backend
           .table<any>(
             "information_product_orders",
-            `select=*,information_products(id,title,description,product_type,geography,delivery_format,pricing_method,access_duration_days)&user_id=eq.${uid}&order=created_at.desc`,
+            `select=id,user_id,product_id,stripe_payment_intent_id,amount,currency,payment_status,paid_at,created_at,updated_at,information_products(id,title,description,product_type,geography,delivery_format,pricing_method,access_duration_days)&user_id=eq.${uid}&order=created_at.desc`,
           )
           .catch(() => []),
         backend
