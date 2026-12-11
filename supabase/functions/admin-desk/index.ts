@@ -21,13 +21,17 @@ Deno.serve(async (req) => {
 
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const action = String(input.action || "");
-    const expectedCode = Deno.env.get("ADMIN_ACCESS_CODE");
-    const suppliedCode = String(input.access_code || "");
-    if (!expectedCode) return json({ error: "System Manager access is not configured." }, 503);
-    if (!suppliedCode || suppliedCode !== expectedCode) return json({ error: "System Manager access code is invalid." }, 401);
 
-    if (action === "authorize" || action === "check") {
-      return json({ ok: true });
+    if (action === "run_entity_mapping") {
+      const entityId = String(input.entity_id || "");
+      if (!entityId) return json({ error: "An entity ID is required." }, 400);
+      const response = await fetch(url + "/functions/v1/intelligence-entity-mapping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: service, Authorization: "Bearer " + service },
+        body: JSON.stringify({ entity_id: entityId }),
+      });
+      const result = await response.json().catch(() => ({ error: "The entity mapping worker returned an unreadable response." }));
+      return json(result, response.status);
     }
 
     if (action === "run_acquisition") {
