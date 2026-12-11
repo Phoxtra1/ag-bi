@@ -179,10 +179,12 @@ create index if not exists intelligence_records_search_vector_idx
 create or replace function public.bump_intelligence_record_version()
 returns trigger language plpgsql set search_path=public as $$
 begin
-  if (to_jsonb(new) - 'updated_at' - 'version' - 'search_vector')
-     is distinct from
-     (to_jsonb(old) - 'updated_at' - 'version' - 'search_vector') then
-    new.version := old.version + 1;
+  if tg_op = 'UPDATE' then
+    if (to_jsonb(new) - 'updated_at' - 'version' - 'search_vector')
+       is distinct from
+       (to_jsonb(old) - 'updated_at' - 'version' - 'search_vector') then
+      new.version := old.version + 1;
+    end if;
   end if;
   if new.verification_status = 'verified' and (new.next_review_at is null or new.next_review_at <= now()) then
     new.next_review_at := now() + interval '180 days';
