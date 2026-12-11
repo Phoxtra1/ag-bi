@@ -18,3 +18,15 @@ test("the admin desk can read and manage entity-record publication links", () =>
 test("the admin desk does not allow public users to manage entity-record publication links", () => expect(
   deskAccessAllowed("DELETE", "intelligence_entity_records")
 ).toBe(false));
+
+test("the admin desk can record market observations and review forecast runs", () => expect(
+  deskAccessAllowed("GET", "market_metric_observations") &&
+  deskAccessAllowed("POST", "market_metric_observations") &&
+  deskAccessAllowed("GET", "market_metric_forecast_runs") &&
+  deskAccessAllowed("PATCH", "market_metric_forecast_runs") &&
+  deskAccessAllowed("GET", "market_metric_forecast_points")
+).toBe(true));
+test("the admin desk cannot directly write forecast points or delete forecast runs", () => expect(
+  deskAccessAllowed("POST", "market_metric_forecast_points") ||
+  deskAccessAllowed("DELETE", "market_metric_forecast_runs")
+).toBe(false));

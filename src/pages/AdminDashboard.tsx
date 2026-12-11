@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   Activity,
   CalendarDays,
+  LineChart,
   ClipboardList,
   Compass,
   Database,
@@ -21,6 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { adminApi, backend } from "@/lib/backend";
 import IntelligenceManager from "@/components/admin/IntelligenceManager";
 import ProductManager from "@/components/admin/ProductManager";
+import MarketAnalyticsManager from "@/components/admin/MarketAnalyticsManager";
 import { AppShellFrame, type AppNavSection } from "@/components/platform/AppShellFrame";
 
 type Props = { setNotice: (n: { kind: "success" | "error" | "info"; text: string }) => void };
@@ -28,6 +30,7 @@ type Tab =
   | "overview"
   | "intelligence"
   | "products"
+  | "market-analytics"
   | "requests"
   | "appointments"
   | "quotations"
@@ -43,6 +46,7 @@ const navGroups: { heading: string; items: { id: Tab; label: string; icon: any }
       { id: "overview", label: "Overview", icon: Activity },
       { id: "intelligence", label: "Intelligence & Data", icon: Database },
       { id: "products", label: "Information Products", icon: PackageCheck },
+      { id: "market-analytics", label: "Market Analytics", icon: LineChart },
       { id: "reports", label: "Research & Reports", icon: Search },
     ],
   },
@@ -731,6 +735,7 @@ export default function AdminDashboard({ setNotice }: Props) {
       <div className="mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6">
           {tab === "intelligence" && <IntelligenceManager setNotice={setNotice} />}
           {tab === "products" && <ProductManager setNotice={setNotice} />}
+          {tab === "market-analytics" && <MarketAnalyticsManager setNotice={setNotice} />}
 
           {tab === "overview" && (
             <>

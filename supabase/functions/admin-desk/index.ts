@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { deskAccessAllowed } from "../_shared/admin-access-rules.ts";
+import { calculateMonthlyForecast } from "../_shared/market-forecast.ts";
 
 const encoder = new TextEncoder();
 const toHex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer)).map((value) => value.toString(16).padStart(2, "0")).join("");
@@ -79,6 +80,58 @@ Deno.serve(async (req) => {
       });
       const result = await response.json().catch(() => ({ error: "The acquisition worker returned an unreadable response." }));
       return json(result, response.status);
+    }
+
+    if (action === "run_market_forecasts") {
+      const requestedHorizon = Number(input.horizon_months || 3);
+      const horizonMonths = Number.isFinite(requestedHorizon) ? Math.max(1, Math.min(12, Math.floor(requestedHorizon))) : 3;
+      const observations: any[] = [];
+      const pageSize = 1000;
+      for (let offset = 0; offset < 50000; offset += pageSize) {
+        const { data, error } = await admin.from("market_metric_observations")
+          .select("id,sector_id,metric_code,metric_label,geography,country,unit,period_start,value,record:intelligence_records!inner(verification_status,publication_status),evidence:intelligence_record_evidence!inner(evidence_status),sector:intelligence_sectors!inner(name)")
+          .eq("observation_status", "approved").order("period_start", { ascending: true }).range(offset, offset + pageSize - 1);
+        if (error) return json({ error: error.message }, 500);
+        observations.push(...(data || []));
+        if (!data || data.length < pageSize) break;
+        if (offset + pageSize >= 50000) return json({ error: "The market observation limit was reached. Narrow the forecast series before retrying." }, 413);
+      }
+      const seriesGroups = new Map<string, any>();
+      for (const row of observations) {
+        const record = Array.isArray(row.record) ? row.record[0] : row.record;
+        const evidence = Array.isArray(row.evidence) ? row.evidence[0] : row.evidence;
+        const sector = Array.isArray(row.sector) ? row.sector[0] : row.sector;
+        if (record?.verification_status !== "verified" || record?.publication_status !== "published" || evidence?.evidence_status !== "accepted") continue;
+        const key = JSON.stringify([row.sector_id, row.metric_code, row.geography, row.country || null, row.unit]);
+        const group = seriesGroups.get(key) || {
+          sector_id: row.sector_id, sector_name: sector?.name || "Industry", metric_code: row.metric_code,
+          metric_label: row.metric_label, geography: row.geography, country: row.country || null, unit: row.unit, observations: [],
+        };
+        group.observations.push({ period_start: row.period_start, value: row.value });
+        seriesGroups.set(key, group);
+      }
+      let runsCreated = 0, forecastsSkipped = 0, forecastPointsCreated = 0;
+      const errors: string[] = [];
+      for (const group of seriesGroups.values()) {
+        const forecast = calculateMonthlyForecast(group.observations, horizonMonths, 12);
+        if (!forecast.eligible) { forecastsSkipped++; continue; }
+        const { data: run, error: runError } = await admin.from("market_metric_forecast_runs").insert({
+          sector_id: group.sector_id, sector_name: group.sector_name, metric_code: group.metric_code,
+          metric_label: group.metric_label, geography: group.geography, country: group.country, unit: group.unit,
+          history_start: forecast.history_start, history_end: forecast.history_end, observation_count: forecast.observation_count,
+          month_count: forecast.month_count, slope_per_month: forecast.slope_per_month, intercept: forecast.intercept,
+          r_squared: forecast.r_squared, mae: forecast.mae, model_version: forecast.model_version, publication_status: "pending_review",
+        }).select("id").single();
+        if (runError || !run) { errors.push(runError?.message || "A forecast run could not be stored."); continue; }
+        const pointRows = forecast.points.map((point) => ({
+          forecast_run_id: run.id, period_start: point.period_start, predicted_value: point.predicted_value,
+          lower_bound: point.lower_bound, upper_bound: point.upper_bound,
+        }));
+        const { error: pointError } = await admin.from("market_metric_forecast_points").insert(pointRows);
+        if (pointError) { await admin.from("market_metric_forecast_runs").delete().eq("id", run.id); errors.push(pointError.message); continue; }
+        runsCreated++; forecastPointsCreated += pointRows.length;
+      }
+      return json({ ok: errors.length === 0, series_evaluated: seriesGroups.size, runs_created: runsCreated, series_below_data_threshold: forecastsSkipped, forecast_points_created: forecastPointsCreated, errors }, errors.length ? 207 : 200);
     }
 
     if (action === "rest") {
