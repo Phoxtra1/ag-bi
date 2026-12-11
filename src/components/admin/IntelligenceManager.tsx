@@ -587,6 +587,20 @@ export default function IntelligenceManager({
         setNotice({ kind: "error", text: "Automated acquisition requires an approved source and a source URL." });
         return;
       }
+      try {
+        const parsedUrl = new URL(sourceForm.source_url.trim());
+        if (parsedUrl.protocol !== "https:" || parsedUrl.username || parsedUrl.password) {
+          throw new Error("Automated source URLs must use HTTPS and cannot contain embedded credentials.");
+        }
+      } catch (error: any) {
+        setNotice({ kind: "error", text: error.message || "Enter a valid HTTPS source URL." });
+        return;
+      }
+      const refreshMinutes = Number(sourceForm.acquisition_interval_minutes);
+      if (!Number.isInteger(refreshMinutes) || refreshMinutes < 15 || refreshMinutes > 10080) {
+        setNotice({ kind: "error", text: "The source refresh interval must be between 15 and 10,080 minutes." });
+        return;
+      }
       if (!sourceForm.acquisition_sector_id) {
         setNotice({ kind: "error", text: "Choose the industry sector for records collected from this source." });
         return;
@@ -1613,7 +1627,7 @@ export default function IntelligenceManager({
                       <input
                         type="checkbox"
                         checked={Boolean(s.acquisition_enabled)}
-                        disabled={busy || s.access_status !== "approved" || !s.source_url}
+                        disabled={busy || s.access_status !== "approved" || !s.source_url?.startsWith("https://")}
                         onChange={(e) =>
                           void updateSourceField(s, {
                             acquisition_enabled: e.target.checked,
