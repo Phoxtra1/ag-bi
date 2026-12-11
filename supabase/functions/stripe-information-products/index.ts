@@ -269,6 +269,9 @@ Deno.serve(async (req) => {
 
     if (["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type)) {
       const subscription = event.data?.object;
+      if (subscription?.metadata?.type !== "information_product") {
+        return new Response("Subscription is not an information product; event ignored.");
+      }
       const forcedStatus = event.type === "customer.subscription.deleted" ? "canceled" : undefined;
       await syncInformationProductSubscription(admin, subscription, forcedStatus);
       return new Response("Stripe subscription lifecycle recorded.");
@@ -282,7 +285,10 @@ Deno.serve(async (req) => {
       if (subscriptionId) {
         if (event.type === "invoice.paid") {
           const subscription = await retrieveStripeSubscription(subscriptionId, stripeApiSecret);
-          await syncInformationProductSubscription(admin, secret, subscription);
+          if (subscription?.metadata?.type !== "information_product") {
+            return new Response("Subscription invoice is not for an information product; event ignored.");
+          }
+          await syncInformationProductSubscription(admin, subscription);
           return new Response("Recurring invoice payment recorded and subscription access refreshed.");
         }
         const { error: pastDueError } = await admin
