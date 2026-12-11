@@ -1544,7 +1544,7 @@ export function CustomerDashboard({
                     <div>
                       <h2 className="text-xl font-bold text-[#241638]">Notifications</h2>
                       <p className="text-xs text-[#6b7080]">
-                        Purchase confirmations, report deliveries, service request updates and payment notices.
+                        Purchase confirmations, report deliveries, service request updates, payment notices and intelligence alert matches.
                       </p>
                     </div>
                     {unreadCount > 0 && (
