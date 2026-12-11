@@ -41,6 +41,40 @@ import {
 
 const SECTOR_ICONS = [Snowflake, Building2, Sprout, Factory, Ship, LineChart, Globe2];
 
+type MarketplaceProfile = {
+  id: string;
+  display_name: string;
+  entity_type: string;
+  marketplace_role: "company" | "buyer" | "seller" | "buyer_seller" | "none";
+  public_summary: string | null;
+  product_categories: string[];
+  website_url: string | null;
+  sector_id: string | null;
+  sector_name: string | null;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  last_verified_at: string | null;
+  published_at: string | null;
+};
+type BuyerSellerLink = {
+  id: string;
+  buyer_entity_id: string;
+  buyer_name: string;
+  buyer_sector: string | null;
+  buyer_product_categories: string[];
+  buyer_country: string | null;
+  seller_entity_id: string;
+  seller_name: string;
+  seller_sector: string | null;
+  seller_product_categories: string[];
+  seller_country: string | null;
+  relationship_type: string;
+  rationale: string | null;
+  confidence: number | null;
+};
+
+
 function productMeta(p: InformationProduct) {
   const preview = (p.preview_content && typeof p.preview_content === "object" ? p.preview_content : {}) as Record<
     string,
@@ -54,6 +88,11 @@ function productMeta(p: InformationProduct) {
     businessType: String(preview.business_type || p.business_type || "").trim(),
     lastVerified: preview.last_verified_at || p.last_verified_at || p.published_at || p.updated_at || null,
     sample: preview.sample ?? preview,
+    coverageStart: preview.coverage_start_date || p.coverage_start_date || null,
+    coverageEnd: preview.coverage_end_date || p.coverage_end_date || null,
+    recordCount: preview.record_count ?? p.record_count ?? null,
+    refreshFrequency: preview.refresh_frequency || p.refresh_frequency || "",
+    methodology: preview.methodology || p.methodology || "",
   };
 }
 
@@ -100,6 +139,8 @@ export function InformationDirectory({
   const [subsectors, setSubsectors] = useState<Subsector[]>([]);
   const [records, setRecords] = useState<DirectoryRecord[]>([]);
   const [products, setProducts] = useState<InformationProduct[]>([]);
+  const [marketplaceProfiles, setMarketplaceProfiles] = useState<MarketplaceProfile[]>([]);
+  const [buyerSellerLinks, setBuyerSellerLinks] = useState<BuyerSellerLink[]>([]);
   const [ownedProductIds, setOwnedProductIds] = useState<Set<string>>(new Set());
   const [savedItems, setSavedItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,6 +152,7 @@ export function InformationDirectory({
 
   // Search & filters
   const [search, setSearch] = useState(initialParams.get("q") || "");
+  const [hasSearched, setHasSearched] = useState(false);
   const [place, setPlace] = useState("");
   const [sectorId, setSectorId] = useState("all");
   const [subsectorId, setSubsectorId] = useState("all");
@@ -142,7 +184,7 @@ export function InformationDirectory({
     const loadDirectory = async () => {
       try {
         // Query guaranteed base columns on information_products so unmigrated environments never throw missing-column errors
-        const [sec, sub, rec, prod] = await Promise.all([
+        const [sec, sub, rec, prod, profiles, buyerSeller] = await Promise.all([
           backend.table<Sector>("published_intelligence_sectors", "select=*&order=display_order.asc"),
           backend
             .table<Subsector>("published_intelligence_subsectors", "select=*&order=display_order.asc")
@@ -153,8 +195,16 @@ export function InformationDirectory({
           ),
           backend.table<InformationProduct>(
             "information_products",
-            "select=id,title,slug,product_type,description,scope,sector_id,geography,currency,price,pricing_method,access_duration_days,delivery_format,preview_content,published_at,updated_at,product_status&product_status=eq.published&order=published_at.desc",
+            "select=id,title,slug,product_type,description,scope,sector_id,geography,currency,price,pricing_method,access_duration_days,subscription_interval,subscription_interval_count,coverage_start_date,coverage_end_date,record_count,refresh_frequency,methodology,delivery_format,preview_content,published_at,updated_at,product_status&product_status=eq.published&order=published_at.desc",
           ),
+          backend.table<MarketplaceProfile>(
+            "published_intelligence_entity_directory",
+            "select=*&order=display_name.asc&limit=500",
+          ).catch(() => [] as MarketplaceProfile[]),
+          backend.table<BuyerSellerLink>(
+            "published_intelligence_buyer_seller_directory",
+            "select=*&order=created_at.desc&limit=500",
+          ).catch(() => [] as BuyerSellerLink[]),
         ]);
 
         let owned = new Set<string>();
@@ -184,6 +234,8 @@ export function InformationDirectory({
           setSubsectors(sub || []);
           setRecords(rec || []);
           setProducts(prod || []);
+          setMarketplaceProfiles(profiles || []);
+          setBuyerSellerLinks(buyerSeller || []);
           setOwnedProductIds(owned);
           setSavedItems(saved);
         }
@@ -283,8 +335,53 @@ export function InformationDirectory({
     });
   }, [records, sectorId, subsectorId, recordTypeFilter, availabilityFilter, place, search]);
 
+  const filteredMarketplaceProfiles = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const loc = place.trim().toLowerCase();
+    return marketplaceProfiles.filter((profile) => {
+      if (sectorId !== "all" && profile.sector_id !== sectorId) return false;
+      if (loc && ![profile.city, profile.region, profile.country].filter(Boolean).join(" ").toLowerCase().includes(loc)) return false;
+      if (q) {
+        const hay = [
+          profile.display_name,
+          profile.public_summary,
+          profile.sector_name,
+          profile.marketplace_role,
+          profile.city,
+          profile.region,
+          profile.country,
+          ...(profile.product_categories || []),
+        ].filter(Boolean).join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [marketplaceProfiles, search, place, sectorId]);
+
+  const filteredBuyerSellerLinks = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const loc = place.trim().toLowerCase();
+    return buyerSellerLinks.filter((link) => {
+      if (q && ![
+        link.buyer_name,
+        link.buyer_sector,
+        link.seller_name,
+        link.seller_sector,
+        link.relationship_type,
+        link.rationale,
+        ...(link.buyer_product_categories || []),
+        ...(link.seller_product_categories || []),
+      ].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
+      if (loc && ![link.buyer_country, link.seller_country].filter(Boolean).join(" ").toLowerCase().includes(loc)) return false;
+      if (sectorId !== "all" && link.buyer_sector !== sectorNameFor(sectorId) && link.seller_sector !== sectorNameFor(sectorId)) return false;
+      return true;
+    });
+  }, [buyerSellerLinks, search, place, sectorId, sectors]);
+
   const countForSector = (id: string) =>
-    records.filter((r) => r.sector_id === id).length + products.filter((p) => p.sector_id === id).length;
+    records.filter((r) => r.sector_id === id).length +
+    products.filter((p) => p.sector_id === id).length +
+    marketplaceProfiles.filter((profile) => profile.sector_id === id).length;
 
   async function executeStripePurchase(productId: string) {
     if (!user) {
@@ -381,6 +478,7 @@ export function InformationDirectory({
 
   function clearFilters() {
     setSearch("");
+    setHasSearched(false);
     setPlace("");
     setSectorId("all");
     setSubsectorId("all");
@@ -528,6 +626,7 @@ export function InformationDirectory({
                 className="dir-search"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  setHasSearched(true);
                   document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
                 }}
               >
@@ -537,7 +636,10 @@ export function InformationDirectory({
                     aria-label="Keyword or information"
                     placeholder="Keyword, business, product or service"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setHasSearched(Boolean(e.target.value.trim()));
+                    }}
                   />
                 </label>
                 <label className="dir-field dir-field-sm">
@@ -570,21 +672,23 @@ export function InformationDirectory({
                 </button>
               </form>
 
-              <div className="dir-popular">
-                <span>Popular searches:</span>
-                {["Exporters", "Manufacturers", "Suppliers", "Cold Chain", "Construction", "Agriculture"].map((term) => (
-                  <button
-                    type="button"
-                    key={term}
-                    onClick={() => {
-                      setSearch(term.toLowerCase());
-                      document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
+              {hasSearched && (
+                <div className="dir-popular">
+                  <span>Popular searches:</span>
+                  {["Exporters", "Manufacturers", "Suppliers", "Cold Chain", "Construction", "Agriculture"].map((term) => (
+                    <button
+                      type="button"
+                      key={term}
+                      onClick={() => {
+                        setSearch(term.toLowerCase());
+                        document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
 
@@ -751,9 +855,9 @@ export function InformationDirectory({
             {/* Section 1: Commercial Information Products */}
             <div className="section-row">
               <div>
-                <h3>Commercial Information Products</h3>
+                <h3>Market Datasets, Industry Reports &amp; Commercial Products</h3>
                 <p className="text-xs text-[#6b7080]">
-                  Managed in System Manager. Review each product’s scope and USD pricing before Stripe payment.
+                  Structured datasets, verified directories and industry reports with transparent coverage, pricing and access terms.
                 </p>
               </div>
               <span className="text-sm text-muted-foreground">
@@ -892,6 +996,104 @@ export function InformationDirectory({
                   Request this information via Service Request
                 </button>
               </div>
+            )}
+
+            {/* Public, source-backed company and supplier profiles */}
+            <div className="section-row mt-10">
+              <div>
+                <h3>Company &amp; Supplier Profiles</h3>
+                <p className="text-xs text-[#6b7080]">
+                  Searchable business and organization profiles deliberately published from verified, source-linked intelligence.
+                </p>
+              </div>
+              <span className="text-sm text-muted-foreground">
+                {loading ? "Loading…" : filteredMarketplaceProfiles.length + " profile" + (filteredMarketplaceProfiles.length === 1 ? "" : "s")}
+              </span>
+            </div>
+
+            {loading ? (
+              <div className="loading"><LoaderCircle className="spin" /> Loading company profiles…</div>
+            ) : filteredMarketplaceProfiles.length ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                {filteredMarketplaceProfiles.map((profile) => (
+                  <article key={profile.id} className="rounded-xl border border-[#e7e0f0] bg-white p-5 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="eyebrow">{niceLabel(profile.marketplace_role)} · {profile.sector_name || "Business profile"}</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#eee8fb] px-2.5 py-0.5 text-[11px] font-semibold text-[#5935a8]">
+                        <BadgeCheck size={13} /> Verified source record
+                      </span>
+                    </div>
+                    <h4 className="mt-2 text-base font-semibold text-[#20283a]">{profile.display_name}</h4>
+                    {profile.public_summary && <p className="mt-1.5 text-sm text-[#5c6270]">{profile.public_summary}</p>}
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#6b7080]">
+                      <span><b>Location:</b> {[profile.city, profile.region, profile.country].filter(Boolean).join(", ") || "Not recorded"}</span>
+                      {profile.last_verified_at && <span><b>Last verified:</b> {new Date(profile.last_verified_at).toLocaleDateString()}</span>}
+                    </div>
+                    {!!profile.product_categories?.length && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {profile.product_categories.slice(0, 8).map((category) => (
+                          <span key={category} className="rounded-full bg-[#f4f0fa] px-2 py-1 text-[11px] text-[#4b3a5a]">{category}</span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="mt-4 flex items-center justify-between border-t border-[#f0ebf6] pt-3">
+                      <span className="text-xs text-[#6b7080]">{profile.entity_type === "organization" ? "Organization" : "Company"}</span>
+                      {profile.website_url && (
+                        <a className="text-xs font-semibold text-[#5935a8] hover:underline" href={profile.website_url} target="_blank" rel="noreferrer">Company website ↗</a>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-state">
+                <Building2 size={24} />
+                <p>{marketplaceProfiles.length ? "No company profiles match your search." : "Verified company profiles will appear here after the System Manager publishes them."}</p>
+              </div>
+            )}
+
+            {/* Confirmed buyer/seller relationships */}
+            <div className="section-row mt-10">
+              <div>
+                <h3>Buyer &amp; Seller Intelligence</h3>
+                <p className="text-xs text-[#6b7080]">
+                  Confirmed commercial relationships between published buyers and suppliers, with product and market context.
+                </p>
+              </div>
+              <span className="text-sm text-muted-foreground">
+                {loading ? "Loading…" : filteredBuyerSellerLinks.length + " relationship" + (filteredBuyerSellerLinks.length === 1 ? "" : "s")}
+              </span>
+            </div>
+            {!loading && filteredBuyerSellerLinks.length ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                {filteredBuyerSellerLinks.map((link) => (
+                  <article key={link.id} className="rounded-xl border border-[#e7e0f0] bg-white p-5 shadow-sm">
+                    <div className="eyebrow">CONFIRMED BUYER–SELLER RELATIONSHIP</div>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <span className="text-xs font-semibold text-[#6b7080]">Buyer</span>
+                        <h4 className="font-semibold text-[#20283a]">{link.buyer_name}</h4>
+                        <p className="text-xs text-[#6b7080]">{link.buyer_sector || link.buyer_country || "Buyer profile"}</p>
+                        {!!link.buyer_product_categories?.length && <p className="mt-1 text-xs">{link.buyer_product_categories.slice(0,4).join(", ")}</p>}
+                      </div>
+                      <div>
+                        <span className="text-xs font-semibold text-[#6b7080]">Seller / Supplier</span>
+                        <h4 className="font-semibold text-[#20283a]">{link.seller_name}</h4>
+                        <p className="text-xs text-[#6b7080]">{link.seller_sector || link.seller_country || "Supplier profile"}</p>
+                        {!!link.seller_product_categories?.length && <p className="mt-1 text-xs">{link.seller_product_categories.slice(0,4).join(", ")}</p>}
+                      </div>
+                    </div>
+                    <p className="mt-3 text-xs text-[#5c6270]">{link.rationale || niceLabel(link.relationship_type)}</p>
+                  </article>
+                ))}
+              </div>
+            ) : !loading ? (
+              <div className="empty-state">
+                <PackageCheck size={24} />
+                <p>{buyerSellerLinks.length ? "No confirmed buyer/seller relationships match your search." : "Confirmed buyer/seller relationships will appear here when both profiles and their evidence have been approved for publication."}</p>
+              </div>
+            ) : (
+              <div className="loading"><LoaderCircle className="spin" /> Loading buyer and seller intelligence…</div>
             )}
 
             {/* Section 2: Published Intelligence Directory Records */}
