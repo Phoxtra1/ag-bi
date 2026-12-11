@@ -13,6 +13,7 @@ The active product is a business information directory and intelligence marketpl
 - **Intelligence foundation:** sectors, subsectors, canonical business/entity profiles, source-backed evidence, relationship suggestions, immutable record versions, verification history and searchable structured records.
 - **Automated intelligence acquisition:** scheduled RSS, Atom and permitted JSON API connectors, source-specific collection rules, extraction, rule-based classification, per-source deduplication, job monitoring and retry/recovery. New material remains unverified until reviewed.
 - **Phase 3 processing:** business/entity identity profiles, evidence registers, human-reviewed AI relationship suggestions, automatic record version history, verification audit trails and full-text search indexing.
+- **Commercial intelligence marketplace:** search-gated popular searches, public verified company/supplier profiles, confirmed buyer/seller intelligence, packaged datasets and reports, Stripe recurring subscriptions and customer-specific verified-intelligence alerts.
 
 ## Active architecture
 
@@ -59,3 +60,5 @@ npm run build
 AG-BI is not a general-purpose conspiracy, classified-information or universal research search product. Its direction is business and industry intelligence: supplier and buyer information, company profiles, trade and supply information, market developments, opportunities, risks and commercial datasets.
 
 Automated acquisition now has a repository implementation. See [Automated Intelligence Acquisition](docs/INTELLIGENCE_ACQUISITION.md) for connector rules, secret configuration, deployment and operations. Additional connectors and richer extraction can be added source by source as access terms are approved.
+
+See [Commercial Intelligence Marketplace](docs/COMMERCIAL_INTELLIGENCE_MARKETPLACE.md) for company profile publication rules, buyer/seller relationships, datasets/reports, recurring Stripe subscriptions, customer alerts and deployment configuration.
