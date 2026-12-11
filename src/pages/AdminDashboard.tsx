@@ -17,7 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { adminApi } from "@/lib/backend";
+import { adminApi, backend } from "@/lib/backend";
 import IntelligenceManager from "@/components/admin/IntelligenceManager";
 import ProductManager from "@/components/admin/ProductManager";
 import { AppShellFrame, type AppNavSection } from "@/components/platform/AppShellFrame";
@@ -198,7 +198,7 @@ export default function AdminDashboard({ setNotice }: Props) {
   }, []);
 
   useEffect(() => {
-    void load();
+    void backend.waitForSuiteSession().then(() => load());
   }, [load]);
 
   const activeRequests = requests.filter((x) => !["completed", "released", "declined", "cancelled"].includes(x.status));
