@@ -48,6 +48,30 @@ type Source = {
   last_successful_update_at?: string | null;
   notes: string | null;
   is_active: boolean;
+  acquisition_enabled?: boolean;
+  acquisition_connector?: string;
+  acquisition_interval_minutes?: number;
+  acquisition_rules?: Record<string, unknown>;
+  next_acquisition_at?: string | null;
+  last_acquisition_attempt_at?: string | null;
+  last_acquisition_at?: string | null;
+  last_acquisition_status?: string;
+  last_acquisition_error?: string | null;
+  last_acquisition_count?: number;
+};
+type AcquisitionJob = {
+  id: string;
+  source_id: string;
+  status: string;
+  attempt_count: number;
+  max_attempts: number;
+  items_seen: number;
+  items_inserted: number;
+  items_duplicates: number;
+  items_skipped: number;
+  error_message: string | null;
+  created_at: string;
+  finished_at: string | null;
 };
 type RecordRow = {
   id: string;
@@ -178,8 +202,10 @@ export default function IntelligenceManager({
   const [sources, setSources] = useState<Source[]>([]);
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [verificationLogs, setVerificationLogs] = useState<any[]>([]);
+  const [acquisitionJobs, setAcquisitionJobs] = useState<AcquisitionJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [runningAcquisition, setRunningAcquisition] = useState(false);
 
   const [search, setSearch] = useState("");
   const [sectorFilter, setSectorFilter] = useState("all");
@@ -222,6 +248,11 @@ export default function IntelligenceManager({
     reliability_rating: "unassessed",
     contact_reference: "",
     connection_status: "not_configured",
+    acquisition_enabled: false,
+    acquisition_connector: "rss",
+    acquisition_interval_minutes: 360,
+    acquisition_sector_id: "",
+    acquisition_rules_text: '{"max_items":25,"include_keywords":[],"exclude_keywords":[]}',
     notes: "",
   });
 
@@ -233,7 +264,7 @@ export default function IntelligenceManager({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [s, sub, so, r, logs] = await Promise.all([
+      const [s, sub, so, r, logs, jobs] = await Promise.all([
         adminApi.table<Sector>("intelligence_sectors", "select=*&order=display_order.asc,name.asc"),
         adminApi.table<Subsector>("intelligence_subsectors", "select=*&order=display_order.asc,name.asc").catch(() => []),
         adminApi.table<Source>("intelligence_sources", "select=*&order=created_at.desc&limit=500"),
@@ -241,12 +272,16 @@ export default function IntelligenceManager({
         adminApi
           .table<any>("intelligence_verification_logs", "select=*&order=created_at.desc&limit=100")
           .catch(() => []),
+        adminApi
+          .table<AcquisitionJob>("intelligence_acquisition_jobs", "select=*&order=created_at.desc&limit=30")
+          .catch(() => []),
       ]);
       setSectors(s || []);
       setSubsectors(sub || []);
       setSources(so || []);
       setRecords(r || []);
       setVerificationLogs(logs || []);
+      setAcquisitionJobs(jobs || []);
       if (s?.[0]) {
         setRecord((p) => (p.sector_id ? p : { ...p, sector_id: s[0].id }));
         setSubsectorForm((p) => (p.sector_id ? p : { ...p, sector_id: s[0].id }));
@@ -545,26 +580,67 @@ export default function IntelligenceManager({
   async function saveSource(e: React.FormEvent) {
     e.preventDefault();
     if (!sourceForm.name.trim()) return;
+
+    let acquisitionRules: Record<string, unknown> = {};
+    if (sourceForm.acquisition_enabled) {
+      if (sourceForm.access_status !== "approved" || !sourceForm.source_url.trim()) {
+        setNotice({ kind: "error", text: "Automated acquisition requires an approved source and a source URL." });
+        return;
+      }
+      try {
+        const parsedUrl = new URL(sourceForm.source_url.trim());
+        if (parsedUrl.protocol !== "https:" || parsedUrl.username || parsedUrl.password) {
+          throw new Error("Automated source URLs must use HTTPS and cannot contain embedded credentials.");
+        }
+      } catch (error: any) {
+        setNotice({ kind: "error", text: error.message || "Enter a valid HTTPS source URL." });
+        return;
+      }
+      const refreshMinutes = Number(sourceForm.acquisition_interval_minutes);
+      if (!Number.isInteger(refreshMinutes) || refreshMinutes < 15 || refreshMinutes > 10080) {
+        setNotice({ kind: "error", text: "The source refresh interval must be between 15 and 10,080 minutes." });
+        return;
+      }
+      if (!sourceForm.acquisition_sector_id) {
+        setNotice({ kind: "error", text: "Choose the industry sector for records collected from this source." });
+        return;
+      }
+      try {
+        const parsed = JSON.parse(sourceForm.acquisition_rules_text || "{}");
+        if (!parsed || Array.isArray(parsed) || typeof parsed !== "object") throw new Error("Rules must be a JSON object.");
+        acquisitionRules = parsed as Record<string, unknown>;
+      } catch (error: any) {
+        setNotice({ kind: "error", text: error.message || "Collection rules must be valid JSON." });
+        return;
+      }
+      acquisitionRules.sector_id = sourceForm.acquisition_sector_id;
+    }
+
     setBusy(true);
     const baseSource = {
       name: sourceForm.name.trim(),
       institution: sourceForm.institution.trim() || null,
       source_type: sourceForm.source_type,
-      acquisition_mode: sourceForm.acquisition_mode,
+      acquisition_mode: sourceForm.acquisition_enabled ? "api" : sourceForm.acquisition_mode,
       source_url: sourceForm.source_url.trim() || null,
       access_status: sourceForm.access_status,
       notes: sourceForm.notes.trim() || null,
     };
     try {
+      const configuredSource = {
+        ...baseSource,
+        reliability_rating: sourceForm.reliability_rating,
+        contact_reference: sourceForm.contact_reference.trim() || null,
+        connection_status: sourceForm.connection_status,
+        acquisition_enabled: sourceForm.acquisition_enabled,
+        acquisition_connector: sourceForm.acquisition_connector,
+        acquisition_interval_minutes: Number(sourceForm.acquisition_interval_minutes),
+        acquisition_rules: acquisitionRules,
+      };
       try {
-        await adminApi.insert("intelligence_sources", {
-          ...baseSource,
-          reliability_rating: sourceForm.reliability_rating,
-          contact_reference: sourceForm.contact_reference.trim() || null,
-          connection_status: sourceForm.connection_status,
-        });
+        await adminApi.insert("intelligence_sources", configuredSource);
       } catch (colErr: any) {
-        if (/does not exist|schema cache/i.test(String(colErr?.message || ""))) {
+        if (!sourceForm.acquisition_enabled && /does not exist|schema cache/i.test(String(colErr?.message || ""))) {
           await adminApi.insert("intelligence_sources", baseSource);
         } else {
           throw colErr;
@@ -580,14 +656,41 @@ export default function IntelligenceManager({
         reliability_rating: "unassessed",
         contact_reference: "",
         connection_status: "not_configured",
+        acquisition_enabled: false,
+        acquisition_connector: "rss",
+        acquisition_interval_minutes: 360,
+        acquisition_sector_id: "",
+        acquisition_rules_text: '{"max_items":25,"include_keywords":[],"exclude_keywords":[]}',
         notes: "",
       });
-      setNotice({ kind: "success", text: "Source registered." });
+      setNotice({
+        kind: "success",
+        text: sourceForm.acquisition_enabled
+          ? "Source registered and scheduled for automated acquisition."
+          : "Source registered.",
+      });
       await load();
     } catch (e: any) {
       setNotice({ kind: "error", text: e.message || "Source could not be registered." });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function runAcquisition() {
+    setRunningAcquisition(true);
+    try {
+      const result = await adminApi.runAcquisition();
+      setNotice({
+        kind: "success",
+        text: "Acquisition worker accepted the run. Refresh the job monitor to see processing results.",
+      });
+      await load();
+      return result;
+    } catch (e: any) {
+      setNotice({ kind: "error", text: e.message || "The acquisition worker could not be started." });
+    } finally {
+      setRunningAcquisition(false);
     }
   }
 
@@ -1398,6 +1501,68 @@ export default function IntelligenceManager({
 
       {pane === "sources" && (
         <div className="grid gap-4 xl:grid-cols-2">
+          <Card className="xl:col-span-2">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+              <div>
+                <CardTitle>Automated Acquisition Monitor</CardTitle>
+                <CardDescription>
+                  Scheduled source collection, background jobs, duplicate checks and recovery. Collected records remain unverified drafts.
+                </CardDescription>
+              </div>
+              <Button onClick={() => void runAcquisition()} disabled={runningAcquisition}>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                {runningAcquisition ? "Starting acquisition..." : "Run acquisition now"}
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-md border p-3">
+                  <p className="text-xs text-muted-foreground">Automated sources</p>
+                  <p className="text-xl font-semibold">{sources.filter((source) => source.acquisition_enabled).length}</p>
+                </div>
+                <div className="rounded-md border p-3">
+                  <p className="text-xs text-muted-foreground">Queued / running / retrying</p>
+                  <p className="text-xl font-semibold">{acquisitionJobs.filter((job) => ["queued", "running", "retry_wait"].includes(job.status)).length}</p>
+                </div>
+                <div className="rounded-md border p-3">
+                  <p className="text-xs text-muted-foreground">Failed jobs</p>
+                  <p className="text-xl font-semibold">{acquisitionJobs.filter((job) => job.status === "failed").length}</p>
+                </div>
+                <div className="rounded-md border p-3">
+                  <p className="text-xs text-muted-foreground">Records collected in recent jobs</p>
+                  <p className="text-xl font-semibold">{acquisitionJobs.reduce((total, job) => total + Number(job.items_inserted || 0), 0)}</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium">Recent acquisition jobs</p>
+                  <Button size="sm" variant="outline" onClick={() => void load()}>
+                    Refresh monitor
+                  </Button>
+                </div>
+                {acquisitionJobs.slice(0, 8).map((job) => (
+                  <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
+                    <div className="min-w-0">
+                      <p className="font-medium">{sourceName(job.source_id)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(job.created_at).toLocaleString()} · Attempt {job.attempt_count}/{job.max_attempts}
+                        {job.items_seen ? " · Seen " + job.items_seen + " · Added " + job.items_inserted + " · Duplicates " + job.items_duplicates : ""}
+                      </p>
+                      {job.error_message && <p className="mt-1 text-xs text-destructive">{job.error_message}</p>}
+                    </div>
+                    <Badge variant={job.status === "failed" ? "destructive" : job.status === "succeeded" ? "default" : "outline"}>
+                      {nice(job.status)}
+                    </Badge>
+                  </div>
+                ))}
+                {!acquisitionJobs.length && (
+                  <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+                    No acquisition jobs yet. Approve a source, configure a permitted feed or API and enable collection.
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader>
               <CardTitle>Registered Sources &amp; Integration Status</CardTitle>
@@ -1423,6 +1588,7 @@ export default function IntelligenceManager({
                           void updateSourceField(s, {
                             access_status: e.target.value,
                             is_active: e.target.value !== "inactive",
+                            acquisition_enabled: e.target.value === "approved" ? Boolean(s.acquisition_enabled) : false,
                           })
                         }
                       >
@@ -1456,6 +1622,26 @@ export default function IntelligenceManager({
                       </select>
                     </div>
                   </div>
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(s.acquisition_enabled)}
+                        disabled={busy || s.access_status !== "approved" || !s.source_url?.startsWith("https://")}
+                        onChange={(e) =>
+                          void updateSourceField(s, {
+                            acquisition_enabled: e.target.checked,
+                            acquisition_mode: e.target.checked ? "api" : s.acquisition_mode,
+                          })
+                        }
+                      />
+                      Automated collection
+                    </label>
+                    <Badge variant="outline">{nice(s.last_acquisition_status || "not_configured")}</Badge>
+                    {typeof s.last_acquisition_count === "number" && <span>{s.last_acquisition_count} records in last run</span>}
+                    {s.last_acquisition_at && <span>Last run: {new Date(s.last_acquisition_at).toLocaleString()}</span>}
+                  </div>
+                  {s.last_acquisition_error && <p className="text-xs text-destructive">{s.last_acquisition_error}</p>}
                   {s.contact_reference && <p className="text-xs text-muted-foreground">Contact: {s.contact_reference}</p>}
                   {s.notes && <p className="text-xs text-muted-foreground">{s.notes}</p>}
                 </div>
@@ -1559,11 +1745,83 @@ export default function IntelligenceManager({
                   Source URL
                   <input
                     type="url"
+                    required={sourceForm.acquisition_enabled}
                     className="mt-1 h-10 w-full rounded border bg-background px-3"
                     value={sourceForm.source_url}
                     onChange={(e) => setSourceForm((p) => ({ ...p, source_url: e.target.value }))}
+                    placeholder="https://provider.example/feed.xml"
                   />
                 </label>
+                <div className="space-y-3 rounded-md border p-3">
+                  <label className="flex items-start gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={sourceForm.acquisition_enabled}
+                      onChange={(e) => setSourceForm((p) => ({ ...p, acquisition_enabled: e.target.checked, acquisition_mode: e.target.checked ? "api" : p.acquisition_mode }))}
+                    />
+                    Enable scheduled automated collection
+                  </label>
+                  {sourceForm.acquisition_enabled && (
+                    <div className="space-y-3">
+                      <p className="text-xs text-muted-foreground">
+                        Only enable an API or feed when its provider permits automated access and the intended use is allowed. Source approval is required.
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <label className="block text-sm">
+                          Connector
+                          <select
+                            className="mt-1 h-10 w-full rounded border bg-background px-2"
+                            value={sourceForm.acquisition_connector}
+                            onChange={(e) => setSourceForm((p) => ({ ...p, acquisition_connector: e.target.value }))}
+                          >
+                            <option value="rss">RSS feed</option>
+                            <option value="atom">Atom feed</option>
+                            <option value="json_api">JSON API</option>
+                          </select>
+                        </label>
+                        <label className="block text-sm">
+                          Refresh interval (minutes)
+                          <input
+                            type="number"
+                            min={15}
+                            max={10080}
+                            required
+                            className="mt-1 h-10 w-full rounded border bg-background px-3"
+                            value={sourceForm.acquisition_interval_minutes}
+                            onChange={(e) => setSourceForm((p) => ({ ...p, acquisition_interval_minutes: Number(e.target.value) }))}
+                          />
+                        </label>
+                        <label className="block text-sm">
+                          Classify under sector
+                          <select
+                            required
+                            className="mt-1 h-10 w-full rounded border bg-background px-2"
+                            value={sourceForm.acquisition_sector_id}
+                            onChange={(e) => setSourceForm((p) => ({ ...p, acquisition_sector_id: e.target.value }))}
+                          >
+                            <option value="">Select sector</option>
+                            {sectors.filter((sector) => sector.is_active).map((sector) => (
+                              <option key={sector.id} value={sector.id}>{sector.name}</option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <label className="block text-sm">
+                        Source-specific collection rules (JSON)
+                        <textarea
+                          className="mt-1 w-full rounded border bg-background p-2 font-mono text-xs"
+                          rows={5}
+                          value={sourceForm.acquisition_rules_text}
+                          onChange={(e) => setSourceForm((p) => ({ ...p, acquisition_rules_text: e.target.value }))}
+                        />
+                      </label>
+                      <p className="text-xs text-muted-foreground">
+                        JSON API sources can define items_path, fields, include_keywords, exclude_keywords, allowed_hosts, api_key_env and api_key_header. Keep API keys in Edge Function secrets, never here.
+                      </p>
+                    </div>
+                  )}
+                </div>
                 <label className="block text-sm">
                   Notes
                   <textarea

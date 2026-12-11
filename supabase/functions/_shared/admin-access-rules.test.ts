@@ -7,3 +7,5 @@ test("the admin desk cannot delete bookings", () => expect(deskAccessAllowed("DE
 test("the admin desk can manage intelligence records", () => expect(deskAccessAllowed("POST", "intelligence_records") && deskAccessAllowed("PATCH", "intelligence_records") && deskAccessAllowed("GET", "intelligence_records")).toBe(true));
 test("the admin desk cannot delete intelligence records", () => expect(deskAccessAllowed("DELETE", "intelligence_records")).toBe(false));
 test("the admin desk can manage sectors and sources", () => expect(deskAccessAllowed("POST", "intelligence_sectors") && deskAccessAllowed("PATCH", "intelligence_sources")).toBe(true));
+test("the admin desk can read acquisition job monitoring", () => expect(deskAccessAllowed("GET", "intelligence_acquisition_jobs")).toBe(true));
+test("the admin desk cannot directly write acquisition jobs", () => expect(deskAccessAllowed("POST", "intelligence_acquisition_jobs") || deskAccessAllowed("PATCH", "intelligence_acquisition_jobs")).toBe(false));

@@ -30,6 +30,22 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    if (action === "run_acquisition") {
+      const cronSecret = Deno.env.get("LOVABLE_CRON_SECRET");
+      if (!cronSecret) return json({ error: "The acquisition worker secret is not configured." }, 503);
+      const response = await fetch(url + "/functions/v1/intelligence-acquisition", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: service,
+          Authorization: "Bearer " + cronSecret,
+        },
+        body: JSON.stringify({ trigger: "system_manager", background: true }),
+      });
+      const result = await response.json().catch(() => ({ error: "The acquisition worker returned an unreadable response." }));
+      return json(result, response.status);
+    }
+
     if (action === "rest") {
       const method = String(input.method || "GET").toUpperCase();
       const table = String(input.table || "");
