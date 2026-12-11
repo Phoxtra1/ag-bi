@@ -11,6 +11,7 @@ The active product is a business information directory and intelligence marketpl
 - **Info Services:** trade and supplier information, company/document/claim verification, and tailored business information requests.
 - **System Manager:** source and intelligence record management, verification and publication review, product catalog, requests, appointments, quotations, payments, customer access and audit history.
 - **Intelligence foundation:** sectors, subsectors, registered sources, structured records, evidence provenance, verification history and product catalog.
+- **Automated intelligence acquisition:** scheduled RSS, Atom and permitted JSON API connectors, source-specific collection rules, extraction, rule-based classification, per-source deduplication, job monitoring and retry/recovery. New material remains unverified until reviewed.
 
 ## Active architecture
 
@@ -55,4 +56,4 @@ npm run build
 
 AG-BI is not a general-purpose conspiracy, classified-information or universal research search product. Its direction is business and industry intelligence: supplier and buyer information, company profiles, trade and supply information, market developments, opportunities, risks and commercial datasets.
 
-The next major technical phase is automated acquisition from approved APIs, feeds, licensed datasets and other permitted sources, followed by normalization, deduplication, AI-assisted classification, evidence assessment and scheduled refresh.
+Automated acquisition now has a repository implementation. See [Automated Intelligence Acquisition](docs/INTELLIGENCE_ACQUISITION.md) for connector rules, secret configuration, deployment and operations. Additional connectors and richer extraction can be added source by source as access terms are approved.
