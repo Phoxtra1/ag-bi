@@ -219,16 +219,6 @@ export const backend = {
   async invoke<T=any>(fn:string,body:Record<string,unknown>):Promise<T>{
     return request(`/functions/v1/${fn}`,{method:"POST",body:JSON.stringify(body)});
   },
-  async discover(input:{question:string;context?:string|null;mode?:"general"|"sensitive"}) {
-    const session=getSession();
-    if(!session) throw new Error("Sign in to run and save an information discovery.");
-    return request("/functions/v1/info-discovery",{method:"POST",body:JSON.stringify({action:"discover",...input})});
-  },
-  async unlockDiscovery(runId:string) {
-    const session=getSession();
-    if(!session) throw new Error("Sign in to unlock your report.");
-    return request("/functions/v1/info-discovery",{method:"POST",body:JSON.stringify({action:"unlock",run_id:runId})});
-  },
   async role(userId:string):Promise<string|null> {
     const rows=await request(`/rest/v1/user_roles?select=role&user_id=eq.${encodeURIComponent(userId)}&limit=1`);
     return rows?.[0]?.role || null;
