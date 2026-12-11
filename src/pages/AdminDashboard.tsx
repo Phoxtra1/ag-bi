@@ -206,7 +206,7 @@ export default function AdminDashboard({ setNotice }: Props) {
   const pendingDeliveries = requests.filter((x) => ["paid", "in_progress", "completed"].includes(x.status));
   const outstandingInvoices = invoices.filter((x) => ["draft", "issued", "overdue"].includes(x.status));
   const verificationQueueCount = records.filter(
-    (r) => ["unverified", "under_review", "requires_further_confirmation"].includes(r.verification_status) || r.publication_status === "review",
+    (r) => ["unverified", "under_review", "corroborated", "disputed", "outdated", "rejected", "requires_further_confirmation"].includes(r.verification_status) || r.publication_status === "review",
   ).length;
   const reviewDueCount = records.filter(
     (r) => r.next_review_at && new Date(r.next_review_at).getTime() <= Date.now() && r.publication_status !== "archived",
