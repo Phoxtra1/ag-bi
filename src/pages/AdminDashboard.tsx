@@ -12,14 +12,13 @@ import {
   RefreshCw,
   Search,
   Settings,
-  ShieldCheck,
   Users,
   Wallet,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { adminApi } from "@/lib/backend";
+import { adminApi, backend } from "@/lib/backend";
 import IntelligenceManager from "@/components/admin/IntelligenceManager";
 import ProductManager from "@/components/admin/ProductManager";
 import { AppShellFrame, type AppNavSection } from "@/components/platform/AppShellFrame";
@@ -95,10 +94,6 @@ export default function AdminDashboard({ setNotice }: Props) {
   noticeRef.current = setNotice;
 
   const [tab, setTab] = useState<Tab>("overview");
-  const [authorized, setAuthorized] = useState(false);
-  const [accessCode, setAccessCode] = useState("");
-  const [authorizing, setAuthorizing] = useState(false);
-  const [authorizationError, setAuthorizationError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -204,32 +199,14 @@ export default function AdminDashboard({ setNotice }: Props) {
   }, []);
 
   useEffect(() => {
-    if (authorized) void load();
-  }, [load, authorized]);
-
-  async function unlockSystemManager(e: React.FormEvent) {
-    e.preventDefault();
-    if (!accessCode.trim()) return;
-    setAuthorizing(true);
-    setAuthorizationError("");
-    try {
-      const result = await adminApi.authorize(accessCode.trim());
-      if (!result?.ok) throw new Error("The access code could not be verified.");
-      setAuthorized(true);
-      setAccessCode("");
-    } catch (error: any) {
-      setAuthorizationError(error?.message || "System Manager access could not be verified.");
-      adminApi.clearAccessCode();
-    } finally {
-      setAuthorizing(false);
-    }
-  }
+    void backend.waitForSuiteSession().then(() => load());
+  }, [load]);
 
   const activeRequests = requests.filter((x) => !["completed", "released", "declined", "cancelled"].includes(x.status));
   const pendingDeliveries = requests.filter((x) => ["paid", "in_progress", "completed"].includes(x.status));
   const outstandingInvoices = invoices.filter((x) => ["draft", "issued", "overdue"].includes(x.status));
   const verificationQueueCount = records.filter(
-    (r) => ["unverified", "under_review", "requires_further_confirmation"].includes(r.verification_status) || r.publication_status === "review",
+    (r) => ["unverified", "under_review", "corroborated", "disputed", "outdated", "rejected", "requires_further_confirmation"].includes(r.verification_status) || r.publication_status === "review",
   ).length;
   const reviewDueCount = records.filter(
     (r) => r.next_review_at && new Date(r.next_review_at).getTime() <= Date.now() && r.publication_status !== "archived",
@@ -676,29 +653,6 @@ export default function AdminDashboard({ setNotice }: Props) {
     } finally {
       setBusy(false);
     }
-  }
-
-  if (!authorized) {
-    return (
-      <div className="min-h-screen bg-[#faf9fd] px-4 py-10 text-[#241638]">
-        <div className="mx-auto mt-16 max-w-md rounded-2xl border border-[#e7e0f0] bg-white p-6 shadow-sm">
-          <div className="mb-5 flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#f5f1fc] text-[#5935a8]"><ShieldCheck size={22} /></span>
-            <div><h1 className="text-lg font-semibold">System Manager</h1><p className="text-sm text-[#756b84]">Enter your administrator access code.</p></div>
-          </div>
-          <form onSubmit={unlockSystemManager} className="space-y-3">
-            <label htmlFor="system-manager-code" className="block text-sm font-medium">Access code</label>
-            <input id="system-manager-code" type="password" autoComplete="current-password" value={accessCode} onChange={(e) => setAccessCode(e.target.value)} className="w-full rounded-lg border border-[#d9d1e5] px-3 py-3 outline-none focus:border-[#7650c8]" required />
-            {authorizationError && <p role="alert" className="text-sm text-red-600">{authorizationError}</p>}
-            <button type="submit" disabled={authorizing || !accessCode.trim()} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#5935a8] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-              {authorizing ? <RefreshCw size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
-              {authorizing ? "Verifying…" : "Unlock System Manager"}
-            </button>
-          </form>
-          <Link to="/" className="mt-4 inline-block text-sm font-medium text-[#5935a8] hover:underline">Return to platform</Link>
-        </div>
-      </div>
-    );
   }
 
   if (loading) {

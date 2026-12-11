@@ -10,7 +10,7 @@ Build a business intelligence and information infrastructure that acquires, proc
 - Keep Supabase as the active application backend.
 - Retire the legacy Appwrite module platform and its duplicate screens/functions.
 - Preserve customer authentication, Info Services, customer dashboard, System Manager, Stripe payments, Paystack appointment payments, email delivery, database migrations and audit records.
-- Enforce the System Manager access code server-side on every administrative request.
+- Use the existing Amineva Suite Console administrator gateway; do not add a second `/admin` access-code prompt.
 - Keep historical Supabase migrations intact; do not rewrite already-applied migrations.
 - Align repository documentation with the business intelligence direction.
 
@@ -25,10 +25,12 @@ Build a business intelligence and information infrastructure that acquires, proc
 
 ## Phase 3 — Intelligence processing and verification
 
-- Match businesses, products, suppliers, buyers and related entities.
-- Track evidence, provenance, confidence and contradictory claims.
-- Introduce human review queues and auditable verification decisions.
-- Maintain record versions, freshness indicators and review schedules.
+- Create canonical business/entity profiles with normalized names, registration identifiers, sector and geographic attributes.
+- Track source-backed evidence, provenance, publication dates, contradictory claims and evidence review status.
+- Generate AI-assisted entity relationship suggestions from accepted evidence; keep suggestions unverified until a human reviewer confirms them.
+- Introduce auditable verification decisions and evidence-linked review queues.
+- Maintain immutable record snapshots, version numbers, freshness indicators and automatic review dates.
+- Add structured full-text search across records and entity profiles.
 - Prevent AI-generated inferences from being presented as verified facts.
 
 ## Phase 4 — Commercial intelligence marketplace

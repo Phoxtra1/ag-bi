@@ -34,6 +34,15 @@ function AppShell() {
   const [boot, setBoot] = useState(true);
 
   useEffect(() => {
+    const receiveSuiteMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent || event.data?.type !== "AMINEVA_SUITE_SESSION") return;
+      backend.acceptSuiteSessionToken(event.data.token);
+    };
+    window.addEventListener("message", receiveSuiteMessage);
+    return () => window.removeEventListener("message", receiveSuiteMessage);
+  }, []);
+
+  useEffect(() => {
     backend
       .user()
       .then(setUser)

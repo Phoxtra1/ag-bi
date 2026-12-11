@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminApi } from "@/lib/backend";
 import { businessTypeOptions, informationCategoryOptions } from "@/components/platform/types";
+import EntityIntelligenceManager from "@/components/admin/EntityIntelligenceManager";
 
 type Sector = {
   id: string;
@@ -103,7 +104,7 @@ type RecordRow = {
   created_at: string;
 };
 
-type Pane = "repository" | "intake" | "sectors" | "sources" | "review";
+type Pane = "repository" | "intake" | "sectors" | "sources" | "review" | "entities";
 
 const recordTypes = [
   "business_profile",
@@ -123,7 +124,11 @@ const recordTypes = [
 const verificationStates = [
   "unverified",
   "under_review",
+  "corroborated",
   "verified",
+  "disputed",
+  "outdated",
+  "rejected",
   "contradicted",
   "inconclusive",
   "requires_further_confirmation",
@@ -202,6 +207,8 @@ export default function IntelligenceManager({
   const [sources, setSources] = useState<Source[]>([]);
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [verificationLogs, setVerificationLogs] = useState<any[]>([]);
+  const [versionHistory, setVersionHistory] = useState<any[]>([]);
+  const [historyRecord, setHistoryRecord] = useState<RecordRow | null>(null);
   const [acquisitionJobs, setAcquisitionJobs] = useState<AcquisitionJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -324,7 +331,7 @@ export default function IntelligenceManager({
     (r) => r.next_review_at && new Date(r.next_review_at).getTime() <= Date.now() && r.publication_status !== "archived",
   ).length;
   const reviewCount = records.filter(
-    (r) => r.publication_status === "review" || r.verification_status === "under_review",
+    (r) => r.publication_status === "review" || ["under_review", "disputed", "outdated", "requires_further_confirmation"].includes(r.verification_status),
   ).length;
   const publishedCount = records.filter((r) => r.publication_status === "published").length;
 
@@ -818,10 +825,27 @@ export default function IntelligenceManager({
     }
   }
 
+  async function viewVersionHistory(r: RecordRow) {
+    setHistoryRecord(r);
+    try {
+      const rows = await adminApi.table<any>(
+        "intelligence_record_versions",
+        "select=id,version,change_reason,changed_by,created_at,snapshot&record_id=eq." + r.id + "&order=version.desc&limit=50",
+      );
+      setVersionHistory(rows || []);
+    } catch (error: any) {
+      setVersionHistory([]);
+      setNotice({ kind: "error", text: error.message || "Record version history could not be loaded." });
+    }
+  }
+
   async function changeStatus(r: RecordRow, field: "verification_status" | "publication_status", value: string) {
     setBusy(true);
     try {
       const patch: any = { [field]: value };
+      if (field === "verification_status" && ["disputed", "outdated", "rejected", "contradicted"].includes(value) && r.publication_status === "published") {
+        patch.publication_status = "review";
+      }
       if (field === "verification_status" && value === "verified") {
         const src = sources.find((s) => s.id === r.source_id);
         if (!src || src.access_status !== "approved" || !src.is_active || (!r.evidence_url && !r.source_reference)) {
@@ -912,6 +936,7 @@ export default function IntelligenceManager({
             { id: "sectors", label: "Classifications", icon: Tags },
             { id: "sources", label: "Sources & Feeds", icon: FileUp },
             { id: "review", label: "Verification Centre", icon: ShieldCheck },
+            { id: "entities", label: "Entities & Relationships", icon: Database },
           ] as const
         ).map((t) => {
           const I = t.icon;
@@ -923,6 +948,8 @@ export default function IntelligenceManager({
           );
         })}
       </div>
+
+      {pane === "entities" && <EntityIntelligenceManager setNotice={setNotice} />}
 
       {pane === "repository" && (
         <Card>
@@ -1004,6 +1031,9 @@ export default function IntelligenceManager({
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline">{nice(r.verification_status)}</Badge>
                       <Badge>{nice(r.publication_status)}</Badge>
+                      <Button size="sm" variant="outline" onClick={() => void viewVersionHistory(r)}>
+                        <History className="mr-1 h-3 w-3" />History
+                      </Button>
                       <Button size="sm" variant="outline" onClick={() => editRecord(r)}>
                         Edit
                       </Button>
@@ -1011,6 +1041,24 @@ export default function IntelligenceManager({
                   </div>
                 </div>
               ))}
+            {historyRecord && (
+              <div className="mt-4 rounded-lg border p-3">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div><p className="font-medium">Version history — {historyRecord.title}</p><p className="text-xs text-muted-foreground">Immutable snapshots captured when this record changes.</p></div>
+                  <Button size="sm" variant="ghost" onClick={() => { setHistoryRecord(null); setVersionHistory([]); }}>Close</Button>
+                </div>
+                <div className="space-y-2">
+                  {versionHistory.map((item) => (
+                    <div key={item.id} className="rounded border p-2 text-sm">
+                      <div className="flex flex-wrap justify-between gap-2"><strong>Version {item.version}</strong><span className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</span></div>
+                      <p className="text-xs text-muted-foreground">{item.change_reason || "Record snapshot"}{item.changed_by ? ` · ${item.changed_by}` : ""}</p>
+                      <p className="mt-1 text-xs">{item.snapshot?.verification_status ? `Verification: ${nice(item.snapshot.verification_status)}` : ""}{item.snapshot?.publication_status ? ` · Publication: ${nice(item.snapshot.publication_status)}` : ""}</p>
+                    </div>
+                  ))}
+                  {!versionHistory.length && <p className="text-sm text-muted-foreground">No saved snapshots found for this record.</p>}
+                </div>
+              </div>
+            )}
               {!visible.length && (
                 <p className="py-8 text-center text-sm text-muted-foreground">
                   No matching intelligence records yet. Add a record or import a validated CSV dataset.
