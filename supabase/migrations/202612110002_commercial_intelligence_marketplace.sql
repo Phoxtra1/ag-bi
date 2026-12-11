@@ -35,6 +35,13 @@ alter table public.information_products
 alter table public.information_product_orders
   add column if not exists stripe_subscription_id text;
 
+-- Customer transaction history does not need Stripe Checkout or subscription IDs.
+revoke all on public.information_product_orders from anon, authenticated;
+grant select (
+  id, user_id, product_id, stripe_payment_intent_id, amount, currency,
+  payment_status, paid_at, created_at, updated_at
+) on public.information_product_orders to authenticated;
+
 create index if not exists information_product_orders_subscription_idx
   on public.information_product_orders(stripe_subscription_id)
   where stripe_subscription_id is not null;
