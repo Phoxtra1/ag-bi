@@ -98,8 +98,10 @@ function productMeta(p: InformationProduct) {
 
 function purchaseTypeLabel(p: InformationProduct) {
   if (p.pricing_method === "subscription") {
-    const days = p.access_duration_days || 90;
-    return days === 90 ? "Quarterly Sector Subscription (90 days)" : `Sector Subscription (${days} days)`;
+    const interval = p.subscription_interval || "month";
+    const count = p.subscription_interval_count || 3;
+    const intervalLabel = count === 1 ? interval : interval === "month" && count === 3 ? "quarter" : count + " " + interval + (count === 1 ? "" : "s");
+    return "Recurring Sector Subscription · " + intervalLabel;
   }
   if (p.pricing_method === "quote") return "Quotation Required";
   return "One-Time Purchase";
@@ -912,6 +914,11 @@ export function InformationDirectory({
                             <span>
                               <b>Coverage:</b> {p.geography || "Multi-market"}
                             </span>
+                            {(meta.coverageStart || meta.coverageEnd) && (
+                              <span><b>Period:</b> {meta.coverageStart || "—"} to {meta.coverageEnd || "Current"}</span>
+                            )}
+                            {meta.recordCount != null && <span><b>Records:</b> {Number(meta.recordCount).toLocaleString()}</span>}
+                            {meta.refreshFrequency && <span><b>Updates:</b> {meta.refreshFrequency}</span>}
                             <span>
                               <b>Purchase type:</b> {purchaseTypeLabel(p)}
                             </span>
@@ -928,14 +935,14 @@ export function InformationDirectory({
                             {p.pricing_method === "quote"
                               ? "Quotation required"
                               : `${formatMoney(p.price, currencyCode)}${
-                                  p.pricing_method === "subscription" ? " / quarter" : ""
+                                  p.pricing_method === "subscription" ? " / " + (p.subscription_interval_count === 3 && (p.subscription_interval || "month") === "month" ? "quarter" : (p.subscription_interval_count || 3) + " " + (p.subscription_interval || "month") + (p.subscription_interval_count === 1 ? "" : "s")) : ""
                                 }`}
                           </b>
                           <span className="block text-[11px] text-[#6b7080]">
                             {p.pricing_method === "quote"
                               ? "Channel 2 · Service Request"
                               : p.pricing_method === "subscription"
-                                ? "Quarterly Sector Subscription (USD)"
+                                ? "Automatically recurring subscription (USD)"
                                 : "One-Time Purchase (USD)"}
                           </span>
                         </div>
@@ -1309,6 +1316,14 @@ export function InformationDirectory({
             {productMeta(previewProduct).included && (
               <div className="mt-3 rounded-lg bg-[#faf8fd] p-3 text-xs text-[#4b3a5a]">
                 <b>Scope &amp; What You Receive:</b> {productMeta(previewProduct).included}
+              </div>
+            )}
+            {(productMeta(previewProduct).coverageStart || productMeta(previewProduct).coverageEnd || productMeta(previewProduct).recordCount != null || productMeta(previewProduct).refreshFrequency || productMeta(previewProduct).methodology) && (
+              <div className="mt-3 grid gap-2 rounded-lg bg-[#faf8fd] p-3 text-xs text-[#4b3a5a]">
+                {(productMeta(previewProduct).coverageStart || productMeta(previewProduct).coverageEnd) && <p><b>Coverage period:</b> {productMeta(previewProduct).coverageStart || "—"} to {productMeta(previewProduct).coverageEnd || "Current"}</p>}
+                {productMeta(previewProduct).recordCount != null && <p><b>Dataset size:</b> {Number(productMeta(previewProduct).recordCount).toLocaleString()} records</p>}
+                {productMeta(previewProduct).refreshFrequency && <p><b>Refresh frequency:</b> {productMeta(previewProduct).refreshFrequency}</p>}
+                {productMeta(previewProduct).methodology && <p><b>Methodology:</b> {productMeta(previewProduct).methodology}</p>}
               </div>
             )}
             <div className="mt-4">
