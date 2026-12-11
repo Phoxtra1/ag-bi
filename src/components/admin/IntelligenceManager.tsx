@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminApi } from "@/lib/backend";
 import { businessTypeOptions, informationCategoryOptions } from "@/components/platform/types";
+import EntityIntelligenceManager from "@/components/admin/EntityIntelligenceManager";
 
 type Sector = {
   id: string;
@@ -103,7 +104,7 @@ type RecordRow = {
   created_at: string;
 };
 
-type Pane = "repository" | "intake" | "sectors" | "sources" | "review";
+type Pane = "repository" | "intake" | "sectors" | "sources" | "review" | "entities";
 
 const recordTypes = [
   "business_profile",
@@ -912,6 +913,7 @@ export default function IntelligenceManager({
             { id: "sectors", label: "Classifications", icon: Tags },
             { id: "sources", label: "Sources & Feeds", icon: FileUp },
             { id: "review", label: "Verification Centre", icon: ShieldCheck },
+            { id: "entities", label: "Entities & Relationships", icon: Database },
           ] as const
         ).map((t) => {
           const I = t.icon;
@@ -923,6 +925,8 @@ export default function IntelligenceManager({
           );
         })}
       </div>
+
+      {pane === "entities" && <EntityIntelligenceManager setNotice={setNotice} />}
 
       {pane === "repository" && (
         <Card>
