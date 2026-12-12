@@ -99,9 +99,10 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
           {s.source_url && <a className="text-xs text-primary underline" href={s.source_url} target="_blank" rel="noreferrer">Supporting source</a>}
           {["submitted","under_review","requires_clarification"].includes(s.status) && <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" disabled={busyId===s.id} onClick={()=>void reviewSignal(s,"under_review")}>Review</Button>
-            <Button size="sm" disabled={busyId===s.id} onClick={()=>void reviewSignal(s,"accepted")}>Accept for research</Button>\n            {s.status==="accepted" && <Button size="sm" variant="outline" disabled={analysingId===s.id} onClick={()=>void analyseSignal(s)}>{analysingId===s.id?"Dipa analysing…":"Analyse with Dipa"}</Button>}
+            <Button size="sm" disabled={busyId===s.id} onClick={()=>void reviewSignal(s,"accepted")}>Accept for research</Button>
             <Button size="sm" variant="destructive" disabled={busyId===s.id} onClick={()=>void reviewSignal(s,"rejected")}>Reject</Button>
           </div>}
+          {s.status==="accepted" && <Button size="sm" variant="outline" disabled={analysingId===s.id} onClick={()=>void analyseSignal(s)}>{analysingId===s.id?"Dipa analysing…":"Analyse with Dipa"}</Button>}
         </div>)}
         {!signals.length && <p className="text-sm text-muted-foreground">No Market Signal submissions have been received.</p>}
       </CardContent></Card>}
