@@ -9,6 +9,7 @@ import {
   Compass,
   Database,
   FileText,
+  FlaskConical,
   Mail,
   PackageCheck,
   RefreshCw,
@@ -25,6 +26,7 @@ import IntelligenceManager from "@/components/admin/IntelligenceManager";
 import ProductManager from "@/components/admin/ProductManager";
 import MarketAnalyticsManager from "@/components/admin/MarketAnalyticsManager";
 import IntelligenceAlertManager from "@/components/admin/IntelligenceAlertManager";
+import ResearchOperations from "@/components/admin/ResearchOperations";
 import { AppShellFrame, type AppNavSection } from "@/components/platform/AppShellFrame";
 
 type Props = { setNotice: (n: { kind: "success" | "error" | "info"; text: string }) => void };
@@ -34,6 +36,7 @@ type Tab =
   | "products"
   | "market-analytics"
   | "alerts"
+  | "research-operations"
   | "requests"
   | "appointments"
   | "quotations"
@@ -52,6 +55,7 @@ const navGroups: { heading: string; items: { id: Tab; label: string; icon: any }
       { id: "market-analytics", label: "Market Analytics", icon: LineChart },
       { id: "alerts", label: "Intelligent Alerts", icon: Bell },
       { id: "reports", label: "Research & Reports", icon: Search },
+      { id: "research-operations", label: "Research Operations", icon: FlaskConical },
     ],
   },
   {
@@ -741,6 +745,7 @@ export default function AdminDashboard({ setNotice }: Props) {
           {tab === "products" && <ProductManager setNotice={setNotice} />}
           {tab === "market-analytics" && <MarketAnalyticsManager setNotice={setNotice} />}
           {tab === "alerts" && <IntelligenceAlertManager setNotice={setNotice} />}
+          {tab === "research-operations" && <ResearchOperations setNotice={setNotice} />}
 
           {tab === "overview" && (
             <>
