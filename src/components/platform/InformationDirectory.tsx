@@ -4,23 +4,15 @@ import {
   BadgeCheck,
   Bookmark,
   BookmarkCheck,
-  Building2,
   ClipboardList,
   Compass,
   Database,
-  Factory,
-  Filter,
-  Globe2,
-   LineChart,
   LoaderCircle,
-   MapPin,
   PackageCheck,
   Search,
-  Ship,
-  Snowflake,
-  Sprout,
   X,
-} from "lucide-react";
+  LoaderCircle,
+ } from "lucide-react";
 import { backend } from "@/lib/backend";
 import { AppShellFrame, type AppNavSection } from "./AppShellFrame";
 import { ServiceRequestPanel } from "./ServiceRequestPanel";
@@ -35,9 +27,7 @@ import {
   type Subsector,
 } from "./types";
 
-const SECTOR_ICONS = [Snowflake, Building2, Sprout, Factory, Ship, LineChart, Globe2];
-
-export function InformationDirectory({
+ export function InformationDirectory({
   user,
   setUser,
   setNotice,
@@ -677,6 +667,7 @@ export function InformationDirectory({
         </>
       )}
 
+      </div>
       {/* Product Preview Modal (Sample ONLY — never exposes deliverable_content) */}
       {previewProduct && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Product preview">
