@@ -11,8 +11,7 @@ import {
   PackageCheck,
   Search,
   X,
-  LoaderCircle,
- } from "lucide-react";
+} from "lucide-react";
 import { backend } from "@/lib/backend";
 import { AppShellFrame, type AppNavSection } from "./AppShellFrame";
 import { ServiceRequestPanel } from "./ServiceRequestPanel";
@@ -27,7 +26,7 @@ import {
   type Subsector,
 } from "./types";
 
- export function InformationDirectory({
+export function InformationDirectory({
   user,
   setUser,
   setNotice,
