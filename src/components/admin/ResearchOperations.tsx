@@ -12,6 +12,7 @@ type Signal = {
 type Job = { id: string; job_type: string; status: string; provider: string | null; model_name: string | null; error_message: string | null; created_at: string; finished_at: string | null };
 type Finding = { id: string; title: string; finding_type: string; verification_status: string; publication_status: string; confidence: number | null; created_at: string };
 type Source = { id: string; name: string; connection_status: string | null; last_acquisition_status: string | null; last_acquisition_at: string | null; last_acquisition_error: string | null; access_status: string; is_active: boolean };
+type Health = { id: string; source_id: string; checked_at: string; status: string; http_status: number | null; response_time_ms: number | null; items_seen: number; error_message: string | null };
 
 const label = (value: string | null | undefined) => (value || "not recorded").replaceAll("_", " ");
 const date = (value: string | null | undefined) => value ? new Date(value).toLocaleString() : "—";
@@ -20,7 +21,7 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
   const [signals, setSignals] = useState<Signal[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [findings, setFindings] = useState<Finding[]>([]);
-  const [sources, setSources] = useState<Source[]>([]);
+  const [sources, setSources] = useState<Source[]>([]);\n  const [health, setHealth] = useState<Health[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [analysingId, setAnalysingId] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [s,j,f,src] = await Promise.all([
+      const [s,j,f,src,h] = await Promise.all([
         adminApi.table<Signal>("market_signal_contributions","select=*&order=created_at.desc&limit=100"),
         adminApi.table<Job>("research_analysis_jobs","select=*&order=created_at.desc&limit=100"),
         adminApi.table<Finding>("research_findings","select=*&order=created_at.desc&limit=100"),
@@ -67,6 +68,16 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
     } catch (error: any) {
       setNotice({kind:"error",text:error?.message || "Dipa analysis could not be completed."});
     } finally { setAnalysingId(null); }
+  };
+
+  const reviewFinding = async (finding: Finding, status: "review"|"rejected") => {
+    try {
+      await adminApi.update("research_findings", `id=eq.${finding.id}`, {
+        publication_status: status, reviewed_at: new Date().toISOString(), reviewed_by: "System Manager",
+      });
+      setNotice({kind:"success",text:status==="review"?"Finding moved to human review.":"Finding rejected."});
+      await load();
+    } catch (error: any) { setNotice({kind:"error",text:error?.message || "Could not update finding review status."}); }
   };
 
   const pending = signals.filter(s => ["submitted","under_review","requires_clarification"].includes(s.status)).length;
@@ -107,7 +118,7 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
         {!signals.length && <p className="text-sm text-muted-foreground">No Market Signal submissions have been received.</p>}
       </CardContent></Card>}
       {pane==="monitor" && <Card><CardHeader><CardTitle>Source Health & Collection Monitor</CardTitle><CardDescription>Displays source status saved by the acquisition worker. No synthetic uptime or collection figures.</CardDescription></CardHeader><CardContent className="space-y-2">
-        {sources.map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-3"><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">Access: {label(s.access_status)} · Last collection: {date(s.last_acquisition_at)}</p>{s.last_acquisition_error && <p className="mt-1 text-xs text-destructive">{s.last_acquisition_error}</p>}</div><div className="flex items-center gap-2"><Badge variant={s.connection_status==="connected"?"default":"outline"}>{label(s.connection_status)}</Badge><Badge variant="outline">{label(s.last_acquisition_status)}</Badge></div></div>)}
+        {sources.map(s=>{const recent=health.filter(h=>h.source_id===s.id).slice(0,3);return <div key={s.id} className="border-b py-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">Access: {label(s.access_status)} · Last collection: {date(s.last_acquisition_at)}</p>{s.last_acquisition_error && <p className="mt-1 text-xs text-destructive">{s.last_acquisition_error}</p>}</div><div className="flex items-center gap-2"><Badge variant={s.connection_status==="connected"?"default":"outline"}>{label(s.connection_status)}</Badge><Badge variant="outline">{label(s.last_acquisition_status)}</Badge></div></div>{recent.length>0 && <div className="mt-2 flex flex-wrap gap-2">{recent.map(h=><span key={h.id} className="rounded bg-muted px-2 py-1 text-[11px] text-muted-foreground">{label(h.status)} · {date(h.checked_at)} · {h.response_time_ms===null?"—":h.response_time_ms+" ms"} · {h.items_seen} items</span>)}</div>}</div>})}
         {!sources.length && <p className="text-sm text-muted-foreground">No registered sources found.</p>}
       </CardContent></Card>}
       {pane==="analysis" && <Card><CardHeader><CardTitle>Dipa Analysis Queue</CardTitle><CardDescription>Auditable analysis jobs. The queue is empty until a permitted research task is submitted to the analysis worker.</CardDescription></CardHeader><CardContent className="space-y-2">
@@ -115,7 +126,7 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
         {!jobs.length && <p className="text-sm text-muted-foreground">No analysis jobs have been run yet.</p>}
       </CardContent></Card>}
       {pane==="findings" && <Card><CardHeader><CardTitle>Evidence-backed Research Findings</CardTitle><CardDescription>AI interpretations and observations are not publishable until reviewed and corroborated.</CardDescription></CardHeader><CardContent className="space-y-2">
-        {findings.map(f=><div key={f.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-3"><div><p className="font-medium">{f.title}</p><p className="text-xs text-muted-foreground">{label(f.finding_type)} · Confidence: {f.confidence===null?"not supplied":Math.round(f.confidence*100)+"%"} · {date(f.created_at)}</p></div><div className="flex gap-2"><Badge variant="outline">{label(f.verification_status)}</Badge><Badge variant="outline">{label(f.publication_status)}</Badge></div></div>)}
+        {findings.map(f=><div key={f.id} className="border-b py-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium">{f.title}</p><p className="text-xs text-muted-foreground">{label(f.finding_type)} · Confidence: {f.confidence===null?"not supplied":Math.round(f.confidence*100)+"%"} · {date(f.created_at)}</p></div><div className="flex gap-2"><Badge variant="outline">{label(f.verification_status)}</Badge><Badge variant="outline">{label(f.publication_status)}</Badge></div></div>{f.publication_status==="draft" && <div className="mt-2 flex gap-2"><Button size="sm" variant="outline" onClick={()=>void reviewFinding(f,"review")}>Move to human review</Button><Button size="sm" variant="destructive" onClick={()=>void reviewFinding(f,"rejected")}>Reject</Button></div>}</div>)}
         {!findings.length && <p className="text-sm text-muted-foreground">No research findings recorded.</p>}
       </CardContent></Card>}
     </>}
