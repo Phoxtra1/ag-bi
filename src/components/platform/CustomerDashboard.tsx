@@ -215,10 +215,10 @@ export function CustomerDashboard({
   const [discovery, setDiscovery] = useState<any[]>([]);
   const [savedItems, setSavedItems] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
-    const [stripeSubscriptions, setStripeSubscriptions] = useState<any[]>([]);
+  const [stripeSubscriptions, setStripeSubscriptions] = useState<any[]>([]);
   const [profile, setProfile] = useState<any>(null);
-   const [billingPortalId, setBillingPortalId] = useState<string | null>(null);
-   const [openedProduct, setOpenedProduct] = useState<any>(null);
+  const [billingPortalId, setBillingPortalId] = useState<string | null>(null);
+  const [openedProduct, setOpenedProduct] = useState<any>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
   const [receiptItem, setReceiptItem] = useState<any>(null);
@@ -270,7 +270,7 @@ export function CustomerDashboard({
         backend.table<any>("customer_saved_items", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
         backend.table<any>("customer_notifications", `select=*&user_id=eq.${uid}&order=created_at.desc&limit=50`).catch(() => []),
         backend.table<any>("profiles", `select=*&id=eq.${uid}&limit=1`).catch(() => []),
-         backend.table<any>("information_product_subscriptions", `select=id,user_id,product_id,status,billing_interval,billing_interval_count,current_period_start,current_period_end,cancel_at_period_end,canceled_at,created_at,updated_at,information_products(id,title,description,product_type,geography)&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
+        backend.table<any>("information_product_subscriptions", `select=id,user_id,product_id,status,billing_interval,billing_interval_count,current_period_start,current_period_end,cancel_at_period_end,canceled_at,created_at,updated_at,information_products(id,title,description,product_type,geography)&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
       ]);
 
       setOrders(ord || []);
@@ -282,7 +282,7 @@ export function CustomerDashboard({
       setDiscovery(disc || []);
       setSavedItems(saved || []);
       setNotifications(notifs || []);
-       setStripeSubscriptions(productSubs || []);
+      setStripeSubscriptions(productSubs || []);
 
       const prof = profRows?.[0] || null;
       setProfile(prof);
@@ -563,7 +563,7 @@ export function CustomerDashboard({
     { id: "subscriptions", label: "My Subscriptions", icon: Repeat },
     { id: "transactions", label: "Payments & Transactions", icon: CreditCard },
     { id: "saved", label: "Saved Information", icon: Bookmark },
-     { id: "notifications", label: "Notifications", icon: Bell, badge: unreadCount },
+    { id: "notifications", label: "Notifications", icon: Bell, badge: unreadCount },
   ];
 
   const activeTabLabel =
