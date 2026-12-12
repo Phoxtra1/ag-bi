@@ -114,7 +114,7 @@ Deno.serve(async (req) => {
             finding_type: allowedTypes.has(item.finding_type) ? item.finding_type : "insight",
             title: String(item.title || "Research finding").slice(0, 240),
             finding_text: String(item.finding_text || "").slice(0, 6000),
-            confidence: Number.isFinite(Number(item.confidence)) ? Math.max(0, Math.min(1, Number(item.confidence))) : null,
+            confidence: typeof item.confidence === "number" && Number.isFinite(item.confidence) ? Math.max(0, Math.min(1, item.confidence)) : null,
             evidence_ids: ids,
             verification_status: ids.length ? (["source_confirmed","corroborated","disputed","rejected"].includes(item.verification_status) ? item.verification_status : "unverified") : "unverified",
             publication_status: "draft",
