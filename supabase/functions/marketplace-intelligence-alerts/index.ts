@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
       }
 
       const { error: updateError } = await admin
-        .from("customer_intelligence_alerts")
+        .from("intelligence_alert_rules")
         .update({ last_checked_at: now.toISOString(), updated_at: now.toISOString() })
         .eq("id", alert.id);
       if (updateError) throw updateError;
