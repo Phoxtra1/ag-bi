@@ -115,6 +115,46 @@ create table if not exists public.research_report_versions (
 create index if not exists research_report_versions_history_idx
   on public.research_report_versions(report_id, version desc);
 
+create or replace function public.capture_research_report_version()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  next_version integer;
+begin
+  if tg_op = 'UPDATE'
+     and (to_jsonb(new) - 'updated_at') is not distinct from (to_jsonb(old) - 'updated_at') then
+    return new;
+  end if;
+
+  select coalesce(max(version), 0) + 1
+    into next_version
+    from public.research_report_versions
+   where report_id = new.id;
+
+  insert into public.research_report_versions(report_id, version, snapshot, change_summary, created_by)
+  values (
+    new.id,
+    next_version,
+    to_jsonb(new),
+    case when tg_op = 'INSERT' then 'Report created' else 'Report updated' end,
+    auth.uid()
+  );
+
+  return new;
+end;
+$;
+
+revoke all on function public.capture_research_report_version() from public, anon, authenticated;
+grant execute on function public.capture_research_report_version() to service_role;
+
+drop trigger if exists reports_capture_research_version on public.reports;
+create trigger reports_capture_research_version
+  after insert or update on public.reports
+  for each row execute function public.capture_research_report_version();
+
 -- All research operations are accessed through the authenticated System Manager
 -- admin-desk allowlist or privileged Edge Functions, never direct customer reads.
 alter table public.research_analysis_jobs enable row level security;
