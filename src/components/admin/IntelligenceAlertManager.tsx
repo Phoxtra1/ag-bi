@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Bell, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { adminApi, backend } from "@/lib/backend";
+import { adminApi } from "@/lib/backend";
 
 type AlertRule = {
   id: string;
