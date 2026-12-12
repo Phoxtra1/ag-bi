@@ -30,3 +30,18 @@ test("the admin desk cannot directly write forecast points or delete forecast ru
   deskAccessAllowed("POST", "market_metric_forecast_points") ||
   deskAccessAllowed("DELETE", "market_metric_forecast_runs")
 ).toBe(false));
+test("the System Manager can review Market Signals without creating them through the admin desk", () => expect(
+  deskAccessAllowed("GET", "market_signal_contributions") &&
+  deskAccessAllowed("PATCH", "market_signal_contributions") &&
+  !deskAccessAllowed("POST", "market_signal_contributions") &&
+  !deskAccessAllowed("DELETE", "market_signal_contributions")
+).toBe(true));
+
+test("the System Manager can inspect Dipa jobs and findings but cannot delete research history", () => expect(
+  deskAccessAllowed("GET", "research_analysis_jobs") &&
+  deskAccessAllowed("GET", "research_findings") &&
+  deskAccessAllowed("PATCH", "research_findings") &&
+  !deskAccessAllowed("DELETE", "research_analysis_jobs") &&
+  deskAccessAllowed("GET", "research_source_health_checks") &&
+  deskAccessAllowed("GET", "research_report_versions")
+).toBe(true));
