@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Activity, AlertCircle, CheckCircle2, Clock3, Database, RefreshCw, ShieldCheck } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,8 +35,9 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
         adminApi.table<Job>("research_analysis_jobs","select=*&order=created_at.desc&limit=100"),
         adminApi.table<Finding>("research_findings","select=*&order=created_at.desc&limit=100"),
         adminApi.table<Source>("intelligence_sources","select=id,name,connection_status,last_acquisition_status,last_acquisition_at,last_acquisition_error,access_status,is_active&order=name.asc&limit=500"),
+        adminApi.table<Health>("research_source_health_checks","select=id,source_id,checked_at,status,http_status,response_time_ms,items_seen,error_message&order=checked_at.desc&limit=100"),
       ]);
-      setSignals(s || []); setJobs(j || []); setFindings(f || []); setSources(src || []);
+      setSignals(s || []); setJobs(j || []); setFindings(f || []); setSources(src || []); setHealth(h || []);
     } catch (error: any) {
       setNotice({kind:"error",text:error?.message || "Could not load research operations."});
     } finally { setLoading(false); }
