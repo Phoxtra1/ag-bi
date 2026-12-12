@@ -23,6 +23,7 @@ async function processJobs(admin: ReturnType<typeof createClient>, jobs: Job[]) 
   for (const job of jobs) {
     const runId = crypto.randomUUID();
     const now = new Date().toISOString();
+    const startedAt = Date.now();
     try {
       const { data: source, error: sourceError } = await admin
         .from("intelligence_sources")
@@ -86,6 +87,14 @@ async function processJobs(admin: ReturnType<typeof createClient>, jobs: Job[]) 
         })
         .eq("id", source.id);
 
+      await admin.from("research_source_health_checks").insert({
+        source_id: source.id,
+        status: status === "succeeded" ? "healthy" : "degraded",
+        response_time_ms: Date.now() - startedAt,
+        items_seen: prepared.itemsSeen,
+        metadata: { job_id: job.id, items_inserted: inserted, items_duplicates: duplicates, items_skipped: prepared.itemsSkipped },
+      }).then(() => undefined, () => undefined);
+
       results.push({ job_id: job.id, source_id: source.id, status, ...metrics });
     } catch (error) {
       const message = (error instanceof Error ? error.message : String(error)).slice(0, 1800);
@@ -113,6 +122,15 @@ async function processJobs(admin: ReturnType<typeof createClient>, jobs: Job[]) 
           last_acquisition_error: message,
         })
         .eq("id", job.source_id);
+
+      await admin.from("research_source_health_checks").insert({
+        source_id: job.source_id,
+        status: "unavailable",
+        response_time_ms: Date.now() - startedAt,
+        error_code: terminal ? "collection_failed" : "collection_retry",
+        error_message: message,
+        metadata: { job_id: job.id, attempt_count: job.attempt_count },
+      }).then(() => undefined, () => undefined);
 
       results.push({ job_id: job.id, source_id: job.source_id, status, error: message });
     }
