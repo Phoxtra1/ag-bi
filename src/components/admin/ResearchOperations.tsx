@@ -23,6 +23,7 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
   const [sources, setSources] = useState<Source[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [analysingId, setAnalysingId] = useState<string | null>(null);
   const [pane, setPane] = useState<"signals"|"monitor"|"analysis"|"findings">("signals");
 
   const load = useCallback(async () => {
@@ -56,6 +57,18 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
     } finally { setBusyId(null); }
   };
 
+  const analyseSignal = async (signal: Signal) => {
+    setAnalysingId(signal.id);
+    try {
+      const result = await adminApi.runDipaAnalysis({ contribution_id: signal.id });
+      setNotice({kind:"success",text:`Dipa completed the evidence-limited analysis and saved ${result.findings_created || 0} draft finding(s). They still require human review.`});
+      await load();
+      setPane("analysis");
+    } catch (error: any) {
+      setNotice({kind:"error",text:error?.message || "Dipa analysis could not be completed."});
+    } finally { setAnalysingId(null); }
+  };
+
   const pending = signals.filter(s => ["submitted","under_review","requires_clarification"].includes(s.status)).length;
   const failed = jobs.filter(j => j.status === "failed").length;
   const needsReview = findings.filter(f => f.publication_status === "review" || f.verification_status === "unverified").length;
@@ -86,7 +99,7 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
           {s.source_url && <a className="text-xs text-primary underline" href={s.source_url} target="_blank" rel="noreferrer">Supporting source</a>}
           {["submitted","under_review","requires_clarification"].includes(s.status) && <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" disabled={busyId===s.id} onClick={()=>void reviewSignal(s,"under_review")}>Review</Button>
-            <Button size="sm" disabled={busyId===s.id} onClick={()=>void reviewSignal(s,"accepted")}>Accept for research</Button>
+            <Button size="sm" disabled={busyId===s.id} onClick={()=>void reviewSignal(s,"accepted")}>Accept for research</Button>\n            {s.status==="accepted" && <Button size="sm" variant="outline" disabled={analysingId===s.id} onClick={()=>void analyseSignal(s)}>{analysingId===s.id?"Dipa analysing…":"Analyse with Dipa"}</Button>}
             <Button size="sm" variant="destructive" disabled={busyId===s.id} onClick={()=>void reviewSignal(s,"rejected")}>Reject</Button>
           </div>}
         </div>)}
