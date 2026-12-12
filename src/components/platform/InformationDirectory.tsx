@@ -42,6 +42,8 @@ export function InformationDirectory({
     new URLSearchParams(location.search).get("tab") === "service-request" ? "service-request" : "self-service",
   );
   const [prefillTopic, setPrefillTopic] = useState("");
+  const [signalForm, setSignalForm] = useState({ title: "", details: "", geography: "", source_url: "", signal_type: "market_observation" });
+  const [submittingSignal, setSubmittingSignal] = useState(false);
 
   // Live database state
   const [sectors, setSectors] = useState<Sector[]>([]);
@@ -142,6 +144,29 @@ export function InformationDirectory({
       active = false;
     };
   }, [user?.id, setNotice]);
+
+  const submitMarketSignal = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!user?.id) {
+      setNotice({ kind: "error", text: "Sign in before submitting a Market Signal." });
+      return;
+    }
+    setSubmittingSignal(true);
+    try {
+      await backend.insert("market_signal_contributions", {
+        user_id: user.id,
+        signal_type: signalForm.signal_type,
+        title: signalForm.title.trim(),
+        details: signalForm.details.trim(),
+        geography: signalForm.geography.trim() || null,
+        source_url: signalForm.source_url.trim() || null,
+      });
+      setSignalForm({ title: "", details: "", geography: "", source_url: "", signal_type: "market_observation" });
+      setNotice({ kind: "success", text: "Thank you. Your Market Signal has been received for internal review; it is not published automatically." });
+    } catch (error: any) {
+      setNotice({ kind: "error", text: error?.message || "Your Market Signal could not be submitted." });
+    } finally { setSubmittingSignal(false); }
+  };
 
   const sectorNameFor = (id: string | null) => sectors.find((s) => s.id === id)?.name || "Multi-sector";
   const subsectorNameFor = (id: string | null | undefined) => subsectors.find((s) => s.id === id)?.name || null;
@@ -642,6 +667,33 @@ export function InformationDirectory({
           </div>
         </>
       )}
+
+            <section className="mt-8 rounded-xl border border-[#e7e0f0] bg-white p-5 shadow-sm">
+              <div className="mb-4">
+                <h3 className="text-lg font-semibold text-[#20283a]">Contribute a Market Signal</h3>
+                <p className="mt-1 text-sm text-[#6b7080]">Share a voluntary market observation, buyer requirement, supplier update or opportunity. Contributions are private, reviewed by Amineva Global and are never published automatically.</p>
+              </div>
+              <form onSubmit={(event) => void submitMarketSignal(event)} className="grid gap-3 md:grid-cols-2">
+                <label className="grid gap-1 text-xs font-medium text-[#4b3a5a]">Signal type
+                  <select required value={signalForm.signal_type} onChange={(e) => setSignalForm(v => ({...v,signal_type:e.target.value}))} className="h-10 rounded-md border bg-white px-3 text-sm">
+                    <option value="market_observation">Market observation</option><option value="buyer_demand">Buyer demand</option><option value="supplier_update">Supplier update</option><option value="price_change">Price change</option><option value="trade_update">Trade update</option><option value="opportunity">Opportunity</option><option value="risk">Risk</option><option value="other">Other</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs font-medium text-[#4b3a5a]">Geography / market
+                  <input value={signalForm.geography} onChange={(e) => setSignalForm(v => ({...v,geography:e.target.value}))} maxLength={160} placeholder="e.g. Ghana, West Africa" className="h-10 rounded-md border bg-white px-3 text-sm"/>
+                </label>
+                <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">Short title
+                  <input required minLength={4} maxLength={180} value={signalForm.title} onChange={(e) => setSignalForm(v => ({...v,title:e.target.value}))} placeholder="What has changed or what have you observed?" className="h-10 rounded-md border bg-white px-3 text-sm"/>
+                </label>
+                <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">Details
+                  <textarea required minLength={20} maxLength={8000} rows={4} value={signalForm.details} onChange={(e) => setSignalForm(v => ({...v,details:e.target.value}))} placeholder="Describe the observation, timing and why it may matter." className="rounded-md border bg-white p-3 text-sm"/>
+                </label>
+                <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">Supporting public source URL (optional)
+                  <input type="url" pattern="https://.*" value={signalForm.source_url} onChange={(e) => setSignalForm(v => ({...v,source_url:e.target.value}))} placeholder="https://" className="h-10 rounded-md border bg-white px-3 text-sm"/>
+                </label>
+                <div className="md:col-span-2"><button type="submit" disabled={submittingSignal} className="btn btn-primary">{submittingSignal ? "Submitting…" : "Submit Market Signal"}</button></div>
+              </form>
+            </section>
 
       </div>
       {/* Product Preview Modal (Sample ONLY — never exposes deliverable_content) */}
