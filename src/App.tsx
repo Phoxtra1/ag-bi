@@ -12,7 +12,6 @@ import {
   ResetPasswordPage,
 } from "@/components/platform/AuthPages";
 import { InformationDirectory } from "@/components/platform/InformationDirectory";
-import { MarketOutlookPage } from "@/pages/MarketOutlookPage";
 import { CustomerDashboard } from "@/components/platform/CustomerDashboard";
 import type { Notice } from "@/components/platform/types";
 
@@ -88,7 +87,6 @@ function AppShell() {
 
   const usesOwnLayout = [
     "/",
-    "/market-outlook",
     "/login",
     "/signup",
     "/verify-email",
@@ -108,7 +106,7 @@ function AppShell() {
 
       <Routes>
         <Route path="/" element={<HomePage user={user} />} />
-        <Route path="/market-outlook" element={<MarketOutlookPage />} />
+        <Route path="/market-outlook" element={<Navigate to="/" replace />} />
 
         {/* Public authentication and account recovery pages */}
         <Route path="/login" element={<AuthPage mode="login" user={user} setUser={setUser} setNotice={showNotice} />} />
