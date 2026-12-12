@@ -3,7 +3,7 @@
 
 create table if not exists public.market_signal_contributions (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete set null,
+  user_id uuid not null references auth.users(id) on delete cascade,
   signal_type text not null default 'market_observation'
     check (signal_type in ('market_observation','buyer_demand','supplier_update','price_change','trade_update','opportunity','risk','other')),
   sector_id uuid references public.intelligence_sectors(id) on delete set null,
