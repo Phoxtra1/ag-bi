@@ -21,7 +21,8 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
   const [signals, setSignals] = useState<Signal[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [findings, setFindings] = useState<Finding[]>([]);
-  const [sources, setSources] = useState<Source[]>([]);\n  const [health, setHealth] = useState<Health[]>([]);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [health, setHealth] = useState<Health[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [analysingId, setAnalysingId] = useState<string | null>(null);
