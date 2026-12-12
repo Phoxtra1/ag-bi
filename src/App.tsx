@@ -70,7 +70,6 @@ function AppShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  const path = location.pathname;
   const requiresSessionBootstrap = [
     "/directory", "/platform", "/dashboard", "/workspace", "/reports", "/admin",
   ].includes(path);
