@@ -3,12 +3,20 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-// Support both Supabase key names used by the app's independent backend configuration.
-const SUPABASE_API_KEY =
+const SUPABASE_URL = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
+const SUPABASE_API_KEY = String(
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
-  '';
+  '',
+).trim();
+const SUPABASE_CONFIGURED = Boolean(SUPABASE_URL && SUPABASE_API_KEY);
+
+// The client module is imported by the root application shell. A missing
+// deployment variable must not prevent public routes from mounting. The
+// fallback is deliberately non-routable, and requests are rejected below
+// until the real Supabase URL and public API key are configured.
+const CLIENT_URL = SUPABASE_URL || 'https://supabase-not-configured.invalid';
+const CLIENT_API_KEY = SUPABASE_API_KEY || 'supabase-not-configured';
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
@@ -16,6 +24,12 @@ function isNewSupabaseApiKey(value: string): boolean {
 
 function createSupabaseFetch(supabaseKey: string): typeof fetch {
   return (input, init) => {
+    if (!SUPABASE_CONFIGURED) {
+      return Promise.reject(
+        new Error('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY or VITE_SUPABASE_ANON_KEY in the deployment environment.'),
+      );
+    }
+
     const headers = new Headers(
       typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
     );
@@ -37,13 +51,13 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_API_KEY, {
+export const supabase = createClient<Database>(CLIENT_URL, CLIENT_API_KEY, {
   global: {
-    fetch: createSupabaseFetch(SUPABASE_API_KEY),
+    fetch: createSupabaseFetch(CLIENT_API_KEY),
   },
   auth: {
     storage: brokeredPreviewStorage(),
     persistSession: true,
-    autoRefreshToken: true,
-  }
+    autoRefreshToken: SUPABASE_CONFIGURED,
+  },
 });
