@@ -7,7 +7,6 @@ const json = (body: unknown, status = 200) =>
 
 type Alert = {
   id: string;
-  user_id: string;
   alert_name: string;
   keywords: string[];
   sector_id: string | null;
@@ -33,8 +32,8 @@ Deno.serve(async (req) => {
   const now = new Date();
   const nowMs = now.getTime();
   const { data: alerts, error: alertError } = await admin
-    .from("customer_intelligence_alerts")
-    .select("id,user_id,alert_name,keywords,sector_id,record_types,frequency,last_checked_at")
+    .from("intelligence_alert_rules")
+    .select("id,alert_name,keywords,sector_id,record_types,frequency,last_checked_at")
     .eq("is_active", true)
     .order("created_at", { ascending: true })
     .limit(1000);
@@ -72,8 +71,8 @@ Deno.serve(async (req) => {
       const matches = (records || []).filter((record) => recordMatchesAlert(record, alert.keywords || []));
       if (matches.length) {
         const { data: delivered, error: deliveryError } = await admin.rpc(
-          "deliver_customer_intelligence_alert",
-          { p_alert_id: alert.id, p_record_ids: matches.map((record) => record.id) },
+          "deliver_admin_intelligence_alert",
+          { p_rule_id: alert.id, p_record_ids: matches.map((record) => record.id) },
         );
         if (deliveryError) throw deliveryError;
         notificationsCreated += Number(delivered || 0);
