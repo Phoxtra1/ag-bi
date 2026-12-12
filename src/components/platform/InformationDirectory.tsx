@@ -393,7 +393,6 @@ export function InformationDirectory({
                   ))}
                 </div>
               )}
-              </div>
             </div>
           </section>
 
