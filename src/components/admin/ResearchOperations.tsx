@@ -13,6 +13,7 @@ type Job = { id: string; job_type: string; status: string; provider: string | nu
 type Finding = { id: string; title: string; finding_type: string; verification_status: string; publication_status: string; confidence: number | null; created_at: string };
 type Source = { id: string; name: string; connection_status: string | null; last_acquisition_status: string | null; last_acquisition_at: string | null; last_acquisition_error: string | null; access_status: string; is_active: boolean };
 type Health = { id: string; source_id: string; checked_at: string; status: string; http_status: number | null; response_time_ms: number | null; items_seen: number; error_message: string | null };
+type CollectionJob = { id: string; source_id: string; status: string; items_seen: number; items_inserted: number; items_duplicates: number; items_skipped: number; error_message: string | null; created_at: string; finished_at: string | null };
 
 const label = (value: string | null | undefined) => (value || "not recorded").replaceAll("_", " ");
 const date = (value: string | null | undefined) => value ? new Date(value).toLocaleString() : "—";
@@ -22,7 +23,7 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
   const [jobs, setJobs] = useState<Job[]>([]);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
-  const [health, setHealth] = useState<Health[]>([]);
+  const [health, setHealth] = useState<Health[]>([]);\n  const [collectionJobs, setCollectionJobs] = useState<CollectionJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [analysingId, setAnalysingId] = useState<string | null>(null);
@@ -31,14 +32,15 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [s,j,f,src,h] = await Promise.all([
+      const [s,j,f,src,h,cj] = await Promise.all([
         adminApi.table<Signal>("market_signal_contributions","select=*&order=created_at.desc&limit=100"),
         adminApi.table<Job>("research_analysis_jobs","select=*&order=created_at.desc&limit=100"),
         adminApi.table<Finding>("research_findings","select=*&order=created_at.desc&limit=100"),
         adminApi.table<Source>("intelligence_sources","select=id,name,connection_status,last_acquisition_status,last_acquisition_at,last_acquisition_error,access_status,is_active&order=name.asc&limit=500"),
         adminApi.table<Health>("research_source_health_checks","select=id,source_id,checked_at,status,http_status,response_time_ms,items_seen,error_message&order=checked_at.desc&limit=100"),
+        adminApi.table<CollectionJob>("intelligence_acquisition_jobs","select=id,source_id,status,items_seen,items_inserted,items_duplicates,items_skipped,error_message,created_at,finished_at&order=created_at.desc&limit=50"),
       ]);
-      setSignals(s || []); setJobs(j || []); setFindings(f || []); setSources(src || []); setHealth(h || []);
+      setSignals(s || []); setJobs(j || []); setFindings(f || []); setSources(src || []); setHealth(h || []); setCollectionJobs(cj || []);
     } catch (error: any) {
       setNotice({kind:"error",text:error?.message || "Could not load research operations."});
     } finally { setLoading(false); }
@@ -122,6 +124,10 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
       {pane==="monitor" && <Card><CardHeader><CardTitle>Source Health & Collection Monitor</CardTitle><CardDescription>Displays source status saved by the acquisition worker. No synthetic uptime or collection figures.</CardDescription></CardHeader><CardContent className="space-y-2">
         {sources.map(s=>{const recent=health.filter(h=>h.source_id===s.id).slice(0,3);return <div key={s.id} className="border-b py-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">Access: {label(s.access_status)} · Last collection: {date(s.last_acquisition_at)}</p>{s.last_acquisition_error && <p className="mt-1 text-xs text-destructive">{s.last_acquisition_error}</p>}</div><div className="flex items-center gap-2"><Badge variant={s.connection_status==="connected"?"default":"outline"}>{label(s.connection_status)}</Badge><Badge variant="outline">{label(s.last_acquisition_status)}</Badge></div></div>{recent.length>0 && <div className="mt-2 flex flex-wrap gap-2">{recent.map(h=><span key={h.id} className="rounded bg-muted px-2 py-1 text-[11px] text-muted-foreground">{label(h.status)} · {date(h.checked_at)} · {h.response_time_ms===null?"—":h.response_time_ms+" ms"} · {h.items_seen} items</span>)}</div>}</div>})}
         {!sources.length && <p className="text-sm text-muted-foreground">No registered sources found.</p>}
+      </CardContent></Card>
+      <Card><CardHeader><CardTitle>Collection Job History</CardTitle><CardDescription>Real scheduled and manual acquisition jobs, including counts and recorded errors.</CardDescription></CardHeader><CardContent className="space-y-2">
+        {collectionJobs.map(j=>{const source=sources.find(s=>s.id===j.source_id);return <div key={j.id} className="border-b py-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{source?.name || j.source_id}</p><Badge variant={j.status==="failed"?"destructive":"outline"}>{label(j.status)}</Badge></div><p className="text-xs text-muted-foreground">{date(j.created_at)} · {j.items_seen} seen · {j.items_inserted} new · {j.items_duplicates} duplicates · {j.items_skipped} skipped</p>{j.error_message && <p className="mt-1 text-xs text-destructive">{j.error_message}</p>}</div>})}
+        {!collectionJobs.length && <p className="text-sm text-muted-foreground">No acquisition jobs have been recorded yet.</p>}
       </CardContent></Card>}
       {pane==="analysis" && <Card><CardHeader><CardTitle>Dipa Analysis Queue</CardTitle><CardDescription>Auditable analysis jobs. The queue is empty until a permitted research task is submitted to the analysis worker.</CardDescription></CardHeader><CardContent className="space-y-2">
         {jobs.map(j=><div key={j.id} className="border-b py-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{label(j.job_type)}</p><Badge variant={j.status==="failed"?"destructive":"outline"}>{label(j.status)}</Badge></div><p className="text-xs text-muted-foreground">{j.provider || "Provider not recorded"} {j.model_name ? "· "+j.model_name : ""} · {date(j.created_at)}</p>{j.error_message && <p className="mt-1 text-xs text-destructive">{j.error_message}</p>}</div>)}
