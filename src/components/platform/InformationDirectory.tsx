@@ -4,26 +4,16 @@ import {
   BadgeCheck,
   Bookmark,
   BookmarkCheck,
-  Building2,
   ClipboardList,
+  Compass,
   Database,
-  Factory,
-  Filter,
-  Globe2,
-  LayoutDashboard,
-  LineChart,
   LoaderCircle,
-  LogOut,
-  MapPin,
   PackageCheck,
   Search,
-  Ship,
-  Snowflake,
-  Sprout,
   X,
 } from "lucide-react";
 import { backend } from "@/lib/backend";
-import { Brand } from "./HomePage";
+import { AppShellFrame, type AppNavSection } from "./AppShellFrame";
 import { ServiceRequestPanel } from "./ServiceRequestPanel";
 import {
   formatMoney,
@@ -35,8 +25,6 @@ import {
   type Sector,
   type Subsector,
 } from "./types";
-
-const SECTOR_ICONS = [Snowflake, Building2, Sprout, Factory, Ship, LineChart, Globe2];
 
 export function InformationDirectory({
   user,
@@ -59,6 +47,7 @@ export function InformationDirectory({
   const [sectors, setSectors] = useState<Sector[]>([]);
   const [subsectors, setSubsectors] = useState<Subsector[]>([]);
   const [records, setRecords] = useState<DirectoryRecord[]>([]);
+  const [popularSearches, setPopularSearches] = useState<any[]>([]);
   const [products, setProducts] = useState<InformationProduct[]>([]);
   const [ownedProductIds, setOwnedProductIds] = useState<Set<string>>(new Set());
   const [savedItems, setSavedItems] = useState<any[]>([]);
@@ -76,7 +65,6 @@ export function InformationDirectory({
   const [recordTypeFilter, setRecordTypeFilter] = useState("all");
   const [productTypeFilter, setProductTypeFilter] = useState("all");
   const [availabilityFilter, setAvailabilityFilter] = useState<"all" | "purchase" | "quote">("all");
-  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get("tab");
@@ -90,7 +78,7 @@ export function InformationDirectory({
 
     const loadDirectory = async () => {
       try {
-        const [sec, sub, rec, prod] = await Promise.all([
+        const [sec, sub, rec, prod, popular] = await Promise.all([
           backend.table<Sector>("published_intelligence_sectors", "select=*&order=display_order.asc"),
           backend
             .table<Subsector>("published_intelligence_subsectors", "select=*&order=display_order.asc")
@@ -103,6 +91,7 @@ export function InformationDirectory({
             "information_products",
             "select=id,intelligence_record_id,title,slug,product_type,description,scope,sector_id,subsector_id,information_category,business_type,product_category,geography,currency,price,pricing_method,access_duration_days,delivery_format,preview_content,last_verified_at,published_at,updated_at,product_status&product_status=eq.published&order=published_at.desc",
           ),
+          backend.table<any>("popular_directory_searches", "select=search_term,search_count&order=search_count.desc&limit=6").catch(() => []),
         ]);
 
         let owned = new Set<string>();
@@ -132,6 +121,7 @@ export function InformationDirectory({
           setSubsectors(sub || []);
           setRecords(rec || []);
           setProducts(prod || []);
+          setPopularSearches(popular || []);
           setOwnedProductIds(owned);
           setSavedItems(saved);
         }
@@ -152,11 +142,6 @@ export function InformationDirectory({
       active = false;
     };
   }, [user?.id, setNotice]);
-
-  const availableSubsectors = useMemo(
-    () => (sectorId === "all" ? subsectors : subsectors.filter((s) => s.sector_id === sectorId)),
-    [subsectors, sectorId],
-  );
 
   const sectorNameFor = (id: string | null) => sectors.find((s) => s.id === id)?.name || "Multi-sector";
   const subsectorNameFor = (id: string | null | undefined) => subsectors.find((s) => s.id === id)?.name || null;
@@ -222,9 +207,6 @@ export function InformationDirectory({
       return true;
     });
   }, [records, sectorId, subsectorId, recordTypeFilter, availabilityFilter, place, search]);
-
-  const countForSector = (id: string) =>
-    records.filter((r) => r.sector_id === id).length + products.filter((p) => p.sector_id === id).length;
 
   async function purchaseProduct(productId: string) {
     if (!user) {
@@ -313,20 +295,18 @@ export function InformationDirectory({
     }
   }
 
+  async function recordSearch(term = search) {
+    const normalized = term.trim().replace(/\s+/g, " ").slice(0, 100);
+    if (normalized.length < 2) return;
+    await backend.insert("directory_search_events", { search_term: normalized }, "id").catch(() => []);
+    const latest = await backend.table<any>("popular_directory_searches", "select=search_term,search_count&order=search_count.desc&limit=6").catch(() => []);
+    setPopularSearches(latest || []);
+  }
+
   async function handleSignOut() {
     await backend.signOut();
     setUser(null);
     navigate("/", { replace: true });
-  }
-
-  function clearFilters() {
-    setSearch("");
-    setPlace("");
-    setSectorId("all");
-    setSubsectorId("all");
-    setRecordTypeFilter("all");
-    setProductTypeFilter("all");
-    setAvailabilityFilter("all");
   }
 
   function openServiceRequestWithTopic(topic?: string) {
@@ -335,41 +315,29 @@ export function InformationDirectory({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const hasActiveFilters =
-    search || place || sectorId !== "all" || subsectorId !== "all" || recordTypeFilter !== "all" || productTypeFilter !== "all" || availabilityFilter !== "all";
+  const directoryNav: AppNavSection[] = [
+    { items: [
+      { id: "directory", label: "Information Directory", icon: Compass, active: channel === "self-service", onClick: () => setChannel("self-service") },
+      { id: "service-request", label: "Service Request", icon: ClipboardList, active: channel === "service-request", onClick: () => setChannel("service-request") },
+      { id: "customer-dashboard", label: "Customer Dashboard", icon: Compass, to: "/dashboard" },
+    ] },
+  ];
 
   return (
-    <div className="dir-page min-h-screen">
-      {/* Clean product bar: NO menu tabs, only Brand + Customer Dashboard link + Service Request + Account */}
-      <header className="site-header simple-site-header">
-        <div className="container header-inner">
-          <Brand to="/directory" />
-          <div className="header-actions" style={{ gap: 10 }}>
-            <button
-              type="button"
-              className={`btn btn-small ${channel === "service-request" ? "btn-primary" : "btn-secondary"}`}
-              onClick={() => setChannel(channel === "service-request" ? "self-service" : "service-request")}
-            >
-              <ClipboardList size={15} />
-              <span>{channel === "service-request" ? "Browse Directory" : "Service Request"}</span>
-            </button>
-            <Link className="btn btn-primary btn-small" to="/dashboard">
-              <LayoutDashboard size={15} />
-              <span>Customer Dashboard</span>
-            </Link>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Sign out"
-              className="avatar-btn"
-              aria-label="Sign out"
-            >
-              <LogOut size={16} />
-            </button>
-          </div>
-        </div>
-      </header>
-
+    <AppShellFrame
+      homeTo="/directory"
+      headerTitle="Information Directory"
+      headerSubtitle={channel === "service-request" ? "Service Request" : "Published information"}
+      headerActions={<Link className="text-xs font-semibold text-[#5935a8] hover:underline" to="/dashboard">Customer Dashboard</Link>}
+      navSections={directoryNav}
+      bottomAccount={{
+        name: user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Customer Account",
+        subtitle: user?.email || "Account",
+        onSettingsClick: () => navigate("/dashboard?tab=account"),
+        onSignOut: handleSignOut,
+      }}
+    >
+      <div className="min-w-0">
       {channel === "service-request" ? (
         <ServiceRequestPanel
           user={user}
@@ -383,244 +351,63 @@ export function InformationDirectory({
           <section className="dir-hero">
             <div className="dir-stars" />
             <div className="container dir-hero-inner">
-              <div className="dir-kicker">AMINEVA INFO SOLUTION DIRECTORY</div>
-              <h1>Discover verified businesses, suppliers, and industry intelligence</h1>
-              <p>
-                Search verified datasets, manufacturers, exporters and market reports across industries — or submit a
-                Service Request when specialised research is required.
-              </p>
+              <div className="dir-kicker">AMINEVA INFO SOLUTION</div>
+              <h1>Information Directory</h1>
+              <p>Find verified information published by Amineva Global.</p>
 
               <form
                 className="dir-search"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  void recordSearch(search);
                   document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
                 }}
               >
                 <label className="dir-field">
                   <Search size={16} />
                   <input
-                    aria-label="Keyword or information"
-                    placeholder="Keyword, business, product or service"
+                    aria-label="Search published information"
+                    placeholder="Search published information"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
                 </label>
-                <label className="dir-field dir-field-sm">
-                  <MapPin size={16} />
-                  <input
-                    aria-label="Location"
-                    placeholder="Country or location"
-                    value={place}
-                    onChange={(e) => setPlace(e.target.value)}
-                  />
-                </label>
-                <select
-                  aria-label="All industries"
-                  className="dir-select"
-                  value={sectorId}
-                  onChange={(e) => {
-                    setSectorId(e.target.value);
-                    setSubsectorId("all");
-                  }}
-                >
-                  <option value="all">All industries</option>
-                  {sectors.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.name}
-                    </option>
-                  ))}
-                </select>
-                <button className="dir-btn" type="submit">
-                  Search
-                </button>
+                <button className="dir-btn" type="submit">Search</button>
               </form>
 
-              <div className="dir-popular">
-                <span>Popular searches:</span>
-                {["Exporters", "Manufacturers", "Suppliers", "Cold Chain", "Construction", "Agriculture"].map((term) => (
-                  <button
-                    type="button"
-                    key={term}
-                    onClick={() => {
-                      setSearch(term.toLowerCase());
-                      document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Popular Categories / Industries section matching the reference layout */}
-          <section className="dir-cats">
-            <div className="container">
-              <div className="dir-cats-head">
-                <h2>Popular Industries</h2>
-                <div className="flex items-center gap-4">
-                  <button
-                    type="button"
-                    className="dir-link font-semibold"
-                    onClick={() => {
-                      clearFilters();
-                      document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  >
-                    View all
-                  </button>
-                </div>
-              </div>
-
-              {sectors.length ? (
-                <div className="dir-cat-grid">
-                  {sectors.map((x, n) => {
-                    const Icon = SECTOR_ICONS[n % SECTOR_ICONS.length];
-                    const count = countForSector(x.id);
-                    return (
-                      <button
-                        type="button"
-                        key={x.id}
-                        className={"dir-cat" + (sectorId === x.id ? " active" : "")}
-                        onClick={() => {
-                          setSectorId(sectorId === x.id ? "all" : x.id);
-                          setSubsectorId("all");
-                        }}
-                      >
-                        <span className={"dir-cat-icon c" + (n % 5)}>
-                          <Icon size={22} />
-                        </span>
-                        <b>{x.name}</b>
-                        <small>
-                          {count} listing{count === 1 ? "" : "s"}
-                        </small>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                !loading && (
-                  <div className="empty-state">
-                    <Database size={22} />
-                    <p>Industries will appear here once configured in System Manager.</p>
-                  </div>
-                )
-              )}
-            </div>
-          </section>
-
-          {/* Cross-Industry Filters + Self-Service Catalog & Verified Directory */}
-          <div className="container pb-16" id="dir-results">
-            <div className="mb-6 rounded-xl border border-[#e7e0f0] bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowFilters(!showFilters)}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#e2d9ee] bg-[#faf8fd] px-3 py-2 text-xs font-semibold text-[#382052]"
-                  >
-                    <Filter size={14} /> {showFilters ? "Hide Filters" : "Refine Results"}
-                  </button>
-                  {hasActiveFilters && (
+              {popularSearches.length > 0 && (
+                <div className="dir-popular">
+                  <span>Popular searches:</span>
+                  {popularSearches.map((item) => (
                     <button
                       type="button"
-                      onClick={clearFilters}
-                      className="text-xs font-semibold text-[#5935a8] underline"
+                      key={item.search_term}
+                      onClick={() => {
+                        setSearch(item.search_term);
+                        void recordSearch(item.search_term);
+                        document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
+                      }}
                     >
-                      Reset filters
+                      {item.search_term}
                     </button>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-3 text-xs text-[#6b7080]">
-                  <span>
-                    Channel 1: <b className="text-[#20283a]">Self-Service</b> ({filteredProducts.length} products ·{" "}
-                    {filteredRecords.length} records)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => openServiceRequestWithTopic()}
-                    className="font-semibold text-[#5935a8] hover:underline"
-                  >
-                    Need custom research? Submit Service Request →
-                  </button>
-                </div>
-              </div>
-
-              {showFilters && (
-                <div className="mt-4 grid gap-3 border-t border-[#f0ebf6] pt-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <label className="text-xs font-semibold text-[#4b3a5a]">
-                    Subsector
-                    <select
-                      className="mt-1 h-9 w-full rounded-md border border-[#d6d8e0] bg-white px-2 text-xs font-normal"
-                      value={subsectorId}
-                      onChange={(e) => setSubsectorId(e.target.value)}
-                    >
-                      <option value="all">All subsectors</option>
-                      {availableSubsectors.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="text-xs font-semibold text-[#4b3a5a]">
-                    Record / Business Type
-                    <select
-                      className="mt-1 h-9 w-full rounded-md border border-[#d6d8e0] bg-white px-2 text-xs font-normal"
-                      value={recordTypeFilter}
-                      onChange={(e) => setRecordTypeFilter(e.target.value)}
-                    >
-                      <option value="all">All business &amp; info types</option>
-                      {Object.entries(recordTypeLabels).map(([val, label]) => (
-                        <option key={val} value={val}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="text-xs font-semibold text-[#4b3a5a]">
-                    Information Product Format
-                    <select
-                      className="mt-1 h-9 w-full rounded-md border border-[#d6d8e0] bg-white px-2 text-xs font-normal"
-                      value={productTypeFilter}
-                      onChange={(e) => setProductTypeFilter(e.target.value)}
-                    >
-                      <option value="all">All formats</option>
-                      <option value="directory">Verified Directory</option>
-                      <option value="dataset">Structured Dataset</option>
-                      <option value="report">Industry / Market Report</option>
-                      <option value="market_brief">Market Brief</option>
-                      <option value="subscription">Subscription Feed</option>
-                    </select>
-                  </label>
-
-                  <label className="text-xs font-semibold text-[#4b3a5a]">
-                    Availability
-                    <select
-                      className="mt-1 h-9 w-full rounded-md border border-[#d6d8e0] bg-white px-2 text-xs font-normal"
-                      value={availabilityFilter}
-                      onChange={(e) => setAvailabilityFilter(e.target.value as any)}
-                    >
-                      <option value="all">All available intelligence</option>
-                      <option value="purchase">Immediate Purchase (Self-Service)</option>
-                      <option value="quote">Quotation / Service Request</option>
-                    </select>
-                  </label>
+                  ))}
                 </div>
               )}
             </div>
+          </section>
 
-            {/* Section 1: Commercial Information Products */}
+          <div className="container pb-16" id="dir-results">
             <div className="section-row">
               <div>
-                <h3>Commercial Information Products</h3>
-                <p className="text-xs text-[#6b7080]">
-                  Approved datasets, exporter/supplier directories and intelligence reports ready for Self-Service purchase.
-                </p>
+                <h3>Published Information</h3>
+                <p className="text-xs text-[#6b7080]">Information products and verified records published by Amineva Global.</p>
               </div>
+              <span className="text-sm text-muted-foreground">{filteredProducts.length + filteredRecords.length} items</span>
+            </div>
+
+            {/* Published commercial information products */}
+            <div className="section-row">
+              <div><h3>Information Products</h3></div>
               <span className="text-sm text-muted-foreground">
                 {loading ? "Loading…" : `${filteredProducts.length} product${filteredProducts.length === 1 ? "" : "s"}`}
               </span>
@@ -759,14 +546,9 @@ export function InformationDirectory({
               </div>
             )}
 
-            {/* Section 2: Published Intelligence Directory Records */}
-            <div className="section-row mt-10">
-              <div>
-                <h3>Verified Intelligence Records</h3>
-                <p className="text-xs text-[#6b7080]">
-                  Approved business profiles, supplier leads and industry records verified in the Central Intelligence Database.
-                </p>
-              </div>
+            {/* Published directory records */}
+            <div className="section-row mt-8">
+              <div><h3>Directory Information</h3></div>
               <span className="text-sm text-muted-foreground">
                 {loading ? "Loading…" : `${filteredRecords.length} record${filteredRecords.length === 1 ? "" : "s"}`}
               </span>
@@ -857,30 +639,11 @@ export function InformationDirectory({
               </div>
             )}
 
-            {/* Service Request Banner at bottom of Self-Service Directory */}
-            <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e2d9ee] bg-[#f5f1fc] p-6">
-              <div className="max-w-2xl">
-                <div className="eyebrow">CHANNEL 02 · NEED SPECIALISED WORK?</div>
-                <h3 className="mt-1 text-xl font-bold text-[#241638]">
-                  Can’t find the exact supplier, manufacturer, or intelligence you need?
-                </h3>
-                <p className="mt-1 text-sm text-[#5c6270]">
-                  Submit a Service Request for custom supplier discovery, overseas manufacturer identification, company
-                  or document verification, feasibility studies, or bespoke field research.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => openServiceRequestWithTopic()}
-              >
-                <ClipboardList size={16} /> Submit Service Request
-              </button>
-            </div>
           </div>
         </>
       )}
 
+      </div>
       {/* Product Preview Modal (Sample ONLY — never exposes deliverable_content) */}
       {previewProduct && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Product preview">
@@ -1013,6 +776,6 @@ export function InformationDirectory({
           </div>
         </div>
       )}
-    </div>
+    </AppShellFrame>
   );
 }
