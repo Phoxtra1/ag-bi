@@ -14,17 +14,22 @@ create index if not exists directory_search_events_term_idx
 alter table public.directory_search_events enable row level security;
 revoke all on public.directory_search_events from public, anon, authenticated;
 grant insert on public.directory_search_events to anon, authenticated;
+grant select (id) on public.directory_search_events to anon, authenticated;
 drop policy if exists directory_search_events_public_insert on public.directory_search_events;
 create policy directory_search_events_public_insert
   on public.directory_search_events for insert to anon, authenticated
   with check (char_length(btrim(search_term)) between 2 and 100);
+drop policy if exists directory_search_events_no_read on public.directory_search_events;
+create policy directory_search_events_no_read
+  on public.directory_search_events for select to anon, authenticated
+  using (false);
 
 create or replace view public.popular_directory_searches as
 select lower(btrim(search_term)) as search_term, count(*)::integer as search_count
 from public.directory_search_events
 where created_at >= now() - interval '30 days'
 group by lower(btrim(search_term))
-having count(*) >= 2
+having count(*) >= 1
 order by count(*) desc, lower(btrim(search_term))
 limit 8;
 grant select on public.popular_directory_searches to anon, authenticated;
