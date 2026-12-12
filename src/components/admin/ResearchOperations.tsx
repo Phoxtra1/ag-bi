@@ -53,7 +53,7 @@ export default function ResearchOperations({ setNotice }: { setNotice: (n: {kind
     setBusyId(signal.id);
     try {
       await adminApi.update("market_signal_contributions",`id=eq.${signal.id}`,{
-        status, reviewed_at: new Date().toISOString(),
+        status, reviewed_at: new Date().toISOString(), reviewed_by: "System Manager",
         reviewer_notes: status === "accepted" ? "Accepted for internal research assessment." : status.replaceAll("_"," "),
       });
       setNotice({kind:"success",text:"Market Signal review status updated."});
