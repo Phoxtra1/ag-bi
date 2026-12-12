@@ -65,7 +65,6 @@ export function InformationDirectory({
   const [recordTypeFilter, setRecordTypeFilter] = useState("all");
   const [productTypeFilter, setProductTypeFilter] = useState("all");
   const [availabilityFilter, setAvailabilityFilter] = useState<"all" | "purchase" | "quote">("all");
-  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get("tab");
@@ -144,11 +143,6 @@ export function InformationDirectory({
     };
   }, [user?.id, setNotice]);
 
-  const availableSubsectors = useMemo(
-    () => (sectorId === "all" ? subsectors : subsectors.filter((s) => s.sector_id === sectorId)),
-    [subsectors, sectorId],
-  );
-
   const sectorNameFor = (id: string | null) => sectors.find((s) => s.id === id)?.name || "Multi-sector";
   const subsectorNameFor = (id: string | null | undefined) => subsectors.find((s) => s.id === id)?.name || null;
 
@@ -213,9 +207,6 @@ export function InformationDirectory({
       return true;
     });
   }, [records, sectorId, subsectorId, recordTypeFilter, availabilityFilter, place, search]);
-
-  const countForSector = (id: string) =>
-    records.filter((r) => r.sector_id === id).length + products.filter((p) => p.sector_id === id).length;
 
   async function purchaseProduct(productId: string) {
     if (!user) {
@@ -307,7 +298,7 @@ export function InformationDirectory({
   async function recordSearch(term = search) {
     const normalized = term.trim().replace(/\s+/g, " ").slice(0, 100);
     if (normalized.length < 2) return;
-    await backend.insert("directory_search_events", { search_term: normalized }).catch(() => []);
+    await backend.insert("directory_search_events", { search_term: normalized }, "id").catch(() => []);
     const latest = await backend.table<any>("popular_directory_searches", "select=search_term,search_count&order=search_count.desc&limit=6").catch(() => []);
     setPopularSearches(latest || []);
   }
@@ -318,24 +309,11 @@ export function InformationDirectory({
     navigate("/", { replace: true });
   }
 
-  function clearFilters() {
-    setSearch("");
-    setPlace("");
-    setSectorId("all");
-    setSubsectorId("all");
-    setRecordTypeFilter("all");
-    setProductTypeFilter("all");
-    setAvailabilityFilter("all");
-  }
-
   function openServiceRequestWithTopic(topic?: string) {
     setPrefillTopic(topic || search || "");
     setChannel("service-request");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-
-  const hasActiveFilters =
-    search || place || sectorId !== "all" || subsectorId !== "all" || recordTypeFilter !== "all" || productTypeFilter !== "all" || availabilityFilter !== "all";
 
   const directoryNav: AppNavSection[] = [
     { items: [
