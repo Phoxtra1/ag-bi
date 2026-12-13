@@ -506,12 +506,30 @@ export default function IntelligenceManager({
       noticeRef.current({ kind: "error", text: "This record is not marked as an African investment country profile." });
       return;
     }
+    let internalContent: Record<string, unknown> = {};
+    if (record.details.trim()) {
+      try {
+        internalContent = JSON.parse(record.details);
+        if (!internalContent || typeof internalContent !== "object" || Array.isArray(internalContent)) {
+          internalContent = { notes: record.details.trim() };
+        }
+      } catch {
+        internalContent = { notes: record.details.trim() };
+      }
+    }
+    // The existing Dipa worker reads intelligence_records.content, not public_content.
+    // Pass the structured country profile through that existing private research field,
+    // excluding any professional contact listings from AI processing.
+    const { professional_representatives: _privateContacts, ...profileForAnalysis } = publicProfile;
+    internalContent.country_investment_profile = profileForAnalysis;
+
     setBusy(true);
     try {
+      await adminApi.update("intelligence_records", "id=eq." + editingId, { content: internalContent });
       const result = await adminApi.runDipaAnalysis({ record_id: editingId });
       noticeRef.current({
         kind: "success",
-        text: "Dipa saved " + (result?.findings_created || 0) + " draft finding(s). Findings remain subject to human evidence and publication review in Research Operations.",
+        text: "Dipa analysed the saved country research payload and created " + (result?.findings_created || 0) + " draft finding(s). Findings remain subject to human evidence and publication review in Research Operations.",
       });
       await load();
       setPane("repository");
