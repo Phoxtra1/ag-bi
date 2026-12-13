@@ -2,8 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
-  BriefcaseBusiness,
-  Building2,
+  Briefcase,
   Handshake,
   Mail,
   MapPin,
@@ -333,7 +332,7 @@ function CountryDetail({
 
       <section className="rounded-xl border border-[#e9e2f1] bg-white p-5">
         <div className="flex items-center gap-2">
-          <BriefcaseBusiness size={17} className="text-[#5935a8]" />
+          <Briefcase size={17} className="text-[#5935a8]" />
           <h2 className="font-semibold text-[#2c203c]">Sectors to consider</h2>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
