@@ -275,7 +275,7 @@ export function AfricanBusinessInvestment({ records, loading, onRequest }: {
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#c9b8ff]">Amineva Global · Info Solution</p>
         <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">Business &amp; Investment</h1>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/75">Explore an initial shortlist of African markets, review the basic business-registration and investment rules, and open the relevant government sources before making an enquiry.</p>
-        <p className="mt-3 text-xs leading-relaxed text-white/60">The shortlist is a first-pass screen using World Bank political-stability information and Business Ready country coverage. It is not a ranking and does not replace project-specific sector due diligence.</p>
+        <p className="mt-3 text-xs leading-relaxed text-white/60">The shortlist is a first-pass screen using the World Bank's 2025 political-stability indicator and Business Ready country coverage from the 2024–2025 editions. It is not a ranking or final legal clearance; sector and project due diligence is still required.</p>
       </section>
 
       <section className="rounded-xl border border-[#e9e2f1] bg-white p-4 sm:p-5">
@@ -305,7 +305,7 @@ export function AfricanBusinessInvestment({ records, loading, onRequest }: {
       </section>
 
       <section className="rounded-xl border border-[#e9e2f1] bg-[#fbf9fe] p-4 text-xs leading-relaxed text-[#6b6179]">
-        <p><strong>Screening references:</strong> <a className="font-semibold text-[#5935a8] hover:underline" href={screeningSources[0].url} target="_blank" rel="noreferrer">{screeningSources[0].label}</a> and <a className="font-semibold text-[#5935a8] hover:underline" href={screeningSources[1].url} target="_blank" rel="noreferrer">{screeningSources[1].label}</a>. Country selection is provisional and will be revised as country, sector, legal and operational evidence is assessed.</p>
+        <p><strong>Screening references (reviewed 13 December 2026):</strong> <a className="font-semibold text-[#5935a8] hover:underline" href={screeningSources[0].url} target="_blank" rel="noreferrer">{screeningSources[0].label}</a> and <a className="font-semibold text-[#5935a8] hover:underline" href={screeningSources[1].url} target="_blank" rel="noreferrer">{screeningSources[1].label}</a>. Country selection is provisional and will be revised as country, sector, legal and operational evidence is assessed.</p>
       </section>
     </div>
   );
