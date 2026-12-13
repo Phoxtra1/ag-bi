@@ -42,8 +42,15 @@ export function InformationDirectory({
     new URLSearchParams(location.search).get("tab") === "service-request" ? "service-request" : "self-service",
   );
   const [prefillTopic, setPrefillTopic] = useState("");
-  const [signalForm, setSignalForm] = useState({ title: "", details: "", geography: "", source_url: "", signal_type: "market_observation" });
+  const [signalForm, setSignalForm] = useState({ title: "", details: "", geography: "", source_url: "", supporting_reference: "", signal_type: "market_observation" });
   const [submittingSignal, setSubmittingSignal] = useState(false);
+  const [showSignalDialog, setShowSignalDialog] = useState(false);
+  const [signalInvitationDismissed, setSignalInvitationDismissed] = useState(() => {
+    try {
+      const dismissedAt = Number(window.localStorage.getItem("agbi-market-signal-invitation-dismissed"));
+      return dismissedAt > 0 && Date.now() - dismissedAt < 30 * 24 * 60 * 60 * 1000;
+    } catch { return false; }
+  });
 
   // Live database state
   const [sectors, setSectors] = useState<Sector[]>([]);
@@ -145,6 +152,21 @@ export function InformationDirectory({
     };
   }, [user?.id, setNotice]);
 
+  useEffect(() => {
+    if (!showSignalDialog) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowSignalDialog(false);
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [showSignalDialog]);
+
+  const dismissSignalInvitation = () => {
+    setSignalInvitationDismissed(true);
+    try { window.localStorage.setItem("agbi-market-signal-invitation-dismissed", String(Date.now())); }
+    catch { /* Dismissal still applies for the current view if storage is unavailable. */ }
+  };
+
   const submitMarketSignal = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!user?.id) {
@@ -160,8 +182,10 @@ export function InformationDirectory({
         details: signalForm.details.trim(),
         geography: signalForm.geography.trim() || null,
         source_url: signalForm.source_url.trim() || null,
+        supporting_reference: signalForm.supporting_reference.trim() || null,
       });
-      setSignalForm({ title: "", details: "", geography: "", source_url: "", signal_type: "market_observation" });
+      setSignalForm({ title: "", details: "", geography: "", source_url: "", supporting_reference: "", signal_type: "market_observation" });
+      setShowSignalDialog(false);
       setNotice({ kind: "success", text: "Thank you. Your Market Signal has been received for internal review; it is not published automatically." });
     } catch (error: any) {
       setNotice({ kind: "error", text: error?.message || "Your Market Signal could not be submitted." });
@@ -418,6 +442,23 @@ export function InformationDirectory({
                   ))}
                 </div>
               )}
+
+              {search.trim().length >= 3 && !signalInvitationDismissed && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-left text-white">
+                  <div>
+                    <p className="text-sm font-medium">Have relevant information about this market?</p>
+                    <p className="mt-1 text-xs text-white/75">Share an observation for internal research and assessment.</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" className="rounded-md bg-white px-3 py-2 text-xs font-semibold text-[#382052]" onClick={() => setShowSignalDialog(true)}>
+                      Share an observation
+                    </button>
+                    <button type="button" className="rounded-md px-2 py-2 text-xs text-white/80 hover:bg-white/10" onClick={dismissSignalInvitation}>
+                      Not now
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </section>
 
@@ -668,34 +709,78 @@ export function InformationDirectory({
         </>
       )}
 
-            <section className="mt-8 rounded-xl border border-[#e7e0f0] bg-white p-5 shadow-sm">
-              <div className="mb-4">
-                <h3 className="text-lg font-semibold text-[#20283a]">Contribute a Market Signal</h3>
-                <p className="mt-1 text-sm text-[#6b7080]">Share a voluntary market observation, buyer requirement, supplier update or opportunity. Contributions are private, reviewed by Amineva Global and are never published automatically.</p>
-              </div>
-              <form onSubmit={(event) => void submitMarketSignal(event)} className="grid gap-3 md:grid-cols-2">
-                <label className="grid gap-1 text-xs font-medium text-[#4b3a5a]">Signal type
-                  <select required value={signalForm.signal_type} onChange={(e) => setSignalForm(v => ({...v,signal_type:e.target.value}))} className="h-10 rounded-md border bg-white px-3 text-sm">
-                    <option value="market_observation">Market observation</option><option value="buyer_demand">Buyer demand</option><option value="supplier_update">Supplier update</option><option value="price_change">Price change</option><option value="trade_update">Trade update</option><option value="opportunity">Opportunity</option><option value="risk">Risk</option><option value="other">Other</option>
-                  </select>
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-[#4b3a5a]">Geography / market
-                  <input value={signalForm.geography} onChange={(e) => setSignalForm(v => ({...v,geography:e.target.value}))} maxLength={160} placeholder="e.g. Ghana, West Africa" className="h-10 rounded-md border bg-white px-3 text-sm"/>
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">Short title
-                  <input required minLength={4} maxLength={180} value={signalForm.title} onChange={(e) => setSignalForm(v => ({...v,title:e.target.value}))} placeholder="What has changed or what have you observed?" className="h-10 rounded-md border bg-white px-3 text-sm"/>
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">Details
-                  <textarea required minLength={20} maxLength={8000} rows={4} value={signalForm.details} onChange={(e) => setSignalForm(v => ({...v,details:e.target.value}))} placeholder="Describe the observation, timing and why it may matter." className="rounded-md border bg-white p-3 text-sm"/>
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">Supporting public source URL (optional)
-                  <input type="url" pattern="https://.*" value={signalForm.source_url} onChange={(e) => setSignalForm(v => ({...v,source_url:e.target.value}))} placeholder="https://" className="h-10 rounded-md border bg-white px-3 text-sm"/>
-                </label>
-                <div className="md:col-span-2"><button type="submit" disabled={submittingSignal} className="btn btn-primary">{submittingSignal ? "Submitting…" : "Submit Market Signal"}</button></div>
-              </form>
-            </section>
 
       </div>
+      {showSignalDialog && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowSignalDialog(false);
+          }}
+        >
+          <div
+            className="pricing-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="market-signal-dialog-title"
+            style={{ width: "min(100%, 640px)", maxHeight: "88vh", overflow: "auto" }}
+          >
+            <button className="modal-close" type="button" onClick={() => setShowSignalDialog(false)} aria-label="Close">
+              <X size={18} />
+            </button>
+            <div className="eyebrow">VOLUNTARY MARKET INTELLIGENCE</div>
+            <h2 id="market-signal-dialog-title">Share a Market Signal</h2>
+            <p className="mt-2 text-sm text-[#6b7080]">
+              Contributions are private and enter internal assessment. Submission does not mean that a claim has been verified or published.
+            </p>
+            <form onSubmit={(event) => void submitMarketSignal(event)} className="mt-4 grid gap-3 md:grid-cols-2">
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a]">
+                Signal type
+                <select required value={signalForm.signal_type} onChange={(event) => setSignalForm((value) => ({ ...value, signal_type: event.target.value }))} className="h-10 rounded-md border bg-white px-3 text-sm">
+                  <option value="market_observation">Market observation</option>
+                  <option value="buyer_demand">Buyer demand</option>
+                  <option value="supplier_update">Supplier update</option>
+                  <option value="price_change">Price change</option>
+                  <option value="trade_update">Trade update</option>
+                  <option value="opportunity">Opportunity</option>
+                  <option value="risk">Risk</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a]">
+                Geography / market
+                <input value={signalForm.geography} onChange={(event) => setSignalForm((value) => ({ ...value, geography: event.target.value }))} maxLength={160} placeholder="e.g. Ghana, West Africa" className="h-10 rounded-md border bg-white px-3 text-sm" />
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">
+                Short title
+                <input required minLength={4} maxLength={180} value={signalForm.title} onChange={(event) => setSignalForm((value) => ({ ...value, title: event.target.value }))} placeholder="What has changed or what have you observed?" className="h-10 rounded-md border bg-white px-3 text-sm" />
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">
+                Details
+                <textarea required minLength={20} maxLength={8000} rows={4} value={signalForm.details} onChange={(event) => setSignalForm((value) => ({ ...value, details: event.target.value }))} placeholder="Describe the observation, timing and why it may matter." className="rounded-md border bg-white p-3 text-sm" />
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">
+                Supporting public source URL (optional)
+                <input type="url" pattern="https://.*" value={signalForm.source_url} onChange={(event) => setSignalForm((value) => ({ ...value, source_url: event.target.value }))} placeholder="https://" className="h-10 rounded-md border bg-white px-3 text-sm" />
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">
+                Supporting reference or evidence note (optional)
+                <textarea maxLength={2000} rows={2} value={signalForm.supporting_reference} onChange={(event) => setSignalForm((value) => ({ ...value, supporting_reference: event.target.value }))} placeholder="Add a document title, report reference or short evidence note." className="rounded-md border bg-white p-3 text-sm" />
+              </label>
+              <div className="modal-actions md:col-span-2">
+                <button type="submit" disabled={submittingSignal} className="btn btn-primary">
+                  {submittingSignal ? "Submitting…" : "Submit Market Signal"}
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => setShowSignalDialog(false)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Product Preview Modal (Sample ONLY — never exposes deliverable_content) */}
       {previewProduct && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Product preview">
