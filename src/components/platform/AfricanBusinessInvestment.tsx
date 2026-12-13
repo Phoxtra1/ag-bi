@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Building2, Globe2, Mail, MapPin, Phone, Search, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Building2, Globe2, Mail, Phone, Search, ShieldAlert } from "lucide-react";
 import type { DirectoryRecord } from "./types";
 
 type SourceLink = { label: string; url: string };
@@ -133,8 +133,7 @@ function normaliseCountry(value: string): string {
 
 function profileForCandidate(records: DirectoryRecord[], candidate: CountryCandidate) {
   const record = records.find((item) =>
-    normaliseCountry(item.country || item.title) === normaliseCountry(candidate.name) &&
-    (item.publication_status === undefined || item.publication_status === "published"),
+    normaliseCountry(item.country || item.title) === normaliseCountry(candidate.name),
   );
   return record || null;
 }
@@ -147,6 +146,13 @@ function CountryDetail({ candidate, record, onBack, onRequest }: {
 }) {
   const published = record ? (record.public_content || {}) as Record<string, unknown> : {};
   const additionalSummary = typeof published.executive_summary === "string" ? published.executive_summary : "";
+  const dipa = published.dipa_analysis && typeof published.dipa_analysis === "object"
+    ? published.dipa_analysis as Record<string, unknown>
+    : {};
+  const dipaSummary = typeof dipa.summary === "string" ? dipa.summary : "";
+  const dipaFindings = Array.isArray(dipa.key_findings)
+    ? dipa.key_findings.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    : [];
   const lastVerified = record?.last_verified_at
     ? new Date(record.last_verified_at).toLocaleDateString()
     : null;
@@ -186,6 +192,18 @@ function CountryDetail({ candidate, record, onBack, onRequest }: {
           </ul>
         </div>
       </section>
+
+      {(dipaSummary || dipaFindings.length > 0) && (
+        <section className="rounded-xl border border-[#e9e2f1] bg-white p-5">
+          <h2 className="font-semibold text-[#2c203c]">Dipa research note</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#5b5268]">{dipaSummary || "Dipa findings are available for this country profile."}</p>
+          {dipaFindings.length > 0 && (
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[#5b5268]">
+              {dipaFindings.map((finding, index) => <li key={index}>{finding}</li>)}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="rounded-xl border border-[#e9e2f1] bg-white p-5">
         <h2 className="font-semibold text-[#2c203c]">Official regulations and business procedures</h2>
