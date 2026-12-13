@@ -109,7 +109,7 @@ const itemUrl = (item: DataObject): string | null => {
 
 const sectorNamesFor = (profile: InvestmentProfile): string[] =>
   asItems(profile.sectors)
-    .map((item) => firstValue(item.name, item.sector, item.industry))
+    .map((item) => firstValue(item.name, item.sector, item.industry, item.description))
     .filter(Boolean);
 
 function DetailValue({ label, value }: { label: string; value: unknown }) {
@@ -475,7 +475,12 @@ export function AfricanBusinessInvestment({ records, loading, onRequest }: {
   const [selectedCountryId, setSelectedCountryId] = useState<string | null>(null);
 
   const profiles = useMemo(() => records
-    .filter((record) => asObject(record.public_content).profile_type === PROFILE_MARKER && Boolean(record.country || record.title))
+    .filter((record) => {
+      const content = asObject(record.public_content);
+      return content.profile_type === PROFILE_MARKER &&
+        textValue(content.continent).trim().toLowerCase() === "africa" &&
+        Boolean(record.country || record.title);
+    })
     .map((record) => ({ record, profile: asObject(record.public_content) as InvestmentProfile }))
     .sort((left, right) => (left.record.country || left.record.title).localeCompare(right.record.country || right.record.title)), [records]);
 
