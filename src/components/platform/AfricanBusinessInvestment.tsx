@@ -321,6 +321,21 @@ function CountryDetail({
         </article>
       </section>
 
+      {country.key === "ghana" && (
+        <section className="rounded-xl border border-[#e9e2f1] bg-white p-5">
+          <h2 className="font-semibold text-[#2c203c]">Wholesale and retail investment eligibility</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#5b5268]">
+            Ordinary wholesale distribution and formal retail businesses are not, by themselves, all reserved to Ghanaian-owned enterprises. Where the business buys and resells goods in the same or substantially the same condition, the Act treats it as a trading enterprise. A non-citizen may participate only after meeting the US$500,000 cash-equity requirement and the requirement that at least 75% of its employees are skilled Ghanaians.
+          </p>
+          <div className="mt-3 rounded-lg bg-[#faf8fd] p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#766b88]">Activities reserved to Ghanaians / wholly Ghanaian-owned enterprises</p>
+            <p className="mt-2 text-sm leading-relaxed text-[#5b5268]">
+              These include petty trading, hawking, and selling goods or services in designated markets or from stalls; retail of finished pharmaceutical products; and production, supply or retail of sachet water. The Act also reserves certain other activities, including beauty salons and barber shops. Separate product, import, local-authority and sector licensing rules still apply to businesses that are otherwise eligible.
+            </p>
+          </div>
+        </section>
+      )}
+
       <section className="rounded-xl border border-[#e9e2f1] bg-white p-5">
         <h2 className="font-semibold text-[#2c203c]">What you will generally need to do</h2>
         <ol className="mt-3 space-y-3">
@@ -339,7 +354,7 @@ function CountryDetail({
             <h2 className="font-semibold text-[#2c203c]">Investor assistance in Ghana</h2>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-[#5b5268]">
-            **Amineva Global** provides a direct point of contact for Ghana business-establishment and investment enquiries.
+            <strong>Amineva Global</strong> provides a direct point of contact for Ghana business-establishment and investment enquiries.
           </p>
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-sm">
             <a className="inline-flex items-center gap-2 font-semibold text-[#5935a8] hover:underline" href="mailto:rep@amineva.com">
