@@ -520,7 +520,8 @@ export default function IntelligenceManager({
     // The existing Dipa worker reads intelligence_records.content, not public_content.
     // Pass the structured country profile through that existing private research field,
     // excluding any professional contact listings from AI processing.
-    const { professional_representatives: _privateContacts, ...profileForAnalysis } = publicProfile;
+    const profileForAnalysis = { ...publicProfile };
+    delete profileForAnalysis.professional_representatives;
     internalContent.country_investment_profile = profileForAnalysis;
 
     setBusy(true);
