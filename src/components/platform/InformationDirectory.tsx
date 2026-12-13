@@ -46,8 +46,10 @@ export function InformationDirectory({
   const [submittingSignal, setSubmittingSignal] = useState(false);
   const [showSignalDialog, setShowSignalDialog] = useState(false);
   const [signalInvitationDismissed, setSignalInvitationDismissed] = useState(() => {
-    try { return window.localStorage.getItem("agbi-market-signal-invitation-dismissed") === "1"; }
-    catch { return false; }
+    try {
+      const dismissedAt = Number(window.localStorage.getItem("agbi-market-signal-invitation-dismissed"));
+      return dismissedAt > 0 && Date.now() - dismissedAt < 30 * 24 * 60 * 60 * 1000;
+    } catch { return false; }
   });
 
   // Live database state
@@ -161,7 +163,7 @@ export function InformationDirectory({
 
   const dismissSignalInvitation = () => {
     setSignalInvitationDismissed(true);
-    try { window.localStorage.setItem("agbi-market-signal-invitation-dismissed", "1"); }
+    try { window.localStorage.setItem("agbi-market-signal-invitation-dismissed", String(Date.now())); }
     catch { /* Dismissal still applies for the current view if storage is unavailable. */ }
   };
 
