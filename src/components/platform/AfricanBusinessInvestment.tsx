@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Briefcase,
+  ChevronRight,
   Handshake,
   Mail,
   MapPin,
@@ -209,7 +210,8 @@ const COUNTRIES: CountryProfile[] = [
       { name: "Tourism & Hospitality", note: "Nature, conference, hospitality and experience-based tourism." },
       { name: "Manufacturing", note: "Light manufacturing, processing and regional supply chains." },
       { name: "Renewable Energy", note: "Energy generation, distribution and off-grid solutions." },
-      { name: "Logistics & Infrastructure", note: "Construction, transport and enabling infrastructure." },
+      { name: "Logistics & Infrastructure", note: "Transport, warehousing and enabling infrastructure." },
+      { name: "Real Estate & Construction", note: "Commercial property, housing and construction-related opportunities." },
       { name: "Mining & Resources", note: "Responsible mineral processing and mining value chains." },
     ],
     capitalTitle: "No minimum capital to register an investment project at RDB",
@@ -544,7 +546,7 @@ export function AfricanBusinessInvestment({
                   className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-[#eee8f5] bg-white px-3 py-2.5 text-left text-sm font-semibold text-[#332744] transition hover:border-[#b9a5da] hover:bg-[#faf8fd]"
                 >
                   <span>{country.name}</span>
-                  <ArrowUpRight size={14} className="shrink-0 text-[#8065aa]" />
+                  <ChevronRight size={15} className="shrink-0 text-[#8065aa]" />
                 </button>
               ))}
             </div>
