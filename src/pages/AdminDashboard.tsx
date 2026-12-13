@@ -745,7 +745,7 @@ export default function AdminDashboard({ setNotice }: Props) {
           {tab === "products" && <ProductManager setNotice={setNotice} />}
           {tab === "market-analytics" && <MarketAnalyticsManager setNotice={setNotice} />}
           {tab === "alerts" && <IntelligenceAlertManager setNotice={setNotice} />}
-          {tab === "research-operations" && <ResearchOperations setNotice={setNotice} />}
+          {tab === "research-operations" && <ResearchOperations setNotice={setNotice} onNavigate={(nextTab) => setTab(nextTab)} />}
 
           {tab === "overview" && (
             <>
