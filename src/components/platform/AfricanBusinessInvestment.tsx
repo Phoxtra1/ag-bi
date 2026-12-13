@@ -34,7 +34,7 @@ type ContactLead = {
   email?: string;
   phone?: string;
   website: string;
-  type: "Investment agency" | "Business network";
+  type: "Investment agency" | "Business network" | "Investor assistance";
 };
 
 type CountryProfile = {
@@ -108,7 +108,7 @@ const COUNTRIES: CountryProfile[] = [
     lawNote: "Company formation, the Investment Code and sector-specific rules govern entry. Incentive eligibility depends on the project and approval route.",
     contacts: [
       { name: "Cabo Verde TradeInvest", role: "National investment promotion and one-stop investor support", email: "info.cvti@cvtradeinvest.cv", phone: "+238 260 41 10", website: "https://cvtradeinvest.cv", type: "Investment agency" },
-      { name: "Chamber of Commerce, Industry and Services of Sotavento (CCISS)", role: "Potential private-sector networking contact", phone: "+238 261 53 5", website: "https://www.cciss.cv", type: "Business network" },
+      { name: "Chamber of Commerce, Industry and Services of Sotavento (CCISS)", role: "Potential private-sector networking contact", phone: "+238 261 72 39", website: "https://www.cciss.cv", type: "Business network" },
     ],
   },
   {
@@ -136,7 +136,7 @@ const COUNTRIES: CountryProfile[] = [
     ownershipNote: "Some activities are reserved to Ghanaian citizens or wholly Ghanaian-owned enterprises. The applicable rules must be checked before selecting the business model.",
     lawNote: "The Ghana Investment Promotion Authority Act, 2026 (Act 1173), and Companies Act, 2019 (Act 992), form part of the current investment and company framework.",
     contacts: [
-      { name: "Amineva Global", role: "Ghana investor assistance, local coordination and business-establishment enquiries", email: "rep@amineva.com", phone: "+233 265 499 834", website: "https://www.amineva.com", type: "Business network" },
+      { name: "Amineva Global", role: "Ghana investor assistance, local coordination and business-establishment enquiries", email: "rep@amineva.com", phone: "+233 265 499 834", website: "https://www.amineva.com", type: "Investor assistance" },
       { name: "Ghana Investment Promotion Authority (GIPA)", role: "Government investment registration and facilitation", email: "info@gipa.gov.gh", phone: "+233 302 665 125", website: "https://gipa.gov.gh", type: "Investment agency" },
     ],
   },
