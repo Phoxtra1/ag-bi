@@ -295,6 +295,12 @@ export default function ResearchOperations({
   const approvedSources = sources.filter(
     (source) => source.is_active && source.access_status === "approved",
   ).length;
+  const signalsAvailable = !loadErrors.some((error) => error.startsWith("Market Signal contributions:"));
+  const jobsAvailable = !loadErrors.some((error) => error.startsWith("Dipa analysis jobs:"));
+  const findingsAvailable = !loadErrors.some((error) => error.startsWith("Research findings:"));
+  const sourcesAvailable = !loadErrors.some((error) => error.startsWith("registered sources:"));
+  const collectionJobsAvailable = !loadErrors.some((error) => error.startsWith("acquisition job history:"));
+  const healthAvailable = !loadErrors.some((error) => error.startsWith("source health history:"));
 
   const tabs: { id: ResearchPane; name: string }[] = [
     { id: "signals", name: "Market Signals" },
@@ -322,26 +328,26 @@ export default function ResearchOperations({
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Market Signals awaiting review</p>
-            <p className="text-2xl font-semibold">{pendingSignals}</p>
+            <p className="text-2xl font-semibold">{signalsAvailable ? pendingSignals : "—"}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Approved active sources</p>
-            <p className="text-2xl font-semibold">{approvedSources}</p>
+            <p className="text-2xl font-semibold">{sourcesAvailable ? approvedSources : "—"}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Dipa analysis jobs</p>
-            <p className="text-2xl font-semibold">{jobs.length}</p>
-            <p className="text-xs text-muted-foreground">{failedAnalysisJobs} recorded failures</p>
+            <p className="text-2xl font-semibold">{jobsAvailable ? jobs.length : "—"}</p>
+            <p className="text-xs text-muted-foreground">{jobsAvailable ? failedAnalysisJobs + " recorded failures" : "Job data unavailable"}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Findings requiring review</p>
-            <p className="text-2xl font-semibold">{findingsForReview}</p>
+            <p className="text-2xl font-semibold">{findingsAvailable ? findingsForReview : "—"}</p>
           </CardContent>
         </Card>
       </div>
@@ -532,9 +538,11 @@ export default function ResearchOperations({
                 ))}
                 {!filteredSignals.length && (
                   <p className="py-4 text-sm text-muted-foreground">
-                    {signals.length
-                      ? "No contributions match these filters."
-                      : "No Market Signal contributions have been received."}
+                    {!signalsAvailable
+                      ? "Market Signal records are unavailable. See the data-access warning above."
+                      : signals.length
+                        ? "No contributions match these filters."
+                        : "No Market Signal contributions have been received."}
                   </p>
                 )}
               </CardContent>
@@ -590,7 +598,9 @@ export default function ResearchOperations({
                     );
                   })}
                   {!sources.length && (
-                    <p className="text-sm text-muted-foreground">No registered sources were returned by the database.</p>
+                    <p className="text-sm text-muted-foreground">
+                      {sourcesAvailable ? "No registered sources were returned by the database." : "Source registry unavailable. See the data-access warning above."}
+                    </p>
                   )}
                 </CardContent>
               </Card>
@@ -625,7 +635,9 @@ export default function ResearchOperations({
                     );
                   })}
                   {!collectionJobs.length && (
-                    <p className="text-sm text-muted-foreground">No acquisition jobs have been recorded.</p>
+                    <p className="text-sm text-muted-foreground">
+                      {collectionJobsAvailable ? "No acquisition jobs have been recorded." : "Acquisition job history unavailable. See the data-access warning above."}
+                    </p>
                   )}
                 </CardContent>
               </Card>
@@ -660,7 +672,9 @@ export default function ResearchOperations({
                   </div>
                 ))}
                 {!jobs.length && (
-                  <p className="text-sm text-muted-foreground">No Dipa analysis jobs have been recorded.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {jobsAvailable ? "No Dipa analysis jobs have been recorded." : "Dipa analysis jobs unavailable. See the data-access warning above."}
+                  </p>
                 )}
               </CardContent>
             </Card>
@@ -709,7 +723,9 @@ export default function ResearchOperations({
                   </div>
                 ))}
                 {!findings.length && (
-                  <p className="text-sm text-muted-foreground">No research findings have been recorded.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {findingsAvailable ? "No research findings have been recorded." : "Research findings unavailable. See the data-access warning above."}
+                  </p>
                 )}
               </CardContent>
             </Card>
