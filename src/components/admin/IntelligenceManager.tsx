@@ -1265,6 +1265,7 @@ export default function IntelligenceManager({
                         information_category: "Investment & Opportunity Brief",
                         publicDetails: JSON.stringify({
                           profile_type: "african_business_investment_country",
+                          continent: "Africa",
                           schema_version: 1,
                           eligibility: {
                             status: "under_assessment",
