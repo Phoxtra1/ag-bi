@@ -432,7 +432,7 @@ function CountryDetail({ record, profile, onBack, onRequest }: {
           </section>
           <section className="rounded-xl border border-[#e9e2f1] bg-white p-5">
             <h2 className="font-semibold text-[#2c203c]">Dipa AI analysis status</h2>
-            <p className="mt-1 text-sm text-[#62586f]">AI analysis is supporting research only. It does not establish legal obligations or replace human verification.</p>
+            <p className="mt-1 text-sm text-[#62586f]">Dipa-generated findings are saved as drafts in System Manager → Research Operations for evidence review. They do not automatically update this published country profile. Any summary shown here must be added to the profile after human review. AI analysis does not establish legal obligations.</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <DetailValue label="Analysis status" value={dipa.status} />
               <DetailValue label="Model / provider" value={firstValue(dipa.model, dipa.provider)} />
