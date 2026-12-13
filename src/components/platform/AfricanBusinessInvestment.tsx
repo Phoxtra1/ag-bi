@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Briefcase,
   ChevronRight,
+  Globe2,
   Mail,
   Phone,
   MessageCircle,
@@ -11,26 +12,15 @@ import {
 } from "lucide-react";
 import type { DirectoryRecord } from "./types";
 
-type Region = "West Africa" | "Southern Africa" | "East Africa" | "Island Markets";
-type Sector =
-  | "Agriculture & Agro-processing"
-  | "Renewable Energy"
-  | "Tourism & Hospitality"
-  | "Digital & ICT"
-  | "Manufacturing"
-  | "Mining & Resources"
-  | "Blue Economy"
-  | "Financial Services"
-  | "Health & Life Sciences"
-  | "Logistics & Infrastructure"
-  | "Oil & Gas"
-  | "Real Estate & Construction"
-  | "Wholesale & Retail Trade";
+type Continent = "Africa" | "Asia" | "Europe" | "North America" | "South America" | "Oceania" | "Antarctica";
+type Region = string;
+type Sector = string;
 
 type SectorOpportunity = { name: Sector; note: string };
 type CountryProfile = {
   name: string;
   key: string;
+  continent: Continent;
   region: Region;
   overview: string;
   sectors: SectorOpportunity[];
@@ -45,6 +35,7 @@ type CountryProfile = {
 const COUNTRIES: CountryProfile[] = [
   {
     name: "Botswana",
+    continent: "Africa",
     key: "botswana",
     region: "Southern Africa",
     overview: "A market with opportunities in mineral value addition, services, tourism and food production. The business route depends on the activity and the licences required.",
@@ -70,6 +61,7 @@ const COUNTRIES: CountryProfile[] = [
   },
   {
     name: "Cabo Verde",
+    continent: "Africa",
     key: "cabo-verde",
     region: "Island Markets",
     overview: "An island market where tourism, renewable energy, maritime activity and digital services are prominent areas for investment assessment.",
@@ -95,6 +87,7 @@ const COUNTRIES: CountryProfile[] = [
   },
   {
     name: "Ghana",
+    continent: "Africa",
     key: "ghana",
     region: "West Africa",
     overview: "A West African market with active opportunities in agro-processing, energy, infrastructure, manufacturing and services. Amineva Global is the listed Ghana investor-assistance contact.",
@@ -122,6 +115,7 @@ const COUNTRIES: CountryProfile[] = [
   },
   {
     name: "Mauritius",
+    continent: "Africa",
     key: "mauritius",
     region: "Island Markets",
     overview: "A services-oriented island economy with opportunities in financial services, digital innovation, healthcare, food security, manufacturing and the ocean economy.",
@@ -147,6 +141,7 @@ const COUNTRIES: CountryProfile[] = [
   },
   {
     name: "Namibia",
+    continent: "Africa",
     key: "namibia",
     region: "Southern Africa",
     overview: "A resource-rich market with opportunities in energy, mining, tourism, agriculture and industrial development, including new value chains around green hydrogen.",
@@ -172,6 +167,7 @@ const COUNTRIES: CountryProfile[] = [
   },
   {
     name: "Rwanda",
+    continent: "Africa",
     key: "rwanda",
     region: "East Africa",
     overview: "A regional services and production base with investment opportunities across agribusiness, technology, tourism, manufacturing, energy and infrastructure.",
@@ -199,6 +195,7 @@ const COUNTRIES: CountryProfile[] = [
   },
   {
     name: "Seychelles",
+    continent: "Africa",
     key: "seychelles",
     region: "Island Markets",
     overview: "An island market with investment opportunities in tourism, finance, technology, agriculture and the blue economy. Foreign investment follows a project-review and licensing process.",
@@ -224,22 +221,6 @@ const COUNTRIES: CountryProfile[] = [
   },
 ];
 
-const REGION_OPTIONS = ["All regions", "West Africa", "Southern Africa", "East Africa", "Island Markets"] as const;
-const SECTOR_OPTIONS: Sector[] = [
-  "Agriculture & Agro-processing",
-  "Blue Economy",
-  "Digital & ICT",
-  "Financial Services",
-  "Health & Life Sciences",
-  "Logistics & Infrastructure",
-  "Manufacturing",
-  "Mining & Resources",
-  "Oil & Gas",
-  "Renewable Energy",
-  "Real Estate & Construction",
-  "Tourism & Hospitality",
-  "Wholesale & Retail Trade",
-];
 
 function publishedCountryRecord(records: DirectoryRecord[], country: CountryProfile) {
   const normalise = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
@@ -288,7 +269,7 @@ function CountryDetail({
             <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">{country.name}</h1>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/80">{publishedSummary || country.overview}</p>
           </div>
-          <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90">{country.region}</span>
+          <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90">{country.continent} · {country.region}</span>
         </div>
       </section>
 
@@ -399,17 +380,48 @@ export function AfricanBusinessInvestment({
   loading: boolean;
   onRequest: (topic: string) => void;
 }) {
+  const [selectedContinent, setSelectedContinent] = useState<Continent | null>(null);
   const [query, setQuery] = useState("");
   const [regionFilter, setRegionFilter] = useState("All regions");
   const [sectorFilter, setSectorFilter] = useState("All sectors");
   const [selectedCountry, setSelectedCountry] = useState<CountryProfile | null>(null);
 
-  const filteredCountries = useMemo(() => COUNTRIES.filter((country) => {
+  // A continent becomes available automatically when a country profile is added to COUNTRIES.
+  const availableContinents = useMemo(
+    () => Array.from(new Set(COUNTRIES.map((country) => country.continent))).sort(),
+    [],
+  );
+
+  const continentCountries = useMemo(
+    () => selectedContinent
+      ? COUNTRIES.filter((country) => country.continent === selectedContinent)
+      : [],
+    [selectedContinent],
+  );
+
+  const regionOptions = useMemo(
+    () => ["All regions", ...Array.from(new Set(continentCountries.map((country) => country.region))).sort()],
+    [continentCountries],
+  );
+
+  const sectorOptions = useMemo(
+    () => ["All sectors", ...Array.from(new Set(continentCountries.flatMap((country) => country.sectors.map((sector) => sector.name)))).sort()],
+    [continentCountries],
+  );
+
+  const filteredCountries = useMemo(() => continentCountries.filter((country) => {
     const matchesQuery = !query.trim() || country.name.toLowerCase().includes(query.trim().toLowerCase());
     const matchesRegion = regionFilter === "All regions" || country.region === regionFilter;
     const matchesSector = sectorFilter === "All sectors" || country.sectors.some((sector) => sector.name === sectorFilter);
     return matchesQuery && matchesRegion && matchesSector;
-  }), [query, regionFilter, sectorFilter]);
+  }), [continentCountries, query, regionFilter, sectorFilter]);
+
+  const changeContinent = (continent: Continent) => {
+    setSelectedContinent(continent);
+    setQuery("");
+    setRegionFilter("All regions");
+    setSectorFilter("All sectors");
+  };
 
   if (selectedCountry) {
     const record = publishedCountryRecord(records, selectedCountry);
@@ -430,87 +442,132 @@ export function AfricanBusinessInvestment({
       <section className="rounded-2xl bg-[#241638] p-5 text-white sm:p-7">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#c9b8ff]">Amineva Global · Info Solution</p>
         <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">Business and Investment</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/75">Explore business opportunities, investment conditions and market-entry requirements across selected countries. Additional regions will be added as coverage expands.</p>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/75">Explore business opportunities, investment conditions and market-entry requirements across selected countries. Coverage is organised by continent and can expand as new markets are researched.</p>
       </section>
 
       <section className="rounded-xl border border-[#e9e2f1] bg-white p-4 sm:p-5">
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal size={16} className="text-[#5935a8]" />
-          <h2 className="font-semibold text-[#2c203c]">Find a country</h2>
-          {loading && <span className="ml-auto text-xs text-[#81768e]">Updating published country notes…</span>}
-        </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <label className="block text-xs font-medium text-[#62586f] md:col-span-1">
-            Search country
-            <div className="mt-1 flex h-10 items-center gap-2 rounded-lg border border-[#e4ddec] px-3 focus-within:border-[#8e72bc]">
-              <Search size={15} className="shrink-0 text-[#80758f]" />
-              <input
-                className="min-w-0 flex-1 text-sm outline-none"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Type a country name…"
-                aria-label="Search country"
-              />
+        {!selectedContinent ? (
+          <>
+            <div className="flex items-center gap-2">
+              <Globe2 size={17} className="text-[#5935a8]" />
+              <h2 className="font-semibold text-[#2c203c]">Select a continent</h2>
+              {loading && <span className="ml-auto text-xs text-[#81768e]">Updating published country notes…</span>}
             </div>
-          </label>
-          <label className="block text-xs font-medium text-[#62586f]">
-            Region
-            <select
-              className="mt-1 h-10 w-full rounded-lg border border-[#e4ddec] bg-white px-3 text-sm"
-              value={regionFilter}
-              onChange={(event) => setRegionFilter(event.target.value)}
-            >
-              {REGION_OPTIONS.map((region) => <option key={region} value={region}>{region}</option>)}
-            </select>
-          </label>
-          <label className="block text-xs font-medium text-[#62586f]">
-            Investment sector
-            <select
-              className="mt-1 h-10 w-full rounded-lg border border-[#e4ddec] bg-white px-3 text-sm"
-              value={sectorFilter}
-              onChange={(event) => setSectorFilter(event.target.value)}
-            >
-              <option value="All sectors">All sectors</option>
-              {SECTOR_OPTIONS.map((sector) => <option key={sector} value={sector}>{sector}</option>)}
-            </select>
-          </label>
-        </div>
-
-        <div className="mt-5 border-t border-[#f0ebf5] pt-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#766b88]">Select a country</p>
-            {(query || regionFilter !== "All regions" || sectorFilter !== "All sectors") && (
-              <button
-                type="button"
-                className="text-xs font-semibold text-[#5935a8] hover:underline"
-                onClick={() => {
-                  setQuery("");
-                  setRegionFilter("All regions");
-                  setSectorFilter("All sectors");
-                }}
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-          {filteredCountries.length > 0 ? (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredCountries.map((country) => (
+            <p className="mt-2 text-sm leading-relaxed text-[#756a83]">Choose a continent to view the countries currently covered in that region.</p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {availableContinents.map((continent) => (
                 <button
-                  key={country.key}
+                  key={continent}
                   type="button"
-                  onClick={() => setSelectedCountry(country)}
-                  className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-[#eee8f5] bg-white px-3 py-2.5 text-left text-sm font-semibold text-[#332744] transition hover:border-[#b9a5da] hover:bg-[#faf8fd]"
+                  onClick={() => changeContinent(continent)}
+                  className="flex min-h-16 items-center justify-between gap-3 rounded-lg border border-[#eee8f5] bg-white px-4 py-3 text-left transition hover:border-[#b9a5da] hover:bg-[#faf8fd]"
                 >
-                  <span>{country.name}</span>
-                  <ChevronRight size={15} className="shrink-0 text-[#8065aa]" />
+                  <span className="flex items-center gap-3">
+                    <Globe2 size={18} className="shrink-0 text-[#5935a8]" />
+                    <span>
+                      <span className="block text-sm font-semibold text-[#332744]">{continent}</span>
+                      <span className="mt-0.5 block text-xs text-[#81768e]">View countries</span>
+                    </span>
+                  </span>
+                  <ChevronRight size={16} className="shrink-0 text-[#8065aa]" />
                 </button>
               ))}
             </div>
-          ) : (
-            <p className="rounded-lg bg-[#faf8fd] p-4 text-sm text-[#6b6179]">No country matches these filters. Clear or change the filters to see the available markets.</p>
-          )}
-        </div>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedContinent(null);
+                    setQuery("");
+                    setRegionFilter("All regions");
+                    setSectorFilter("All sectors");
+                  }}
+                  className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-[#5935a8] hover:underline"
+                >
+                  <ArrowLeft size={14} /> Change continent
+                </button>
+                <h2 className="font-semibold text-[#2c203c]">{selectedContinent} · Select a country</h2>
+              </div>
+              {loading && <span className="text-xs text-[#81768e]">Updating published country notes…</span>}
+            </div>
+
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              <label className="block text-xs font-medium text-[#62586f] md:col-span-1">
+                Search country
+                <div className="mt-1 flex h-10 items-center gap-2 rounded-lg border border-[#e4ddec] px-3 focus-within:border-[#8e72bc]">
+                  <Search size={15} className="shrink-0 text-[#80758f]" />
+                  <input
+                    className="min-w-0 flex-1 text-sm outline-none"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Type a country name…"
+                    aria-label="Search country"
+                  />
+                </div>
+              </label>
+              <label className="block text-xs font-medium text-[#62586f]">
+                Region
+                <select
+                  className="mt-1 h-10 w-full rounded-lg border border-[#e4ddec] bg-white px-3 text-sm"
+                  value={regionFilter}
+                  onChange={(event) => setRegionFilter(event.target.value)}
+                >
+                  {regionOptions.map((region) => <option key={region} value={region}>{region}</option>)}
+                </select>
+              </label>
+              <label className="block text-xs font-medium text-[#62586f]">
+                Investment sector
+                <select
+                  className="mt-1 h-10 w-full rounded-lg border border-[#e4ddec] bg-white px-3 text-sm"
+                  value={sectorFilter}
+                  onChange={(event) => setSectorFilter(event.target.value)}
+                >
+                  {sectorOptions.map((sector) => <option key={sector} value={sector}>{sector}</option>)}
+                </select>
+              </label>
+            </div>
+
+            <div className="mt-5 border-t border-[#f0ebf5] pt-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#766b88]">Countries in {selectedContinent}</p>
+                {(query || regionFilter !== "All regions" || sectorFilter !== "All sectors") && (
+                  <button
+                    type="button"
+                    className="text-xs font-semibold text-[#5935a8] hover:underline"
+                    onClick={() => {
+                      setQuery("");
+                      setRegionFilter("All regions");
+                      setSectorFilter("All sectors");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
+              {filteredCountries.length > 0 ? (
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredCountries.map((country) => (
+                    <button
+                      key={country.key}
+                      type="button"
+                      onClick={() => setSelectedCountry(country)}
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-[#eee8f5] bg-white px-3 py-2.5 text-left text-sm font-semibold text-[#332744] transition hover:border-[#b9a5da] hover:bg-[#faf8fd]"
+                    >
+                      <span>{country.name}</span>
+                      <ChevronRight size={15} className="shrink-0 text-[#8065aa]" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-lg bg-[#faf8fd] p-4 text-sm text-[#6b6179]">No country matches these filters. Clear or change the filters to see the available markets.</p>
+              )}
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
