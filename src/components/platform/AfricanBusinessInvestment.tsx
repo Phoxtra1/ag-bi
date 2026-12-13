@@ -15,7 +15,7 @@ import {
   SlidersHorizontal,
   Users,
 } from "lucide-react";
-import type { DirectoryRecord, Sector } from "./types";
+import type { DirectoryRecord } from "./types";
 
 type EligibilityStatus = "qualified" | "under_assessment" | "restricted_high_risk";
 type DetailTab = "overview" | "opportunities" | "regulations" | "establishment" | "assistance" | "evidence";
@@ -458,9 +458,8 @@ function CountryDetail({ record, profile, onBack, onRequest }: {
   );
 }
 
-export function AfricanBusinessInvestment({ records, sectors, loading, onRequest }: {
+export function AfricanBusinessInvestment({ records, loading, onRequest }: {
   records: DirectoryRecord[];
-  sectors: Sector[];
   loading: boolean;
   onRequest: (topic: string) => void;
 }) {
@@ -468,6 +467,9 @@ export function AfricanBusinessInvestment({ records, sectors, loading, onRequest
   const [sectorFilter, setSectorFilter] = useState("all");
   const [eligibilityFilter, setEligibilityFilter] = useState("all");
   const [ownershipFilter, setOwnershipFilter] = useState("all");
+  const [minimumCapitalFilter, setMinimumCapitalFilter] = useState("");
+  const [marketDemandFilter, setMarketDemandFilter] = useState("all");
+  const [incentivesFilter, setIncentivesFilter] = useState("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showComparison, setShowComparison] = useState(false);
   const [selectedCountryId, setSelectedCountryId] = useState<string | null>(null);
@@ -482,6 +484,8 @@ export function AfricanBusinessInvestment({ records, sectors, loading, onRequest
   const filtered = profiles.filter(({ record, profile }) => {
     const country = record.country || record.title;
     const requirements = asObject(profile.investment_requirements);
+    const sectorDetails = asItems(profile.sectors);
+    const minimumCapital = firstValue(requirements.minimum_capital, requirements.minimum_investment);
     const haystack = [
       country,
       record.geography,
@@ -489,12 +493,16 @@ export function AfricanBusinessInvestment({ records, sectors, loading, onRequest
       profile.executive_summary,
       profile.market_context,
       ...sectorNamesFor(profile),
+      minimumCapital,
     ].filter(Boolean).join(" ").toLowerCase();
     if (query.trim() && !haystack.includes(query.trim().toLowerCase())) return false;
     if (sectorFilter !== "all" && !sectorNamesFor(profile).includes(sectorFilter)) return false;
     if (eligibilityFilter !== "all" && eligibleStatus(profile) !== eligibilityFilter) return false;
     if (ownershipFilter === "foreign_open" && !/open|permitted|allowed|100%|unrestricted/i.test(textValue(requirements.foreign_ownership))) return false;
     if (ownershipFilter === "restricted" && !/restricted|limited|local partner|joint venture|approval required/i.test(textValue(requirements.foreign_ownership))) return false;
+    if (minimumCapitalFilter.trim() && !minimumCapital.toLowerCase().includes(minimumCapitalFilter.trim().toLowerCase())) return false;
+    if (marketDemandFilter === "documented" && !sectorDetails.some((item) => Boolean(firstValue(item.market_demand, item.demand)))) return false;
+    if (incentivesFilter === "documented" && !sectorDetails.some((item) => Boolean(textValue(item.incentives).trim()))) return false;
     return true;
   });
 
@@ -535,7 +543,7 @@ export function AfricanBusinessInvestment({ records, sectors, loading, onRequest
 
       <section className="rounded-xl border border-[#e9e2f1] bg-white p-4 sm:p-5">
         <div className="flex items-center gap-2 font-semibold text-[#2c203c]"><SlidersHorizontal size={16} /> Discover a country</div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
           <label className="block text-xs font-medium text-[#62586f] xl:col-span-1">
             Search country or sector
             <div className="mt-1 flex h-10 items-center gap-2 rounded-lg border border-[#e4ddec] px-3">
@@ -565,6 +573,24 @@ export function AfricanBusinessInvestment({ records, sectors, loading, onRequest
               <option value="all">All ownership rules</option>
               <option value="foreign_open">Expressly identified as open</option>
               <option value="restricted">Restricted / conditional</option>
+            </select>
+          </label>
+          <label className="block text-xs font-medium text-[#62586f]">
+            Minimum investment (as published)
+            <input className="mt-1 h-10 w-full rounded-lg border border-[#e4ddec] bg-white px-3 text-sm" value={minimumCapitalFilter} onChange={(event) => setMinimumCapitalFilter(event.target.value)} placeholder="Search capital requirement" />
+          </label>
+          <label className="block text-xs font-medium text-[#62586f]">
+            Market demand evidence
+            <select className="mt-1 h-10 w-full rounded-lg border border-[#e4ddec] bg-white px-3 text-sm" value={marketDemandFilter} onChange={(event) => setMarketDemandFilter(event.target.value)}>
+              <option value="all">All profiles</option>
+              <option value="documented">Demand evidence supplied</option>
+            </select>
+          </label>
+          <label className="block text-xs font-medium text-[#62586f]">
+            Government incentives
+            <select className="mt-1 h-10 w-full rounded-lg border border-[#e4ddec] bg-white px-3 text-sm" value={incentivesFilter} onChange={(event) => setIncentivesFilter(event.target.value)}>
+              <option value="all">All profiles</option>
+              <option value="documented">Incentive information supplied</option>
             </select>
           </label>
         </div>
