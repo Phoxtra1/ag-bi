@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   BriefcaseBusiness,
   Building2,
-  Globe2,
   Handshake,
   Mail,
   MapPin,
@@ -278,7 +277,7 @@ const SECTOR_OPTIONS: Sector[] = [
 ];
 
 function publishedCountryRecord(records: DirectoryRecord[], country: CountryProfile) {
-  const normalise = (value: string) => value.trim().toLowerCase().replace(/\\s+/g, " ");
+  const normalise = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
   return records.find((record) =>
     normalise(record.country || record.title) === normalise(country.name),
   ) || null;
