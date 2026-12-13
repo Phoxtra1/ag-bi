@@ -1,13 +1,11 @@
 import React, { useMemo, useState } from "react";
 import {
   ArrowLeft,
-  ArrowUpRight,
   Briefcase,
   ChevronRight,
-  Handshake,
   Mail,
-  MapPin,
   Phone,
+  MessageCircle,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
@@ -26,18 +24,10 @@ type Sector =
   | "Health & Life Sciences"
   | "Logistics & Infrastructure"
   | "Oil & Gas"
-  | "Real Estate & Construction";
+  | "Real Estate & Construction"
+  | "Wholesale & Retail Trade";
 
 type SectorOpportunity = { name: Sector; note: string };
-type ContactLead = {
-  name: string;
-  role: string;
-  email?: string;
-  phone?: string;
-  website: string;
-  type: "Investment agency" | "Business network" | "Investor assistance";
-};
-
 type CountryProfile = {
   name: string;
   key: string;
@@ -50,7 +40,6 @@ type CountryProfile = {
   setupSteps: string[];
   ownershipNote: string;
   lawNote: string;
-  contacts: ContactLead[];
 };
 
 const COUNTRIES: CountryProfile[] = [
@@ -78,10 +67,6 @@ const COUNTRIES: CountryProfile[] = [
     ],
     ownershipNote: "Foreign participation and licensing conditions can vary by activity. Verify the rules for the selected sector before committing capital.",
     lawNote: "Company incorporation is governed by the Companies Act; separate trade and sector laws may apply.",
-    contacts: [
-      { name: "Botswana Investment and Trade Centre (BITC)", role: "National investment facilitation and project support", email: "enquiries@bitc.co.bw", phone: "+267 363 3300", website: "https://www.gobotswana.com/contact-us", type: "Investment agency" },
-      { name: "Business Botswana", role: "Private-sector and business network", email: "publicrelations@bb.org.bw", phone: "+267 395 3459", website: "https://bb.org.bw", type: "Business network" },
-    ],
   },
   {
     name: "Cabo Verde",
@@ -107,10 +92,6 @@ const COUNTRIES: CountryProfile[] = [
     ],
     ownershipNote: "Foreign ownership is generally permitted, but fisheries and inter-island sea transport have specific local-participation requirements. Fisheries may require at least 51% Cape Verdean ownership; inter-island sea transport has a local-partner requirement.",
     lawNote: "Company formation, the Investment Code and sector-specific rules govern entry. Incentive eligibility depends on the project and approval route.",
-    contacts: [
-      { name: "Cabo Verde TradeInvest", role: "National investment promotion and one-stop investor support", email: "info.cvti@cvtradeinvest.cv", phone: "+238 260 41 10", website: "https://cvtradeinvest.cv", type: "Investment agency" },
-      { name: "Chamber of Commerce, Industry and Services of Sotavento (CCISS)", role: "Potential private-sector networking contact", phone: "+238 261 72 39", website: "https://www.cciss.cv", type: "Business network" },
-    ],
   },
   {
     name: "Ghana",
@@ -124,22 +105,20 @@ const COUNTRIES: CountryProfile[] = [
       { name: "Manufacturing", note: "Local production, industrial inputs and value-added manufacturing." },
       { name: "Mining & Resources", note: "Responsible mining services and minerals value addition, subject to sector rules." },
       { name: "Digital & ICT", note: "Digital platforms, business technology and technology-enabled services." },
+      { name: "Wholesale & Retail Trade", note: "Formal retail outlets, wholesale distribution, import and domestic goods distribution, subject to foreign-investment and product-specific rules." },
     ],
-    capitalTitle: "Foreign-investment capital depends on the activity",
-    capitalNote: "Ghana does not impose one general minimum capital amount on every foreign investment. Under the Ghana Investment Promotion Authority Act, 2026 (Act 1173), a foreign-owned trading enterprise is subject to a USD 500,000 cash-equity threshold and a requirement for at least 75% skilled Ghanaian employees. That trading rule is not a general threshold for all sectors.",
-    entryNote: "Companies are incorporated through the Office of the Registrar of Companies. A foreign-owned enterprise must register with GIPA after incorporation and before commencing operations, where the activity is open to foreign participation.",
+    capitalTitle: "Foreign-owned wholesale and retail trading: minimum US$500,000 cash equity",
+    capitalNote: "Under section 31 of the Ghana Investment Promotion Authority Act, 2026 (Act 1173), a non-citizen participating in a trading enterprise must invest at least US$500,000 in cash as equity capital, and at least 75% of the trading enterprise’s employees must be skilled Ghanaians. The Act defines trading as buying and reselling goods, whether imported or locally produced, in the same or substantially the same condition. This is a trading-enterprise requirement, not a general minimum for every type of investment.",
+    entryNote: "Companies are incorporated through the Office of the Registrar of Companies under the Companies Act, 2019 (Act 992). Where foreign ownership is permitted, the foreign-owned enterprise must register with the Ghana Investment Promotion Authority after incorporation and before operations begin, and renew its registration annually.",
     setupSteps: [
-      "Confirm that the proposed activity is open to foreign participation.",
+      "Define the exact goods, sales model and ownership structure; check that the activity is not reserved to wholly Ghanaian-owned enterprises.",
       "Incorporate the company through the Office of the Registrar of Companies.",
-      "Complete GIPA registration where required before commencing operations.",
-      "Secure sector licences, tax registrations, work permits and environmental approvals as applicable.",
+      "For a foreign-owned trading enterprise, provide at least US$500,000 cash equity and ensure at least 75% of employees are skilled Ghanaians.",
+      "Register the foreign-owned enterprise with GIPA before commencing operations and renew the registration annually.",
+      "Complete tax registration and obtain the local Business Operating Permit plus product, import, environmental and sector licences that apply to the business.",
     ],
-    ownershipNote: "Some activities are reserved to Ghanaian citizens or wholly Ghanaian-owned enterprises. The applicable rules must be checked before selecting the business model.",
-    lawNote: "The Ghana Investment Promotion Authority Act, 2026 (Act 1173), and Companies Act, 2019 (Act 992), form part of the current investment and company framework.",
-    contacts: [
-      { name: "Amineva Global", role: "Ghana investor assistance, local coordination and business-establishment enquiries", email: "rep@amineva.com", phone: "+233 265 499 834", website: "https://www.amineva.com", type: "Investor assistance" },
-      { name: "Ghana Investment Promotion Authority (GIPA)", role: "Government investment registration and facilitation", email: "info@gipa.gov.gh", phone: "+233 302 665 125", website: "https://gipa.gov.gh", type: "Investment agency" },
-    ],
+    ownershipNote: "Foreign participation is prohibited in specified activities, including selling goods or services in a designated market, petty trading, hawking or selling from a stall; retailing finished pharmaceutical products; producing, supplying or retailing sachet water; operating beauty salons or barber shops; and certain small taxi or car-hire operations. Other product and sector laws may add requirements.",
+    lawNote: "Ghana Investment Promotion Authority Act, 2026 (Act 1173), especially sections 31–34 and 59; Companies Act, 2019 (Act 992). Act 1173 commenced on 15 July 2026.",
   },
   {
     name: "Mauritius",
@@ -165,10 +144,6 @@ const COUNTRIES: CountryProfile[] = [
     ],
     ownershipNote: "Ownership and permit conditions depend on the business activity and the regulatory regime. Financial services and other regulated fields require prior review.",
     lawNote: "The Companies Act 2001, Business Registration Act 2002 and sector-specific legislation are relevant to business entry.",
-    contacts: [
-      { name: "Economic Development Board (EDB) Mauritius", role: "Investment promotion and investor facilitation", email: "info@edbmauritius.org", phone: "+230 203 3800", website: "https://edbmauritius.org", type: "Investment agency" },
-      { name: "Mauritius Chamber of Commerce and Industry (MCCI)", role: "Private-sector and business networking contact", phone: "+230 203 48 30", website: "https://www.mcci.org/en/contact", type: "Business network" },
-    ],
   },
   {
     name: "Namibia",
@@ -194,10 +169,6 @@ const COUNTRIES: CountryProfile[] = [
     ],
     ownershipNote: "Foreign investors are generally treated similarly to local investors, but sector permits, land rules and other activity-specific conditions still apply.",
     lawNote: "The Companies Act, BIPA framework and relevant sector laws govern company registration and operations.",
-    contacts: [
-      { name: "Namibia Investment Promotion and Development Board (NIPDB)", role: "Investment facilitation, project support and investor connections", email: "info@nipdb.com", phone: "+264 83 333 8600", website: "https://www.nipdb.com/contact-us", type: "Investment agency" },
-      { name: "Namibia Chamber of Commerce and Industry (NCCI)", role: "Private-sector and business networking contact", email: "ncciinfo@ncci.org.na", phone: "+264 61 228 809", website: "https://ncci.org.na", type: "Business network" },
-    ],
   },
   {
     name: "Rwanda",
@@ -225,10 +196,6 @@ const COUNTRIES: CountryProfile[] = [
     ],
     ownershipNote: "Foreign companies can register through the online procedures. Sector regulations and the terms of any requested incentives still apply.",
     lawNote: "Company registration is governed by Law No. 007/2021 of 5 February 2021 and related investment and sector regulations.",
-    contacts: [
-      { name: "Rwanda Development Board (RDB)", role: "Investment promotion, one-stop investor services and partner introductions", email: "ipd@rdb.rw", phone: "+250 727 775 170", website: "https://rdb.rw", type: "Investment agency" },
-      { name: "Private Sector Federation (PSF)", role: "Private-sector association and potential business-network contact", email: "secretariat@psf.org.rw", phone: "+250 788 123 300", website: "https://psf.org.rw/contact", type: "Business network" },
-    ],
   },
   {
     name: "Seychelles",
@@ -254,10 +221,6 @@ const COUNTRIES: CountryProfile[] = [
     ],
     ownershipNote: "Some economic activities are restricted or subject to conditions for foreign investors. Confirm eligibility with the investment and licensing authorities before committing funds.",
     lawNote: "The Companies Act, Licences Act and Seychelles Investment (Economic Activities) Regulations form part of the entry framework.",
-    contacts: [
-      { name: "Seychelles Investment Board (SIB)", role: "Investor focal point, project review and local partner identification", email: "investinseychelles@sib.gov.sc", phone: "+248 429 5500", website: "https://investinseychelles.com/about/contact-us", type: "Investment agency" },
-      { name: "Seychelles Chamber of Commerce and Industry (SCCI)", role: "Private-sector and business networking contact", email: "info@scci.sc", phone: "+248 432 3812", website: "https://scci.sc/contact", type: "Business network" },
-    ],
   },
 ];
 
@@ -275,6 +238,7 @@ const SECTOR_OPTIONS: Sector[] = [
   "Renewable Energy",
   "Real Estate & Construction",
   "Tourism & Hospitality",
+  "Wholesale & Retail Trade",
 ];
 
 function publishedCountryRecord(records: DirectoryRecord[], country: CountryProfile) {
@@ -288,12 +252,10 @@ function CountryDetail({
   country,
   record,
   onBack,
-  onRequest,
 }: {
   country: CountryProfile;
   record: DirectoryRecord | null;
   onBack: () => void;
-  onRequest: (topic: string) => void;
 }) {
   const publicContent = record?.public_content && typeof record.public_content === "object"
     ? record.public_content as Record<string, unknown>
@@ -309,8 +271,6 @@ function CountryDetail({
     ? dipa.key_findings.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
     : [];
 
-  const requestTopic = `Business & Investment — ${country.name}: please help me assess this market, confirm current entry requirements and connect me with a suitable local business or investment contact.`;
-
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
       <button
@@ -324,7 +284,7 @@ function CountryDetail({
       <section className="rounded-2xl bg-[#241638] p-5 text-white sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#c9b8ff]">Business &amp; Investment</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#c9b8ff]">Business and Investment</p>
             <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">{country.name}</h1>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/80">{publishedSummary || country.overview}</p>
           </div>
@@ -373,34 +333,31 @@ function CountryDetail({
         </ol>
       </section>
 
-      <section className="rounded-xl border border-[#e9e2f1] bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-semibold text-[#2c203c]">Local contacts and business connections</h2>
-            <p className="mt-1 text-xs leading-relaxed text-[#766b88]">These are prospective contact points for introductions and cooperation. A listing does not imply an existing Amineva Global partnership.</p>
+      {country.key === "ghana" ? (
+        <section className="rounded-xl border border-[#d9cdec] bg-[#faf8fd] p-5">
+          <div className="flex items-center gap-2">
+            <h2 className="font-semibold text-[#2c203c]">Investor assistance in Ghana</h2>
           </div>
-          <Handshake size={20} className="text-[#5935a8]" />
-        </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {country.contacts.map((contact) => (
-            <article key={contact.name} className="rounded-lg border border-[#eee8f5] p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#766b88]">{contact.type}</p>
-                  <h3 className="mt-1 text-sm font-semibold text-[#332744]">{contact.name}</h3>
-                </div>
-                <MapPin size={15} className="mt-1 shrink-0 text-[#8a7aa2]" />
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-[#655a73]">{contact.role}</p>
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs">
-                {contact.email && <a className="inline-flex items-center gap-1 font-semibold text-[#5935a8] hover:underline" href={`mailto:${contact.email}`}><Mail size={13} /> Email</a>}
-                {contact.phone && <a className="inline-flex items-center gap-1 font-semibold text-[#5935a8] hover:underline" href={`tel:${contact.phone.replace(/[^+0-9]/g, "")}`}><Phone size={13} /> {contact.phone}</a>}
-                <a className="inline-flex items-center gap-1 font-semibold text-[#5935a8] hover:underline" href={contact.website} target="_blank" rel="noreferrer">Website <ArrowUpRight size={12} /></a>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+          <p className="mt-2 text-sm leading-relaxed text-[#5b5268]">
+            **Amineva Global** provides a direct point of contact for Ghana business-establishment and investment enquiries.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-sm">
+            <a className="inline-flex items-center gap-2 font-semibold text-[#5935a8] hover:underline" href="mailto:rep@amineva.com">
+              <Mail size={16} /> rep@amineva.com
+            </a>
+            <a className="inline-flex items-center gap-2 font-semibold text-[#5935a8] hover:underline" href="tel:+233200348349">
+              <Phone size={16} /> +233 200 348 349
+            </a>
+            <a className="inline-flex items-center gap-2 font-semibold text-[#5935a8] hover:underline" href="https://wa.me/233200348349" target="_blank" rel="noreferrer">
+              <MessageCircle size={16} /> WhatsApp
+            </a>
+          </div>
+        </section>
+      ) : (
+        <p className="text-xs leading-relaxed text-[#81768e]">
+          Local contact details for this market will be added as Amineva Global establishes verified country partnerships.
+        </p>
+      )}
 
       {(dipaSummary || dipaFindings.length > 0) && (
         <section className="rounded-xl border border-[#e9e2f1] bg-white p-5">
@@ -414,19 +371,6 @@ function CountryDetail({
         </section>
       )}
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d9cdec] bg-[#faf8fd] p-4">
-        <div>
-          <h2 className="text-sm font-semibold text-[#332744]">Need help entering this market?</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#655a73]">Request an introduction or discuss a possible local partnership and establishment support.</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => onRequest(requestTopic)}
-          className="rounded-lg bg-[#5935a8] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#482b8b]"
-        >
-          Request an introduction
-        </button>
-      </section>
       <p className="text-xs leading-relaxed text-[#81768e]">Capital conditions shown here are regulatory entry points, not a full project budget. Actual investment costs depend on the business plan, operating scale, sector and location. Confirm current requirements before committing funds.</p>
     </div>
   );
@@ -435,7 +379,6 @@ function CountryDetail({
 export function AfricanBusinessInvestment({
   records,
   loading,
-  onRequest,
 }: {
   records: DirectoryRecord[];
   loading: boolean;
@@ -463,7 +406,6 @@ export function AfricanBusinessInvestment({
           setSelectedCountry(null);
           setQuery("");
         }}
-        onRequest={onRequest}
       />
     );
   }
@@ -472,8 +414,8 @@ export function AfricanBusinessInvestment({
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <section className="rounded-2xl bg-[#241638] p-5 text-white sm:p-7">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#c9b8ff]">Amineva Global · Info Solution</p>
-        <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">Business &amp; Investment</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/75">Find market opportunities, business-entry conditions and local contacts across selected African markets.</p>
+        <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">Business and Investment</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/75">Explore business opportunities, investment conditions and market-entry requirements across selected countries. Additional regions will be added as coverage expands.</p>
       </section>
 
       <section className="rounded-xl border border-[#e9e2f1] bg-white p-4 sm:p-5">
