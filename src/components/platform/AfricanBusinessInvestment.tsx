@@ -55,10 +55,10 @@ const INITIAL_COUNTRIES: CountryCandidate[] = [
     key: "ghana",
     screeningNote: "Included in the initial shortlist. Ghana's company-registration system and investment framework have current official legal and institutional references.",
     businessNote: "Companies are incorporated through the Office of the Registrar of Companies (ORC). Foreign investment is governed by the Ghana Investment Promotion Authority Act, 2026 (Act 1173), which replaced the former GIPC Act 865.",
-    regulationNote: "Act 1173 requires foreign-owned enterprises to complete the applicable registration before commencing operations and identifies activities reserved to Ghanaian citizens or wholly Ghanaian-owned enterprises. The Act's section 31 sets a USD 500,000 cash-equity threshold and a 75% skilled Ghanaian workforce condition for a foreign-owned trading enterprise; that threshold should not be presented as a general minimum for every foreign investment. Other sector licences, tax and employment obligations continue to apply.",
+    regulationNote: "Act 1173 requires foreign-owned enterprises to register with GIPA after incorporation and before operations begin (section 34), subject to foreign-ownership rules and other applicable legislation. Section 32 reserves specified activities to Ghanaian citizens or wholly Ghanaian-owned enterprises. Section 31 sets a USD 500,000 cash-equity threshold and a 75% skilled Ghanaian workforce condition for a foreign-owned trading enterprise; that threshold is not a general minimum for every foreign investment. Other sector licences, tax and employment obligations continue to apply.",
     institution: "Ghana Investment Promotion Authority (GIPA) / Office of the Registrar of Companies",
     institutionalUrl: "https://gipa.gov.gh/",
-    laws: ["Ghana Investment Promotion Authority Act, 2026 (Act 1173), especially sections 31, 32 and 60", "Companies Act, 2019 (Act 992)"],
+    laws: ["Ghana Investment Promotion Authority Act, 2026 (Act 1173), sections 31–34 and 60", "Companies Act, 2019 (Act 992)"],
     sources: [
       { label: "Ghana Investment Promotion Authority — official website", url: "https://gipa.gov.gh/" },
       { label: "Ghana Investment Promotion Authority Act, 2026 (Act 1173)", url: "https://africanlii.org/en/akn/gh/act/2026/1173/eng@2026-07-15" },
