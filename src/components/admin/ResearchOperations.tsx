@@ -597,6 +597,12 @@ export default function ResearchOperations({
                       </div>
                     );
                   })}
+                  {!healthAvailable && (
+                    <p className="text-xs text-muted-foreground">Source health history unavailable. See the data-access warning above.</p>
+                  )}
+                  {healthAvailable && sources.length > 0 && health.length === 0 && (
+                    <p className="text-xs text-muted-foreground">No source health checks have been recorded yet.</p>
+                  )}
                   {!sources.length && (
                     <p className="text-sm text-muted-foreground">
                       {sourcesAvailable ? "No registered sources were returned by the database." : "Source registry unavailable. See the data-access warning above."}
