@@ -493,6 +493,54 @@ export default function IntelligenceManager({
     }
   }
 
+  async function analyseCurrentRecordWithDipa() {
+    if (!editingId) return;
+    let publicProfile: Record<string, unknown> = {};
+    try {
+      publicProfile = record.publicDetails.trim() ? JSON.parse(record.publicDetails) : {};
+    } catch {
+      noticeRef.current({ kind: "error", text: "The country profile public details must contain valid JSON before Dipa can analyse it." });
+      return;
+    }
+    if (publicProfile.profile_type !== "african_business_investment_country") {
+      noticeRef.current({ kind: "error", text: "This record is not marked as an African investment country profile." });
+      return;
+    }
+    let internalContent: Record<string, unknown> = {};
+    if (record.details.trim()) {
+      try {
+        internalContent = JSON.parse(record.details);
+        if (!internalContent || typeof internalContent !== "object" || Array.isArray(internalContent)) {
+          internalContent = { notes: record.details.trim() };
+        }
+      } catch {
+        internalContent = { notes: record.details.trim() };
+      }
+    }
+    // The existing Dipa worker reads intelligence_records.content, not public_content.
+    // Pass the structured country profile through that existing private research field,
+    // excluding any professional contact listings from AI processing.
+    const profileForAnalysis = { ...publicProfile };
+    delete profileForAnalysis.professional_representatives;
+    internalContent.country_investment_profile = profileForAnalysis;
+
+    setBusy(true);
+    try {
+      await adminApi.update("intelligence_records", "id=eq." + editingId, { content: internalContent });
+      const result = await adminApi.runDipaAnalysis({ record_id: editingId });
+      noticeRef.current({
+        kind: "success",
+        text: "Dipa analysed the saved country research payload and created " + (result?.findings_created || 0) + " draft finding(s). Findings remain subject to human evidence and publication review in Research Operations.",
+      });
+      await load();
+      setPane("repository");
+    } catch (error: any) {
+      noticeRef.current({ kind: "error", text: error?.message || "Dipa could not analyse this country profile." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveSector(e: React.FormEvent) {
     e.preventDefault();
     if (!sectorForm.name.trim()) return;
@@ -1223,15 +1271,80 @@ export default function IntelligenceManager({
                   />
                 </label>
 
-                <label className="block text-sm">
-                  Public directory details (JSON or plain text — publishable preview only)
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block text-sm font-medium">Public directory details (JSON or plain text — publishable preview only)</label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setRecord((p) => ({
+                        ...p,
+                        record_type: "industry_information",
+                        information_category: "Investment & Opportunity Brief",
+                        publicDetails: JSON.stringify({
+                          profile_type: "african_business_investment_country",
+                          continent: "Africa",
+                          schema_version: 1,
+                          eligibility: {
+                            status: "under_assessment",
+                            assessment_summary: "",
+                            risk_summary: "",
+                            assessed_at: "",
+                            review_due_at: "",
+                            methodology: ""
+                          },
+                          executive_summary: "",
+                          market_context: "",
+                          investment_requirements: {
+                            registration_authority: "",
+                            minimum_capital: "",
+                            local_ownership: "",
+                            foreign_ownership: "",
+                            joint_venture: "",
+                            tax_obligations: "",
+                            licences_and_permits: "",
+                            employment_and_labour: "",
+                            immigration_and_work_permits: "",
+                            import_export: "",
+                            foreign_exchange_and_repatriation: "",
+                            environmental_compliance: ""
+                          },
+                          sectors: [],
+                          regulations: [],
+                          legal_references: [],
+                          registration_procedure: [],
+                          government_institutions: [],
+                          professional_representatives: [],
+                          risks: [],
+                          evidence_sources: [],
+                          dipa_analysis: {
+                            status: "not_run",
+                            key_findings: [],
+                            facts: [],
+                            analytical_conclusions: [],
+                            estimates: [],
+                            unverified_information: [],
+                            limitations: []
+                          }
+                        }, null, 2)
+                      }))}
+                    >
+                      Use country profile template
+                    </Button>
+                  </div>
                   <textarea
-                    className="mt-1 w-full rounded border bg-background p-2 font-mono text-xs"
-                    rows={3}
+                    className="w-full rounded border bg-background p-2 font-mono text-xs"
+                    rows={12}
                     value={record.publicDetails}
                     onChange={(e) => setRecord((p) => ({ ...p, publicDetails: e.target.value }))}
                   />
-                </label>
+                  <p className="text-xs text-muted-foreground">
+                    The template uses the existing Intelligence Database record. Keep the record in draft until official sources,
+                    legal references and verification details have been checked. Only published records with this exact profile marker
+                    appear in the African Business &amp; Investment Intelligence directory.
+                  </p>
+                </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block text-sm">
@@ -1337,10 +1450,15 @@ export default function IntelligenceManager({
                   </label>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button type="submit" disabled={busy}>
                     {busy ? "Saving…" : editingId ? "Update record" : "Save record"}
                   </Button>
+                  {editingId && record.publicDetails.includes("african_business_investment_country") && (
+                    <Button type="button" variant="outline" disabled={busy} onClick={() => void analyseCurrentRecordWithDipa()}>
+                      Analyse country profile with Dipa
+                    </Button>
+                  )}
                   {editingId && (
                     <Button type="button" variant="outline" onClick={resetRecord}>
                       Cancel edit
