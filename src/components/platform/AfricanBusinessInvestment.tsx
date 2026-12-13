@@ -14,20 +14,7 @@ import type { DirectoryRecord } from "./types";
 
 type Continent = "Africa" | "Asia" | "Europe" | "North America" | "South America" | "Oceania" | "Antarctica";
 type Region = string;
-type Sector =
-  | "Agriculture & Agro-processing"
-  | "Renewable Energy"
-  | "Tourism & Hospitality"
-  | "Digital & ICT"
-  | "Manufacturing"
-  | "Mining & Resources"
-  | "Blue Economy"
-  | "Financial Services"
-  | "Health & Life Sciences"
-  | "Logistics & Infrastructure"
-  | "Oil & Gas"
-  | "Real Estate & Construction"
-  | "Wholesale & Retail Trade";
+type Sector = string;
 
 type SectorOpportunity = { name: Sector; note: string };
 type CountryProfile = {
