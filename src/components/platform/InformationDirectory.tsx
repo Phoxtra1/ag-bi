@@ -370,7 +370,7 @@ export function InformationDirectory({
   const directoryNav: AppNavSection[] = [
     { items: [
       { id: "directory", label: "Information Directory", icon: Compass, active: channel === "self-service", onClick: () => setChannel("self-service") },
-      { id: "african-investment", label: "African Business & Investment Intelligence", icon: Globe2, active: channel === "african-investment", onClick: () => setChannel("african-investment") },
+      { id: "african-investment", label: "Business & Investment", icon: Globe2, active: channel === "african-investment", onClick: () => setChannel("african-investment") },
       { id: "service-request", label: "Service Request", icon: ClipboardList, active: channel === "service-request", onClick: () => setChannel("service-request") },
       { id: "customer-dashboard", label: "Customer Dashboard", icon: Compass, to: "/dashboard" },
     ] },
@@ -380,7 +380,7 @@ export function InformationDirectory({
     <AppShellFrame
       homeTo="/directory"
       headerTitle="Information Directory"
-      headerSubtitle={channel === "service-request" ? "Service Request" : channel === "african-investment" ? "African Business & Investment Intelligence" : "Published information"}
+      headerSubtitle={channel === "service-request" ? "Service Request" : channel === "african-investment" ? "Business & Investment" : "Published information"}
       headerActions={<Link className="text-xs font-semibold text-[#5935a8] hover:underline" to="/dashboard">Customer Dashboard</Link>}
       navSections={directoryNav}
       bottomAccount={{
