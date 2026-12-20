@@ -26,3 +26,9 @@ verify_jwt = false
 
 [functions.invoice-checkout]
 verify_jwt = false
+
+[functions.business-investment-access]
+verify_jwt = false
+
+[functions.industry-analysis-access]
+verify_jwt = false

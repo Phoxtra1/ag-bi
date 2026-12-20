@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
+  ArrowLeftRight,
   BadgeCheck,
+  BarChart3,
   Bookmark,
   BookmarkCheck,
+  BriefcaseBusiness,
   Building2,
   CalendarDays,
   ClipboardList,
@@ -27,6 +30,9 @@ import {
 } from "lucide-react";
 import { backend } from "@/lib/backend";
 import { AppShellFrame, type AppNavSection } from "./AppShellFrame";
+import { BusinessInvestmentView } from "./BusinessInvestmentView";
+import { IndustryAnalysisView } from "./IndustryAnalysisView";
+import { MaterialMatchView } from "./MaterialMatchView";
 import { ServiceRequestPanel } from "./ServiceRequestPanel";
 import {
   formatMoney,
@@ -87,8 +93,19 @@ export function InformationDirectory({
   noticeRef.current = setNotice;
 
   const initialParams = new URLSearchParams(location.search);
-  const [channel, setChannel] = useState<"self-service" | "service-request">(
-    initialParams.get("tab") === "service-request" ? "service-request" : "self-service",
+  const initialTab = initialParams.get("tab");
+  const [channel, setChannel] = useState<
+    "self-service" | "trade-match" | "industry-analysis" | "business-investment" | "service-request"
+  >(
+    initialTab === "service-request"
+      ? "service-request"
+      : initialTab === "business-investment"
+        ? "business-investment"
+        : initialTab === "trade-match"
+          ? "trade-match"
+          : initialTab === "industry-analysis"
+            ? "industry-analysis"
+            : "self-service",
   );
   const [requestMode, setRequestMode] = useState<"direct" | "appointment">(
     initialParams.get("mode") === "appointment" ? "appointment" : "direct",
@@ -126,6 +143,9 @@ export function InformationDirectory({
     const queryParam = params.get("q");
     if (queryParam !== null) setSearch(queryParam);
     if (requested === "service-request") setChannel("service-request");
+    else if (requested === "business-investment") setChannel("business-investment");
+    else if (requested === "trade-match") setChannel("trade-match");
+    else if (requested === "industry-analysis") setChannel("industry-analysis");
     else if (requested === "self-service") setChannel("self-service");
     if (modeParam === "appointment") {
       setChannel("service-request");
@@ -418,6 +438,27 @@ export function InformationDirectory({
           onClick: () => setChannel("self-service"),
         },
         {
+          id: "trade-match",
+          label: "Trade & Material Match",
+          icon: ArrowLeftRight,
+          active: channel === "trade-match",
+          onClick: () => setChannel("trade-match"),
+        },
+        {
+          id: "industry-analysis",
+          label: "Industry Analysis",
+          icon: BarChart3,
+          active: channel === "industry-analysis",
+          onClick: () => setChannel("industry-analysis"),
+        },
+        {
+          id: "business-investment",
+          label: "Business & Investment",
+          icon: BriefcaseBusiness,
+          active: channel === "business-investment",
+          onClick: () => setChannel("business-investment"),
+        },
+        {
           id: "dashboard",
           label: "Customer Dashboard",
           icon: LayoutDashboard,
@@ -481,9 +522,25 @@ export function InformationDirectory({
           ? requestMode === "appointment"
             ? "Appointment Booking"
             : "Service Request"
-          : "Information Directory"
+          : channel === "business-investment"
+            ? "Business & Investment"
+            : channel === "trade-match"
+              ? "Trade & Material Match"
+              : channel === "industry-analysis"
+                ? "Industry Analysis"
+                : "Information Directory"
       }
-      headerSubtitle={channel === "service-request" ? "Commissioned" : "Self-Service"}
+      headerSubtitle={
+        channel === "service-request"
+          ? "Commissioned"
+          : channel === "business-investment"
+            ? "Countries, Rules & Regulations"
+            : channel === "trade-match"
+              ? "Supplier · Manufacturer · Producer · Buyer"
+              : channel === "industry-analysis"
+                ? "Info Gathering & Analysis Reports"
+                : "Self-Service"
+      }
       headerActions={
         <Link
           to="/dashboard"
@@ -509,6 +566,33 @@ export function InformationDirectory({
           prefillTopic={prefillTopic}
           initialMode={requestMode}
           onBackToDirectory={() => setChannel("self-service")}
+        />
+      ) : channel === "business-investment" ? (
+        <BusinessInvestmentView
+          user={user}
+          records={records}
+          allProducts={products}
+          ownedProductIds={ownedProductIds}
+          setNotice={setNotice}
+          onOpenServiceRequest={(topic) => openServiceRequestWithTopic(topic, "direct")}
+          onOpenAppointment={(topic) => openServiceRequestWithTopic(topic, "appointment")}
+          onPurchaseProduct={(prod) => setConfirmProduct(prod)}
+          buyingProductId={buying}
+        />
+      ) : channel === "trade-match" ? (
+        <MaterialMatchView
+          records={records}
+          sectors={sectors}
+          onOpenServiceRequest={(topic) => openServiceRequestWithTopic(topic, "direct")}
+        />
+      ) : channel === "industry-analysis" ? (
+        <IndustryAnalysisView
+          allProducts={products}
+          ownedProductIds={ownedProductIds}
+          setNotice={setNotice}
+          onOpenServiceRequest={(topic) => openServiceRequestWithTopic(topic, "direct")}
+          onPurchaseProduct={(prod) => setConfirmProduct(prod)}
+          buyingProductId={buying}
         />
       ) : (
         <>
@@ -676,7 +760,7 @@ export function InformationDirectory({
                     onClick={() => openServiceRequestWithTopic("", "direct")}
                     className="font-semibold text-[#5935a8] hover:underline"
                   >
-                    Need custom research? Submit Service Request →
+                    Need a custom brief or sourcing match? Submit Service Request →
                   </button>
                 </div>
               </div>
@@ -728,6 +812,10 @@ export function InformationDirectory({
                       <option value="report">Industry / Market Report</option>
                       <option value="market_brief">Market Brief</option>
                       <option value="subscription">Quarterly Sector Subscription</option>
+                      <option value="country_profile">Country Investment Profile</option>
+                      <option value="sector_report">Sector-Specific Analysis Report</option>
+                      <option value="industry_analysis">Industry &amp; Opportunity Gap Report</option>
+                      <option value="regulatory_update">Regulatory &amp; Incentive Updates</option>
                     </select>
                   </label>
 

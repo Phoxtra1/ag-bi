@@ -78,6 +78,7 @@ export const adminApi = {
   table<T=any>(table:string,query="select=*"):Promise<T[]>{ return desk("rest",{method:"GET",table,query}); },
   update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"PATCH",table,query:filters,values}); },
   insert<T=any>(table:string,values:Record<string,unknown>|Record<string,unknown>[]):Promise<T[]>{ return desk("rest",{method:"POST",table,query:"select=*",values}); },
+  remove<T=any>(table:string,filters:string):Promise<T[]>{ return desk("rest",{method:"DELETE",table,query:filters}); },
   async confirmPayment(invoiceId:string,reference:string){ return desk("confirm_payment",{invoice_id:invoiceId,reference}); },
   async grantEntitlement(payload:{user_id:string;product_id:string;amount?:number;currency?:string;duration_days?:number;reference?:string}){ return desk("grant_entitlement",payload); },
   async sign(path:string):Promise<string>{ return (await desk<{url:string}>("sign_attachment",{path})).url; },
@@ -224,5 +225,11 @@ export const backend = {
   async role(userId:string):Promise<string|null> {
     const rows=await request(`/rest/v1/user_roles?select=role&user_id=eq.${encodeURIComponent(userId)}&limit=1`);
     return rows?.[0]?.role || null;
+  },
+  async businessInvestment<T=any>(action:string,payload:Record<string,unknown>={}):Promise<T> {
+    return request("/functions/v1/business-investment-access",{method:"POST",body:JSON.stringify({action,...payload})});
+  },
+  async industryAnalysis<T=any>(action:string,payload:Record<string,unknown>={}):Promise<T> {
+    return request("/functions/v1/industry-analysis-access",{method:"POST",body:JSON.stringify({action,...payload})});
   },
 };

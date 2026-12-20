@@ -12,3 +12,16 @@ test("the admin desk cannot delete bookings", () => expect(deskAccessAllowed("DE
 test("the admin desk can manage intelligence records", () => expect(deskAccessAllowed("POST", "intelligence_records") && deskAccessAllowed("PATCH", "intelligence_records") && deskAccessAllowed("GET", "intelligence_records")).toBe(true));
 test("the admin desk cannot delete intelligence records", () => expect(deskAccessAllowed("DELETE", "intelligence_records")).toBe(false));
 test("the admin desk can manage sectors and sources", () => expect(deskAccessAllowed("POST", "intelligence_sectors") && deskAccessAllowed("PATCH", "intelligence_sources")).toBe(true));
+test("the admin desk can manage industry analysis reports, trade records, and business profiles", () =>
+  expect(
+    deskAccessAllowed("POST", "industry_analysis_reports") &&
+      deskAccessAllowed("PATCH", "industry_analysis_reports") &&
+      deskAccessAllowed("GET", "market_signals") &&
+      deskAccessAllowed("PATCH", "business_investment_profiles"),
+  ).toBe(true));
+test("the admin desk does not expose removed research engine tables", () =>
+  expect(
+    deskAccessAllowed("GET", "research_projects") ||
+      deskAccessAllowed("POST", "research_findings") ||
+      deskAccessAllowed("DELETE", "platform_audit_logs"),
+  ).toBe(false));

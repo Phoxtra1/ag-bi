@@ -41,10 +41,14 @@ const DESK_ACCESS: Record<string, string[]> = {
     "intelligence_records",
     "intelligence_verification_logs",
     "platform_audit_logs",
+    "platform_contact_settings",
     "information_products",
     "information_product_orders",
     "information_product_entitlements",
     "customer_notifications",
+    "business_investment_profiles",
+    "industry_analysis_reports",
+    "market_signals",
   ],
   PATCH: [
     "infoservice_requests",
@@ -59,6 +63,10 @@ const DESK_ACCESS: Record<string, string[]> = {
     "intelligence_records",
     "information_products",
     "information_product_entitlements",
+    "platform_contact_settings",
+    "business_investment_profiles",
+    "industry_analysis_reports",
+    "market_signals",
   ],
   POST: [
     "invoices",
@@ -72,6 +80,13 @@ const DESK_ACCESS: Record<string, string[]> = {
     "information_product_entitlements",
     "platform_audit_logs",
     "customer_notifications",
+    "platform_contact_settings",
+    "business_investment_profiles",
+    "industry_analysis_reports",
+    "market_signals",
+  ],
+  DELETE: [
+    "industry_analysis_reports",
   ],
 };
 

@@ -2,11 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom";
 import {
   Activity,
+  ArrowLeftRight,
+  BarChart3,
   CalendarDays,
   ClipboardList,
   Compass,
   Database,
   FileText,
+  Globe2,
   Mail,
   PackageCheck,
   RefreshCw,
@@ -20,13 +23,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminApi } from "@/lib/backend";
+import BusinessInvestmentAdmin from "@/components/admin/BusinessInvestmentAdmin";
+import IndustryAnalysisAdmin from "@/components/admin/IndustryAnalysisAdmin";
 import IntelligenceManager from "@/components/admin/IntelligenceManager";
 import ProductManager from "@/components/admin/ProductManager";
+import TradeMatchManager from "@/components/admin/TradeMatchManager";
 import { AppShellFrame, type AppNavSection } from "@/components/platform/AppShellFrame";
 
 type Props = { setNotice: (n: { kind: "success" | "error" | "info"; text: string }) => void };
 type Tab =
   | "overview"
+  | "industry-analysis"
+  | "trade-match"
+  | "business-investment"
   | "intelligence"
   | "products"
   | "requests"
@@ -39,12 +48,20 @@ type Tab =
 
 const navGroups: { heading: string; items: { id: Tab; label: string; icon: any }[] }[] = [
   {
+    heading: "Info Gathering & Match",
+    items: [
+      { id: "industry-analysis", label: "Industry Analysis", icon: BarChart3 },
+      { id: "trade-match", label: "Trade & Material Match", icon: ArrowLeftRight },
+    ],
+  },
+  {
     heading: "Feed Directory & Delivery",
     items: [
       { id: "overview", label: "Overview", icon: Activity },
       { id: "intelligence", label: "Intelligence & Data", icon: Database },
       { id: "products", label: "Information Products", icon: PackageCheck },
-      { id: "reports", label: "Research & Reports", icon: Search },
+      { id: "business-investment", label: "Business & Investment", icon: Globe2 },
+      { id: "reports", label: "Client Reports", icon: Search },
     ],
   },
   {
@@ -733,6 +750,9 @@ export default function AdminDashboard({ setNotice }: Props) {
       }}
     >
       <div className="mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6">
+          {tab === "industry-analysis" && <IndustryAnalysisAdmin setNotice={setNotice} />}
+          {tab === "trade-match" && <TradeMatchManager setNotice={setNotice} />}
+          {tab === "business-investment" && <BusinessInvestmentAdmin setNotice={setNotice} />}
           {tab === "intelligence" && <IntelligenceManager setNotice={setNotice} />}
           {tab === "products" && <ProductManager setNotice={setNotice} />}
 
@@ -1421,7 +1441,7 @@ export default function AdminDashboard({ setNotice }: Props) {
             <div className="grid gap-4 xl:grid-cols-2">
               <Card>
                 <CardHeader>
-                  <CardTitle>Prepare &amp; Deliver Research Report</CardTitle>
+                  <CardTitle>Prepare &amp; Deliver Client Report</CardTitle>
                   <CardDescription>
                     Release completed reports to the linked customer’s Customer Dashboard (requires paid invoice if billed).
                   </CardDescription>

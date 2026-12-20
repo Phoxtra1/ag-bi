@@ -54,6 +54,12 @@ export type DirectoryRecord = {
   business_type?: string | null;
   product_category?: string | null;
   information_category?: string | null;
+  material_category?: string | null;
+  materials?: string[] | null;
+  supply_direction?: string | null;
+  capacity_note?: string | null;
+  moq_note?: string | null;
+  certifications?: string[] | null;
   summary: string | null;
   public_content: Record<string, unknown>;
   geography: string | null;
@@ -62,6 +68,110 @@ export type DirectoryRecord = {
   last_verified_at?: string | null;
   published_at: string | null;
   updated_at: string | null;
+};
+
+export type MaterialMatchMode =
+  | "all"
+  | "supplier_manufacturer"
+  | "supplier_producer"
+  | "producer_buyer";
+
+export const MATERIAL_CATEGORIES = [
+  "Agricultural Commodities & Raw Crops",
+  "Food & Beverage Ingredients",
+  "Metals, Steel & Alloys",
+  "Construction & Building Materials",
+  "Plastics, Polymers & Packaging",
+  "Chemicals, Fertilizers & Inputs",
+  "Cold Chain & Refrigeration Equipment",
+  "Machinery & Industrial Parts",
+  "Textiles, Garments & Leather",
+  "Energy, Solar & Electrical",
+  "Minerals & Industrial Aggregates",
+  "Wood, Timber & Paper",
+  "Pharmaceuticals & Medical Supplies",
+  "Automotive & Transport Components",
+  "Electronics & Hardware",
+  "General Industrial Materials",
+] as const;
+
+export const MATCH_ROLE_OPTIONS = [
+  { id: "supplier", label: "Suppliers" },
+  { id: "manufacturer", label: "Manufacturers" },
+  { id: "producer", label: "Producers" },
+  { id: "exporter", label: "Exporters" },
+  { id: "importer", label: "Importers" },
+  { id: "buyer", label: "Buyers" },
+] as const;
+
+export const INDUSTRY_REPORT_TYPES = [
+  { id: "full_industry_report", label: "Full Industry Analysis" },
+  { id: "competitive_landscape", label: "Competitive Landscape" },
+  { id: "opportunity_gap", label: "Opportunity Gap Analysis" },
+  { id: "technology_adoption", label: "Technology Adoption Brief" },
+  { id: "market_brief", label: "Market & Info Gathering Brief" },
+] as const;
+
+export type IndustryCompetitor = {
+  name: string;
+  country?: string;
+  positioning?: string;
+  strengths?: string;
+  weaknesses?: string;
+  market_share_note?: string;
+};
+
+export type IndustryOpportunity = {
+  title: string;
+  description: string;
+  target_segment?: string;
+  impact_level?: "high" | "medium" | "low";
+};
+
+export type IndustryOpportunityGap = {
+  gap_title: string;
+  current_state?: string;
+  unmet_need?: string;
+  barrier?: string;
+};
+
+export type IndustryTechSolution = {
+  gap_addressed: string;
+  technology: string;
+  adoption_approach?: string;
+  expected_impact?: string;
+  readiness_note?: string;
+};
+
+export type IndustryAnalysisReport = {
+  id: string;
+  slug: string;
+  title: string;
+  industry_name: string;
+  sector_id?: string | null;
+  subsector?: string | null;
+  report_type: string;
+  geography?: string | null;
+  country?: string | null;
+  executive_summary: string;
+  preview_highlights?: string[];
+  info_gathering_notes?: string | null;
+  sources_summary?: Array<{ institution: string; reference: string; url?: string }>;
+  competitive_landscape?: string | null;
+  competitors?: IndustryCompetitor[] | null;
+  opportunities?: IndustryOpportunity[] | null;
+  opportunity_gaps?: IndustryOpportunityGap[] | null;
+  technology_solutions?: IndustryTechSolution[] | null;
+  recommendations?: string | null;
+  full_report_markdown?: string | null;
+  is_premium: boolean;
+  linked_product_id?: string | null;
+  author_name?: string | null;
+  publication_status: string;
+  last_verified_at?: string | null;
+  published_at?: string | null;
+  updated_at?: string | null;
+  unlocked?: boolean;
 };
 
 export const tradeServiceOptions = [
@@ -114,7 +224,7 @@ export const recordTypeLabels: Record<string, string> = {
   trade_data: "Trade & Supply-Chain Data",
   industry_information: "Industry Information",
   commercial_opportunity: "Business & Investment Opportunity",
-  research_finding: "Verified Research Finding",
+  research_finding: "Analysis Finding",
   other: "Other Information",
 };
 
