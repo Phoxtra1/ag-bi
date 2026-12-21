@@ -684,6 +684,8 @@ export function InformationDirectory({
                       <option value="regulatory_update">Regulatory &amp; Incentive Updates</option>
                     </select>
                   </label>
+                </div>
+              )}
 
               {search.trim().length >= 3 && !signalInvitationDismissed && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-left text-white">
@@ -701,7 +703,6 @@ export function InformationDirectory({
                   </div>
                 </div>
               )}
-            </div>
           </section>
 
           <div className="container pb-16" id="dir-results">
