@@ -29,16 +29,39 @@ function NoticeBar({ notice, clear }: { notice: Notice | null; clear: () => void
 
 function AppShell() {
   const location = useLocation();
+  const path = location.pathname;
   const [user, setUser] = useState<any>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [boot, setBoot] = useState(true);
 
   useEffect(() => {
+    const receiveSuiteMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent || event.data?.type !== "AMINEVA_SUITE_SESSION") return;
+      backend.acceptSuiteSessionToken(event.data.token);
+    };
+    window.addEventListener("message", receiveSuiteMessage);
+    return () => window.removeEventListener("message", receiveSuiteMessage);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const bootstrapLimit = window.setTimeout(() => {
+      if (active) setBoot(false);
+    }, 4500);
+
     backend
       .user()
-      .then(setUser)
-      .catch(() => setUser(null))
-      .finally(() => setBoot(false));
+      .then((nextUser) => { if (active) setUser(nextUser); })
+      .catch(() => { if (active) setUser(null); })
+      .finally(() => {
+        window.clearTimeout(bootstrapLimit);
+        if (active) setBoot(false);
+      });
+
+    return () => {
+      active = false;
+      window.clearTimeout(bootstrapLimit);
+    };
   }, []);
 
   const showNotice = useCallback((n: Notice) => {
@@ -46,9 +69,14 @@ function AppShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  if (boot) {
+  const requiresSessionBootstrap = [
+    "/directory", "/platform", "/dashboard", "/workspace", "/reports", "/admin",
+  ].includes(path);
+
+  // Public routes must render without waiting for a possibly stalled session refresh or SSO lookup.
+  if (boot && requiresSessionBootstrap) {
     return (
-      <div className="boot-screen">
+      <div className="boot-screen" role="status" aria-live="polite">
         <div className="brand-mark">
           <Compass />
         </div>
@@ -57,7 +85,6 @@ function AppShell() {
     );
   }
 
-  const path = location.pathname;
   const usesOwnLayout = [
     "/",
     "/login",
@@ -79,8 +106,9 @@ function AppShell() {
 
       <Routes>
         <Route path="/" element={<HomePage user={user} />} />
+        <Route path="/market-outlook" element={<Navigate to="/" replace />} />
 
-        {/* Required Customer Authentication before entering Information Directory */}
+        {/* Public authentication and account recovery pages */}
         <Route path="/login" element={<AuthPage mode="login" user={user} setUser={setUser} setNotice={showNotice} />} />
         <Route path="/signup" element={<AuthPage mode="signup" user={user} setUser={setUser} setNotice={showNotice} />} />
         <Route
@@ -93,7 +121,7 @@ function AppShell() {
           element={<ResetPasswordPage user={user} setUser={setUser} setNotice={showNotice} />}
         />
 
-        {/* Environment A: Information Directory (protected behind account sign-in) */}
+        {/* Customer areas remain protected behind account sign-in */}
         <Route
           path="/directory"
           element={
@@ -111,7 +139,6 @@ function AppShell() {
           }
         />
 
-        {/* Environment B: Customer Dashboard */}
         <Route
           path="/dashboard"
           element={

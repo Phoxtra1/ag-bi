@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { Compass, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, X } from "lucide-react";
+import { Compass, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, X, type LucideIcon } from "lucide-react";
 
 export type AppNavItem = {
   id: string;
   label: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
+  icon: LucideIcon;
   active?: boolean;
   badge?: number | string;
   onClick?: () => void;
@@ -34,6 +34,7 @@ type Props = {
   headerSubtitle?: string;
   headerActions?: React.ReactNode;
   footerText?: string;
+  lockViewport?: boolean;
   children: React.ReactNode;
 };
 
@@ -45,6 +46,7 @@ export function AppShellFrame({
   headerSubtitle,
   headerActions,
   footerText = `© ${new Date().getFullYear()} Info Solution · Powered by Amineva Global`,
+  lockViewport = false,
   children,
 }: Props) {
   const [collapsed, setCollapsed] = useState(false);
@@ -283,7 +285,9 @@ export function AppShellFrame({
   };
 
   return (
-    <div className="flex min-h-screen lg:h-[100dvh] lg:overflow-hidden bg-[#faf9fd] text-[#241638]">
+    <div
+      className={`flex ${lockViewport ? "fixed inset-0 h-[100dvh] min-h-0 w-full overflow-hidden" : "min-h-screen lg:min-h-0 lg:h-[100dvh] lg:overflow-hidden"} bg-[#faf9fd] text-[#241638]`}
+    >
       {/* Desktop Collapsible Left Rail */}
       <aside
         className={`hidden lg:flex shrink-0 flex-col border-r border-[#331f4d] transition-[width] duration-200 ${
@@ -307,7 +311,7 @@ export function AppShellFrame({
       )}
 
       {/* Main Content Column */}
-      <div className="flex min-w-0 flex-1 flex-col lg:h-[100dvh] lg:overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:h-[100dvh] lg:overflow-hidden">
         {/* Minimal Slim Workspace Bar */}
         <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#e7e0f0]/80 bg-white px-4">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -331,7 +335,7 @@ export function AppShellFrame({
         </header>
 
         {/* Scrollable Workspace */}
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
 
         {/* Compact Status Line */}
         {footerText && (

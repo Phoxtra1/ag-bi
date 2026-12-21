@@ -35,13 +35,33 @@ Deno.serve(async (req) => {
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: product, error } = await admin
       .from("information_products")
-      .select("id,title,slug,description,currency,price,pricing_method,access_duration_days,product_status")
+      .select("id,title,slug,description,currency,price,pricing_method,access_duration_days,subscription_interval,subscription_interval_count,product_status")
       .eq("id", productId)
       .eq("product_status", "published")
       .single();
     if (error || !product) return json({ error: "This information product is not available for purchase." }, 404);
     if (product.pricing_method === "quote") {
       return json({ error: "This product requires a Service Request for scope and quotation." }, 400);
+    }
+
+    if (product.pricing_method === "subscription") {
+      const { data: subscriptionRows, error: subscriptionLookupError } = await admin
+        .from("information_product_subscriptions")
+        .select("id,status,current_period_end")
+        .eq("user_id", user.id)
+        .eq("product_id", product.id)
+        .in("status", ["active","trialing","past_due","unpaid","paused"])
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (subscriptionLookupError) return json({ error: "Could not check your existing subscription. Please try again." }, 500);
+      const existingSubscription = subscriptionRows?.[0];
+      if (existingSubscription) {
+        return json({
+          already_subscribed: true,
+          subscription_status: existingSubscription.status,
+          manage_url: "/dashboard?tab=subscriptions",
+        });
+      }
     }
 
     const { data: ownedRows } = await admin
@@ -80,13 +100,21 @@ Deno.serve(async (req) => {
     if (orderError || !order) return json({ error: "Could not create a purchase record." }, 500);
 
     const isSub = product.pricing_method === "subscription";
-    const subDays = product.access_duration_days || 90;
+    const interval = ["week","month","year"].includes(product.subscription_interval)
+      ? String(product.subscription_interval)
+      : "month";
+    const intervalCount = Math.max(1, Math.min(12, Number(product.subscription_interval_count) || 3));
+    const intervalLabel = intervalCount === 1
+      ? interval
+      : interval === "month" && intervalCount === 3
+        ? "quarter"
+        : interval + "s × " + intervalCount;
     const itemDesc = isSub
-      ? `Quarterly Sector Subscription (${subDays} days): ${String(product.description || "")}`.slice(0, 500)
-      : String(product.description || "Amineva Info Solution Product").slice(0, 500);
+      ? "Recurring sector intelligence subscription (" + intervalLabel + "; access follows the Stripe billing period): " + String(product.description || "")
+      : String(product.description || "Amineva Info Solution Product");
 
     const params = new URLSearchParams();
-    params.set("mode", "payment");
+    params.set("mode", isSub ? "subscription" : "payment");
     params.set(
       "success_url",
       `${site}/dashboard?purchase=success&session_id={CHECKOUT_SESSION_ID}&product_id=${encodeURIComponent(product.id)}`,
@@ -104,6 +132,14 @@ Deno.serve(async (req) => {
     params.set("line_items[0][price_data][unit_amount]", String(amount));
     params.set("line_items[0][price_data][product_data][name]", product.title);
     params.set("line_items[0][price_data][product_data][description]", itemDesc);
+    if (isSub) {
+      params.set("line_items[0][price_data][recurring][interval]", interval);
+      params.set("line_items[0][price_data][recurring][interval_count]", String(intervalCount));
+      params.set("subscription_data[metadata][type]", "information_product");
+      params.set("subscription_data[metadata][user_id]", user.id);
+      params.set("subscription_data[metadata][product_id]", product.id);
+      params.set("subscription_data[metadata][order_id]", order.id);
+    }
 
     const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",

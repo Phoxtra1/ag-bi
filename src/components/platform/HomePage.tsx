@@ -74,6 +74,9 @@ export function HomePage({ user }: { user: any }) {
       >
         {/* Twinkling animated stars */}
         <div className="dir-stars" />
+        <div className="home-bubbles" aria-hidden="true">
+          {Array.from({ length: 8 }, (_, index) => <span key={index} />)}
+        </div>
 
         {/* Luminous Moon & Halo */}
         <div

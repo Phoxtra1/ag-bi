@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   LockKeyhole,
   ShieldCheck,
+  Sparkles,
   X,
 } from "lucide-react";
 import { backend } from "@/lib/backend";
@@ -77,6 +78,8 @@ function RequestSubmissionForm({
   const [tradeTermsAccepted, setTradeTermsAccepted] = useState(false);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [briefing, setBriefing] = useState(false);
+  const [requestBrief, setRequestBrief] = useState<any>(null);
   const [done, setDone] = useState(false);
   const [createdRequest, setCreatedRequest] = useState<any>(null);
 
@@ -145,6 +148,28 @@ function RequestSubmissionForm({
     });
     if (rejected.length) {
       setNotice({ kind: "error", text: `Some files were not added: ${rejected.join(", ")}.` });
+    }
+  }
+
+  async function prepareRequestBrief() {
+    if (detail.trim().length < 20) {
+      setNotice({ kind: "error", text: "Describe your requirements in at least 20 characters before preparing an AI brief." });
+      return;
+    }
+    setBriefing(true);
+    try {
+      const brief = await backend.invoke<any>("infoservice-brief", {
+        category,
+        request_type: requestType,
+        request_summary: requestSummary.trim(),
+        request_details: detail.trim(),
+      });
+      setRequestBrief(brief);
+      setNotice({ kind: "success", text: "AI request brief prepared. Review it before submitting your request." });
+    } catch (error: any) {
+      setNotice({ kind: "error", text: error?.message || "Could not prepare the AI request brief." });
+    } finally {
+      setBriefing(false);
     }
   }
 
@@ -536,6 +561,31 @@ function RequestSubmissionForm({
                 placeholder="Provide clear scope, target markets, questions to answer, or verification requirements."
               />
             </Field>
+
+            <button
+              type="button"
+              className="btn btn-secondary mb-4 w-full"
+              disabled={briefing || submitting}
+              onClick={() => void prepareRequestBrief()}
+            >
+              {briefing ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}
+              {briefing ? "Preparing AI request brief…" : requestBrief ? "Refresh AI request brief" : "Prepare AI request brief"}
+            </button>
+
+            {requestBrief && (
+              <section className="process-box mb-5" aria-live="polite" aria-label="AI request brief">
+                <b>{requestBrief.title || "Request brief"}</b>
+                <p><strong>Objective:</strong> {requestBrief.objective}</p>
+                <p><strong>Scope:</strong> {requestBrief.scope}</p>
+                <p><strong>Information needed:</strong> {requestBrief.information_needed}</p>
+                <p><strong>Assumptions or gaps:</strong> {requestBrief.assumptions_or_gaps}</p>
+                <b>Suggested next steps</b>
+                <ul className="ml-5 list-disc">
+                  {requestBrief.next_steps?.map((step: string, index: number) => <li key={index}>{step}</li>)}
+                </ul>
+                <small>This AI brief helps clarify your request; it does not submit it or replace human assessment.</small>
+              </section>
+            )}
 
             {isTrade && (
               <div className="mb-4 rounded-lg border border-[#e7e0f0] bg-[#faf8fd] p-3">

@@ -215,8 +215,9 @@ export function CustomerDashboard({
   const [discovery, setDiscovery] = useState<any[]>([]);
   const [savedItems, setSavedItems] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [stripeSubscriptions, setStripeSubscriptions] = useState<any[]>([]);
   const [profile, setProfile] = useState<any>(null);
-
+  const [billingPortalId, setBillingPortalId] = useState<string | null>(null);
   const [openedProduct, setOpenedProduct] = useState<any>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
@@ -248,11 +249,11 @@ export function CustomerDashboard({
     setLoading(true);
     try {
       const uid = user.id;
-      const [ord, ent, reqs, reps, invs, pays, disc, saved, notifs, profRows] = await Promise.all([
+      const [ord, ent, reqs, reps, invs, pays, disc, saved, notifs, profRows, productSubs] = await Promise.all([
         backend
           .table<any>(
             "information_product_orders",
-            `select=*,information_products(id,title,description,product_type,geography,delivery_format,pricing_method,access_duration_days)&user_id=eq.${uid}&order=created_at.desc`,
+            `select=id,user_id,product_id,stripe_payment_intent_id,amount,currency,payment_status,paid_at,created_at,updated_at,information_products(id,title,description,product_type,geography,delivery_format,pricing_method,access_duration_days)&user_id=eq.${uid}&order=created_at.desc`,
           )
           .catch(() => []),
         backend
@@ -269,6 +270,7 @@ export function CustomerDashboard({
         backend.table<any>("customer_saved_items", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
         backend.table<any>("customer_notifications", `select=*&user_id=eq.${uid}&order=created_at.desc&limit=50`).catch(() => []),
         backend.table<any>("profiles", `select=*&id=eq.${uid}&limit=1`).catch(() => []),
+        backend.table<any>("information_product_subscriptions", `select=id,user_id,product_id,status,billing_interval,billing_interval_count,current_period_start,current_period_end,cancel_at_period_end,canceled_at,created_at,updated_at,information_products(id,title,description,product_type,geography)&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
       ]);
 
       setOrders(ord || []);
@@ -280,6 +282,7 @@ export function CustomerDashboard({
       setDiscovery(disc || []);
       setSavedItems(saved || []);
       setNotifications(notifs || []);
+      setStripeSubscriptions(productSubs || []);
 
       const prof = profRows?.[0] || null;
       setProfile(prof);
@@ -392,7 +395,7 @@ export function CustomerDashboard({
         return;
       }
       if (!res?.checkout_url) throw new Error("Stripe checkout URL was not returned.");
-      location.assign(res.checkout_url);
+      window.location.assign(res.checkout_url);
     } catch (e: any) {
       setNotice({ kind: "error", text: e.message || "Could not start invoice payment." });
     } finally {
@@ -457,6 +460,20 @@ export function CustomerDashboard({
       setSavedItems((prev) => prev.filter((x) => x.id !== id));
     } catch (e: any) {
       setNotice({ kind: "error", text: e.message || "Could not remove saved item." });
+    }
+  }
+
+  async function manageBillingSubscription(subscription: any) {
+    setBillingPortalId(subscription.id);
+    try {
+      const result = await backend.invoke<any>("information-product-billing-portal", {
+        subscription_id: subscription.id,
+      });
+      if (!result?.url) throw new Error("Stripe did not return a billing portal URL.");
+      window.location.assign(result.url);
+    } catch (error: any) {
+      setNotice({ kind: "error", text: error.message || "Subscription billing settings could not be opened." });
+      setBillingPortalId(null);
     }
   }
 
@@ -1059,12 +1076,64 @@ export function CustomerDashboard({
               )}
 
               {tab === "subscriptions" && (
-                <section className="space-y-4">
+                <section className="space-y-5">
                   <div>
                     <h2 className="text-xl font-bold text-[#241638]">My Subscriptions</h2>
                     <p className="text-xs text-[#6b7080]">
-                      Active, expired or revoked time-bound intelligence access plans.
+                      Recurring Stripe plans, renewal dates and cancellation settings.
                     </p>
+                  </div>
+                  {stripeSubscriptions.length ? (
+                    <div className="space-y-3">
+                      {stripeSubscriptions.map((subscription) => (
+                        <article key={subscription.id} className="report-card report-card-full">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <b className="text-sm text-[#241638]">
+                                {subscription.information_products?.title || "Intelligence Subscription"}
+                              </b>
+                              <small className="mt-1 block text-xs text-[#6b7080]">
+                                {subscription.billing_interval_count > 1
+                                  ? subscription.billing_interval_count + " " + subscription.billing_interval + "s"
+                                  : subscription.billing_interval}
+                                {" · "}
+                                {subscription.current_period_end
+                                  ? "Current paid-through period: " + new Date(subscription.current_period_end).toLocaleDateString()
+                                  : "Billing period not yet confirmed"}
+                              </small>
+                              {subscription.cancel_at_period_end && (
+                                <small className="mt-1 block text-xs text-amber-700">Cancellation scheduled at the end of this billing period.</small>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <StatusPill value={subscription.status} />
+                              {["active","trialing","past_due","unpaid","paused"].includes(subscription.status) && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-small"
+                                  disabled={billingPortalId === subscription.id}
+                                  onClick={() => void manageBillingSubscription(subscription)}
+                                >
+                                  {billingPortalId === subscription.id ? "Opening…" : "Manage billing"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="empty-state">
+                      <Repeat size={24} />
+                      <p>No recurring Stripe subscriptions are linked to your account yet.</p>
+                    </div>
+                  )}
+
+                  <div className="section-row mt-8">
+                    <div>
+                      <h3 className="text-base font-bold text-[#241638]">Time-limited information access</h3>
+                      <p className="text-xs text-[#6b7080]">Access entitlements and their expiry dates.</p>
+                    </div>
                   </div>
                   {subscriptions.length ? (
                     <div className="report-list">
@@ -1076,13 +1145,11 @@ export function CustomerDashboard({
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
                                 <b className="text-sm text-[#241638]">
-                                  {sub.information_products?.title || "Subscription Plan"}
+                                  {sub.information_products?.title || "Information Access"}
                                 </b>
                                 <small className="block text-xs text-[#6b7080]">
-                                  Started {new Date(sub.granted_at).toLocaleDateString()} ·{" "}
-                                  {sub.expires_at
-                                    ? `Renewal / Expiry: ${new Date(sub.expires_at).toLocaleDateString()}`
-                                    : "No expiry"}
+                                  Granted {new Date(sub.granted_at).toLocaleDateString()} ·{" "}
+                                  {sub.expires_at ? "Paid-through / expiry: " + new Date(sub.expires_at).toLocaleDateString() : "No expiry"}
                                 </small>
                               </div>
                               <StatusPill value={status} />
@@ -1094,7 +1161,7 @@ export function CustomerDashboard({
                   ) : (
                     <div className="empty-state">
                       <Repeat size={24} />
-                      <p>No subscription plans active on your account.</p>
+                      <p>No time-limited access entitlements yet.</p>
                     </div>
                   )}
                 </section>
@@ -1286,7 +1353,7 @@ export function CustomerDashboard({
                     <div>
                       <h2 className="text-xl font-bold text-[#241638]">Notifications</h2>
                       <p className="text-xs text-[#6b7080]">
-                        Purchase confirmations, report deliveries, service request updates and payment notices.
+                        Purchase confirmations, report deliveries, service request updates, payment notices and intelligence alert matches.
                       </p>
                     </div>
                     {unreadCount > 0 && (

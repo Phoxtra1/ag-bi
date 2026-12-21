@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   CalendarDays,
+  LineChart,
   ClipboardList,
   Compass,
   Database,
@@ -15,7 +16,6 @@ import {
   RefreshCw,
   Search,
   Settings,
-  ShieldCheck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -38,6 +38,9 @@ type Tab =
   | "business-investment"
   | "intelligence"
   | "products"
+  | "market-analytics"
+  | "alerts"
+  | "research-operations"
   | "requests"
   | "appointments"
   | "quotations"
@@ -217,20 +220,14 @@ export default function AdminDashboard({ setNotice }: Props) {
   }, []);
 
   useEffect(() => {
-    try {
-      sessionStorage.removeItem("amineva-admin-desk-code");
-      sessionStorage.removeItem("amineva-system-manager-code");
-    } catch {
-      // Ignore storage access errors in restricted contexts
-    }
-    void load();
+    void backend.waitForSuiteSession().then(() => load());
   }, [load]);
 
   const activeRequests = requests.filter((x) => !["completed", "released", "declined", "cancelled"].includes(x.status));
   const pendingDeliveries = requests.filter((x) => ["paid", "in_progress", "completed"].includes(x.status));
   const outstandingInvoices = invoices.filter((x) => ["draft", "issued", "overdue"].includes(x.status));
   const verificationQueueCount = records.filter(
-    (r) => ["unverified", "under_review", "requires_further_confirmation"].includes(r.verification_status) || r.publication_status === "review",
+    (r) => ["unverified", "under_review", "corroborated", "disputed", "outdated", "rejected", "requires_further_confirmation"].includes(r.verification_status) || r.publication_status === "review",
   ).length;
   const reviewDueCount = records.filter(
     (r) => r.next_review_at && new Date(r.next_review_at).getTime() <= Date.now() && r.publication_status !== "archived",
@@ -722,6 +719,7 @@ export default function AdminDashboard({ setNotice }: Props) {
 
   return (
     <AppShellFrame
+      lockViewport
       homeTo="/admin"
       headerTitle="System Manager"
       headerSubtitle={activeNavItem.label}
@@ -730,15 +728,17 @@ export default function AdminDashboard({ setNotice }: Props) {
           <Link to="/directory" className="text-xs font-semibold text-[#5935a8] hover:underline">
             Directory
           </Link>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="grid h-8 w-8 place-items-center rounded-lg text-[#5c5370] hover:bg-[#f5f1fc] hover:text-[#241638]"
-            title="Refresh data"
-            aria-label="Refresh data"
-          >
-            <RefreshCw size={15} />
-          </button>
+          {tab !== "intelligence" && tab !== "products" && (
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="grid h-8 w-8 place-items-center rounded-lg text-[#5c5370] hover:bg-[#f5f1fc] hover:text-[#241638]"
+              title="Refresh data"
+              aria-label="Refresh data"
+            >
+              <RefreshCw size={15} />
+            </button>
+          )}
         </div>
       }
       navSections={adminNavSections}
@@ -755,6 +755,9 @@ export default function AdminDashboard({ setNotice }: Props) {
           {tab === "business-investment" && <BusinessInvestmentAdmin setNotice={setNotice} />}
           {tab === "intelligence" && <IntelligenceManager setNotice={setNotice} />}
           {tab === "products" && <ProductManager setNotice={setNotice} />}
+          {tab === "market-analytics" && <MarketAnalyticsManager setNotice={setNotice} />}
+          {tab === "alerts" && <IntelligenceAlertManager setNotice={setNotice} />}
+          {tab === "research-operations" && <ResearchOperations setNotice={setNotice} onNavigate={(nextTab) => setTab(nextTab)} />}
 
           {tab === "overview" && (
             <>

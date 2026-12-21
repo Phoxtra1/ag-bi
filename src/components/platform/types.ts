@@ -35,6 +35,13 @@ export type InformationProduct = {
   price: number;
   pricing_method: string;
   access_duration_days?: number | null;
+  subscription_interval?: string;
+  subscription_interval_count?: number;
+  coverage_start_date?: string | null;
+  coverage_end_date?: string | null;
+  record_count?: number | null;
+  refresh_frequency?: string | null;
+  methodology?: string | null;
   delivery_format: string;
   preview_content: Record<string, unknown>;
   last_verified_at?: string | null;

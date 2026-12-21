@@ -5,6 +5,30 @@ export type Session = { access_token: string; refresh_token: string; expires_in?
 const BASE = String(import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 const KEY = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "");
 const STORAGE_KEY = "amineva-info-solutions-session";
+let suiteSessionToken: string | null = null;
+let suiteSessionResolver: (() => void) | null = null;
+
+function receiveSuiteSessionToken(token: unknown) {
+  if (typeof token !== "string" || token.length < 10 || token.length > 4096) return;
+  suiteSessionToken = token;
+  suiteSessionResolver?.();
+  suiteSessionResolver = null;
+}
+
+async function waitForSuiteSession(timeoutMs = 5000): Promise<void> {
+  if (suiteSessionToken) return;
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      suiteSessionResolver = null;
+      resolve();
+    };
+    suiteSessionResolver = finish;
+    window.setTimeout(finish, timeoutMs);
+  });
+}
 
 function configured() {
   if (!BASE || !KEY) throw new Error("The platform backend is not configured yet. Add the Supabase URL and anon key in the deployment environment.");
@@ -62,19 +86,18 @@ async function request(path:string,init:RequestInit={},useSession=true) {
   if(!response.ok) throw new Error(body?.msg||body?.message||body?.error_description||body?.error||`Request failed (${response.status})`);
   return body;
 }
-/** System Manager API. Open access during inspection; no access-code lock is sent. */
+/** System Manager calls are made from the Amineva Suite Console context. */
 async function desk<T=any>(action:string,payload:Record<string,unknown>={}):Promise<T>{
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),20000);
   try {
-    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload}),signal:controller.signal},false);
+    return await request("/functions/v1/admin-desk",{method:"POST",body:JSON.stringify({action,...payload,suite_token:suiteSessionToken}),signal:controller.signal},false);
   } catch(error:any) {
     if(controller.signal.aborted) throw new Error("System Manager connection timed out. Check the deployed admin-desk function and network connection.");
     throw error;
   } finally { window.clearTimeout(timeout); }
 }
 export const adminApi = {
-  async authorize(){ return desk<{ok:boolean;mode:string;user_id?:string|null}>("authorize"); },
   table<T=any>(table:string,query="select=*"):Promise<T[]>{ return desk("rest",{method:"GET",table,query}); },
   update<T=any>(table:string,filters:string,values:Record<string,unknown>):Promise<T[]>{ return desk("rest",{method:"PATCH",table,query:filters,values}); },
   insert<T=any>(table:string,values:Record<string,unknown>|Record<string,unknown>[]):Promise<T[]>{ return desk("rest",{method:"POST",table,query:"select=*",values}); },
@@ -85,6 +108,8 @@ export const adminApi = {
   send(payload:Record<string,unknown>){ return desk("send_message",payload); },
 };
 export const backend = {
+  acceptSuiteSessionToken: receiveSuiteSessionToken,
+  waitForSuiteSession,
   configured: () => Boolean(BASE && KEY),
   async signUp(email:string,password:string,fullName:string) {
     const redirect = encodeURIComponent(location.origin + "/verify-email");
@@ -211,16 +236,6 @@ export const backend = {
   },
   async invoke<T=any>(fn:string,body:Record<string,unknown>):Promise<T>{
     return request(`/functions/v1/${fn}`,{method:"POST",body:JSON.stringify(body)});
-  },
-  async discover(input:{question:string;context?:string|null;mode?:"general"|"sensitive"}) {
-    const session=getSession();
-    if(!session) throw new Error("Sign in to run and save an information discovery.");
-    return request("/functions/v1/info-discovery",{method:"POST",body:JSON.stringify({action:"discover",...input})});
-  },
-  async unlockDiscovery(runId:string) {
-    const session=getSession();
-    if(!session) throw new Error("Sign in to unlock your report.");
-    return request("/functions/v1/info-discovery",{method:"POST",body:JSON.stringify({action:"unlock",run_id:runId})});
   },
   async role(userId:string):Promise<string|null> {
     const rows=await request(`/rest/v1/user_roles?select=role&user_id=eq.${encodeURIComponent(userId)}&limit=1`);

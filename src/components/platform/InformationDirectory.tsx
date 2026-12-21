@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeftRight,
@@ -10,22 +10,12 @@ import {
   Building2,
   CalendarDays,
   ClipboardList,
-  Database,
-  Factory,
-  Filter,
+  Compass,
   Globe2,
-  LayoutDashboard,
-  LineChart,
+  Database,
   LoaderCircle,
-  LockKeyhole,
-  MapPin,
   PackageCheck,
-  Plus,
   Search,
-  ShieldCheck,
-  Ship,
-  Snowflake,
-  Sprout,
   X,
 } from "lucide-react";
 import { backend } from "@/lib/backend";
@@ -34,6 +24,7 @@ import { BusinessInvestmentView } from "./BusinessInvestmentView";
 import { IndustryAnalysisView } from "./IndustryAnalysisView";
 import { MaterialMatchView } from "./MaterialMatchView";
 import { ServiceRequestPanel } from "./ServiceRequestPanel";
+import { AfricanBusinessInvestment } from "./AfricanBusinessInvestment";
 import {
   formatMoney,
   niceLabel,
@@ -44,39 +35,6 @@ import {
   type Sector,
   type Subsector,
 } from "./types";
-
-const SECTOR_ICONS = [Snowflake, Building2, Sprout, Factory, Ship, LineChart, Globe2];
-
-function productMeta(p: InformationProduct) {
-  const preview = (p.preview_content && typeof p.preview_content === "object" ? p.preview_content : {}) as Record<
-    string,
-    any
-  >;
-  return {
-    overview: String(preview.overview || p.description || "").trim(),
-    included: String(preview.included || p.scope || "").trim(),
-    subsector: String(preview.subsector || "").trim(),
-    infoCategory: String(preview.information_category || p.information_category || "").trim(),
-    businessType: String(preview.business_type || p.business_type || "").trim(),
-    lastVerified: preview.last_verified_at || p.last_verified_at || p.published_at || p.updated_at || null,
-    sample: preview.sample ?? preview,
-  };
-}
-
-function purchaseTypeLabel(p: InformationProduct) {
-  if (p.pricing_method === "subscription") {
-    const days = p.access_duration_days || 90;
-    return days === 90 ? "Quarterly Sector Subscription (90 days)" : `Sector Subscription (${days} days)`;
-  }
-  if (p.pricing_method === "quote") return "Quotation Required";
-  return "One-Time Purchase";
-}
-
-function accessPermissionLabel(format: string) {
-  if (format === "dashboard") return "View in Customer Dashboard";
-  if (format === "download") return "Downloadable from Customer Dashboard";
-  return "View & Download in Customer Dashboard";
-}
 
 export function InformationDirectory({
   user,
@@ -89,8 +47,6 @@ export function InformationDirectory({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const noticeRef = useRef(setNotice);
-  noticeRef.current = setNotice;
 
   const initialParams = new URLSearchParams(location.search);
   const initialTab = initialParams.get("tab");
@@ -111,11 +67,21 @@ export function InformationDirectory({
     initialParams.get("mode") === "appointment" ? "appointment" : "direct",
   );
   const [prefillTopic, setPrefillTopic] = useState("");
+  const [signalForm, setSignalForm] = useState({ title: "", details: "", geography: "", source_url: "", supporting_reference: "", signal_type: "market_observation" });
+  const [submittingSignal, setSubmittingSignal] = useState(false);
+  const [showSignalDialog, setShowSignalDialog] = useState(false);
+  const [signalInvitationDismissed, setSignalInvitationDismissed] = useState(() => {
+    try {
+      const dismissedAt = Number(window.localStorage.getItem("agbi-market-signal-invitation-dismissed"));
+      return dismissedAt > 0 && Date.now() - dismissedAt < 30 * 24 * 60 * 60 * 1000;
+    } catch { return false; }
+  });
 
   // Live database state
   const [sectors, setSectors] = useState<Sector[]>([]);
   const [subsectors, setSubsectors] = useState<Subsector[]>([]);
   const [records, setRecords] = useState<DirectoryRecord[]>([]);
+  const [popularSearches, setPopularSearches] = useState<any[]>([]);
   const [products, setProducts] = useState<InformationProduct[]>([]);
   const [ownedProductIds, setOwnedProductIds] = useState<Set<string>>(new Set());
   const [savedItems, setSavedItems] = useState<any[]>([]);
@@ -123,36 +89,24 @@ export function InformationDirectory({
   const [buying, setBuying] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [previewProduct, setPreviewProduct] = useState<InformationProduct | null>(null);
-  const [confirmProduct, setConfirmProduct] = useState<InformationProduct | null>(null);
   const [previewRecord, setPreviewRecord] = useState<DirectoryRecord | null>(null);
 
   // Search & filters
-  const [search, setSearch] = useState(initialParams.get("q") || "");
+  const [search, setSearch] = useState("");
   const [place, setPlace] = useState("");
   const [sectorId, setSectorId] = useState("all");
   const [subsectorId, setSubsectorId] = useState("all");
   const [recordTypeFilter, setRecordTypeFilter] = useState("all");
   const [productTypeFilter, setProductTypeFilter] = useState("all");
-  const [availabilityFilter, setAvailabilityFilter] = useState<"all" | "purchase" | "subscription" | "quote">("all");
-  const [showFilters, setShowFilters] = useState(false);
+  const [availabilityFilter, setAvailabilityFilter] = useState<"all" | "purchase" | "quote">("all");
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const requested = params.get("tab");
-    const modeParam = params.get("mode");
-    const queryParam = params.get("q");
-    if (queryParam !== null) setSearch(queryParam);
+    const requested = new URLSearchParams(location.search).get("tab");
     if (requested === "service-request") setChannel("service-request");
     else if (requested === "business-investment") setChannel("business-investment");
     else if (requested === "trade-match") setChannel("trade-match");
     else if (requested === "industry-analysis") setChannel("industry-analysis");
     else if (requested === "self-service") setChannel("self-service");
-    if (modeParam === "appointment") {
-      setChannel("service-request");
-      setRequestMode("appointment");
-    } else if (modeParam === "direct") {
-      setRequestMode("direct");
-    }
   }, [location.search]);
 
   useEffect(() => {
@@ -161,8 +115,7 @@ export function InformationDirectory({
 
     const loadDirectory = async () => {
       try {
-        // Query guaranteed base columns on information_products so unmigrated environments never throw missing-column errors
-        const [sec, sub, rec, prod] = await Promise.all([
+        const [sec, sub, rec, prod, popular] = await Promise.all([
           backend.table<Sector>("published_intelligence_sectors", "select=*&order=display_order.asc"),
           backend
             .table<Subsector>("published_intelligence_subsectors", "select=*&order=display_order.asc")
@@ -173,8 +126,9 @@ export function InformationDirectory({
           ),
           backend.table<InformationProduct>(
             "information_products",
-            "select=id,title,slug,product_type,description,scope,sector_id,geography,currency,price,pricing_method,access_duration_days,delivery_format,preview_content,published_at,updated_at,product_status&product_status=eq.published&order=published_at.desc",
+            "select=id,intelligence_record_id,title,slug,product_type,description,scope,sector_id,subsector_id,information_category,business_type,product_category,geography,currency,price,pricing_method,access_duration_days,delivery_format,preview_content,last_verified_at,published_at,updated_at,product_status&product_status=eq.published&order=published_at.desc",
           ),
+          backend.table<any>("popular_directory_searches", "select=search_term,search_count&order=search_count.desc&limit=6").catch(() => []),
         ]);
 
         let owned = new Set<string>();
@@ -204,12 +158,13 @@ export function InformationDirectory({
           setSubsectors(sub || []);
           setRecords(rec || []);
           setProducts(prod || []);
+          setPopularSearches(popular || []);
           setOwnedProductIds(owned);
           setSavedItems(saved);
         }
       } catch (e: any) {
         if (active) {
-          noticeRef.current({
+          setNotice({
             kind: "error",
             text: e.message || "The Information Directory could not be loaded. Please refresh.",
           });
@@ -223,30 +178,59 @@ export function InformationDirectory({
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user?.id, setNotice]);
 
-  const availableSubsectors = useMemo(
-    () => (sectorId === "all" ? subsectors : subsectors.filter((s) => s.sector_id === sectorId)),
-    [subsectors, sectorId],
-  );
+  useEffect(() => {
+    if (!showSignalDialog) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowSignalDialog(false);
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [showSignalDialog]);
+
+  const dismissSignalInvitation = () => {
+    setSignalInvitationDismissed(true);
+    try { window.localStorage.setItem("agbi-market-signal-invitation-dismissed", String(Date.now())); }
+    catch { /* Dismissal still applies for the current view if storage is unavailable. */ }
+  };
+
+  const submitMarketSignal = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!user?.id) {
+      setNotice({ kind: "error", text: "Sign in before submitting a Market Signal." });
+      return;
+    }
+    setSubmittingSignal(true);
+    try {
+      await backend.insert("market_signal_contributions", {
+        user_id: user.id,
+        signal_type: signalForm.signal_type,
+        title: signalForm.title.trim(),
+        details: signalForm.details.trim(),
+        geography: signalForm.geography.trim() || null,
+        source_url: signalForm.source_url.trim() || null,
+        supporting_reference: signalForm.supporting_reference.trim() || null,
+      });
+      setSignalForm({ title: "", details: "", geography: "", source_url: "", supporting_reference: "", signal_type: "market_observation" });
+      setShowSignalDialog(false);
+      setNotice({ kind: "success", text: "Thank you. Your Market Signal has been received for internal review; it is not published automatically." });
+    } catch (error: any) {
+      setNotice({ kind: "error", text: error?.message || "Your Market Signal could not be submitted." });
+    } finally { setSubmittingSignal(false); }
+  };
 
   const sectorNameFor = (id: string | null) => sectors.find((s) => s.id === id)?.name || "Multi-sector";
+  const subsectorNameFor = (id: string | null | undefined) => subsectors.find((s) => s.id === id)?.name || null;
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     const loc = place.trim().toLowerCase();
     return products.filter((p) => {
-      const meta = productMeta(p);
       if (sectorId !== "all" && p.sector_id !== sectorId) return false;
-      if (subsectorId !== "all") {
-        const subObj = subsectors.find((s) => s.id === subsectorId);
-        if (p.subsector_id !== subsectorId && (!subObj || meta.subsector.toLowerCase() !== subObj.name.toLowerCase())) {
-          return false;
-        }
-      }
+      if (subsectorId !== "all" && p.subsector_id !== subsectorId) return false;
       if (productTypeFilter !== "all" && p.product_type !== productTypeFilter) return false;
-      if (availabilityFilter === "purchase" && p.pricing_method !== "one_time") return false;
-      if (availabilityFilter === "subscription" && p.pricing_method !== "subscription") return false;
+      if (availabilityFilter === "purchase" && p.pricing_method === "quote") return false;
       if (availabilityFilter === "quote" && p.pricing_method !== "quote") return false;
       if (loc && !(p.geography || "").toLowerCase().includes(loc)) return false;
       if (q) {
@@ -254,13 +238,11 @@ export function InformationDirectory({
           p.title,
           p.description,
           p.scope,
-          meta.overview,
-          meta.included,
-          meta.subsector,
-          meta.infoCategory,
-          meta.businessType,
           p.geography,
           p.product_type,
+          p.information_category,
+          p.business_type,
+          p.product_category,
           sectorNameFor(p.sector_id),
         ]
           .filter(Boolean)
@@ -270,7 +252,7 @@ export function InformationDirectory({
       }
       return true;
     });
-  }, [products, sectorId, subsectorId, subsectors, productTypeFilter, availabilityFilter, place, search, sectors]);
+  }, [products, sectorId, subsectorId, productTypeFilter, availabilityFilter, place, search, sectors]);
 
   const filteredRecords = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -279,7 +261,7 @@ export function InformationDirectory({
       if (sectorId !== "all" && r.sector_id !== sectorId) return false;
       if (subsectorId !== "all" && r.subsector_id !== subsectorId) return false;
       if (recordTypeFilter !== "all" && r.record_type !== recordTypeFilter) return false;
-      if (availabilityFilter === "purchase" || availabilityFilter === "subscription") return false;
+      if (availabilityFilter === "purchase") return false; // Individual records are directory intelligence, not standalone priced SKUs unless linked to a product
       if (loc && ![r.geography, r.country].filter(Boolean).join(" ").toLowerCase().includes(loc)) return false;
       if (q) {
         const hay = [
@@ -303,10 +285,7 @@ export function InformationDirectory({
     });
   }, [records, sectorId, subsectorId, recordTypeFilter, availabilityFilter, place, search]);
 
-  const countForSector = (id: string) =>
-    records.filter((r) => r.sector_id === id).length + products.filter((p) => p.sector_id === id).length;
-
-  async function executeStripePurchase(productId: string) {
+  async function purchaseProduct(productId: string) {
     if (!user) {
       navigate("/login?next=/directory");
       return;
@@ -319,7 +298,7 @@ export function InformationDirectory({
     try {
       const result = await backend.invoke<any>("information-product-checkout", { product_id: productId });
       if (result?.already_owned) {
-        navigate("/dashboard?tab=my-information&open=" + encodeURIComponent(productId));
+        navigate("/dashboard?tab=my-information");
         return;
       }
       if (!result?.checkout_url) {
@@ -361,7 +340,7 @@ export function InformationDirectory({
         setNotice({ kind: "success", text: "Saved to your Customer Dashboard bookmarks." });
       }
     } catch (e: any) {
-      setNotice({ kind: "error", text: e.message || "Bookmark saving requires the latest database migration." });
+      setNotice({ kind: "error", text: e.message || "Could not update Saved Information." });
     } finally {
       setSavingId(null);
     }
@@ -387,10 +366,18 @@ export function InformationDirectory({
         setNotice({ kind: "success", text: "Saved to your Customer Dashboard bookmarks." });
       }
     } catch (e: any) {
-      setNotice({ kind: "error", text: e.message || "Bookmark saving requires the latest database migration." });
+      setNotice({ kind: "error", text: e.message || "Could not update Saved Information." });
     } finally {
       setSavingId(null);
     }
+  }
+
+  async function recordSearch(term = search) {
+    const normalized = term.trim().replace(/\s+/g, " ").slice(0, 100);
+    if (normalized.length < 2) return;
+    await backend.insert("directory_search_events", { search_term: normalized }, "id").catch(() => []);
+    const latest = await backend.table<any>("popular_directory_searches", "select=search_term,search_count&order=search_count.desc&limit=6").catch(() => []);
+    setPopularSearches(latest || []);
   }
 
   async function handleSignOut() {
@@ -399,19 +386,8 @@ export function InformationDirectory({
     navigate("/", { replace: true });
   }
 
-  function clearFilters() {
-    setSearch("");
-    setPlace("");
-    setSectorId("all");
-    setSubsectorId("all");
-    setRecordTypeFilter("all");
-    setProductTypeFilter("all");
-    setAvailabilityFilter("all");
-  }
-
-  function openServiceRequestWithTopic(topic?: string, mode: "direct" | "appointment" = "direct") {
+  function openServiceRequestWithTopic(topic?: string) {
     setPrefillTopic(topic || search || "");
-    setRequestMode(mode);
     setChannel("service-request");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -551,20 +527,18 @@ export function InformationDirectory({
       }
       navSections={directoryNavSections}
       bottomAccount={{
-        name: accountDisplayName,
-        subtitle: user?.email || "Settings",
-        settingsTo: "/dashboard?tab=account",
+        name: user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Customer Account",
+        subtitle: user?.email || "Account",
+        onSettingsClick: () => navigate("/dashboard?tab=account"),
         onSignOut: handleSignOut,
       }}
     >
-      <div className="dir-page min-h-full">
-
+      <div className="min-w-0">
       {channel === "service-request" ? (
         <ServiceRequestPanel
           user={user}
           setNotice={setNotice}
           prefillTopic={prefillTopic}
-          initialMode={requestMode}
           onBackToDirectory={() => setChannel("self-service")}
         />
       ) : channel === "business-investment" ? (
@@ -596,157 +570,48 @@ export function InformationDirectory({
         />
       ) : (
         <>
-          {/* Compact Search Header with animated cosmic particles */}
+          {/* Hero matching the attached Constellation Directory visual architecture */}
           <section className="dir-hero">
             <div className="dir-stars" />
-            <div className="container dir-hero-inner" style={{ paddingTop: 34, paddingBottom: 46 }}>
+            <div className="container dir-hero-inner">
               <div className="dir-kicker">AMINEVA INFO SOLUTION</div>
-              <h1 style={{ fontSize: "clamp(24px, 3.2vw, 36px)", margin: "10px auto 8px" }}>
-                Search business &amp; industry intelligence
-              </h1>
-              <p style={{ fontSize: 13 }}>
-                Find verified datasets, exporters, manufacturers, suppliers and market reports.
-              </p>
+              <h1>Information Directory</h1>
+              <p>Find verified information published by Amineva Global.</p>
 
               <form
                 className="dir-search"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  void recordSearch(search);
                   document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
                 }}
               >
                 <label className="dir-field">
                   <Search size={16} />
                   <input
-                    aria-label="Keyword or information"
-                    placeholder="Keyword, business, product or service"
+                    aria-label="Search published information"
+                    placeholder="Search published information"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
                 </label>
-                <label className="dir-field dir-field-sm">
-                  <MapPin size={16} />
-                  <input
-                    aria-label="Location"
-                    placeholder="Country or location"
-                    value={place}
-                    onChange={(e) => setPlace(e.target.value)}
-                  />
-                </label>
-                <select
-                  aria-label="All industries"
-                  className="dir-select"
-                  value={sectorId}
-                  onChange={(e) => {
-                    setSectorId(e.target.value);
-                    setSubsectorId("all");
-                  }}
-                >
-                  <option value="all">All industries</option>
-                  {sectors.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.name}
-                    </option>
-                  ))}
-                </select>
-                <button className="dir-btn" type="submit">
-                  Search
-                </button>
+                <button className="dir-btn" type="submit">Search</button>
               </form>
 
-              <div className="dir-popular">
-                <span>Popular searches:</span>
-                {["Exporters", "Manufacturers", "Suppliers", "Cold Chain", "Construction", "Agriculture"].map((term) => (
-                  <button
-                    type="button"
-                    key={term}
-                    onClick={() => {
-                      setSearch(term.toLowerCase());
-                      document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Popular Categories / Industries section */}
-          <section className="dir-cats">
-            <div className="container">
-              <div className="dir-cats-head">
-                <h2>Popular Industries</h2>
-                <div className="flex items-center gap-4">
-                  <button
-                    type="button"
-                    className="dir-link font-semibold"
-                    onClick={() => {
-                      clearFilters();
-                      document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  >
-                    View all
-                  </button>
-                </div>
-              </div>
-
-              {sectors.length ? (
-                <div className="dir-cat-grid">
-                  {sectors.map((x, n) => {
-                    const Icon = SECTOR_ICONS[n % SECTOR_ICONS.length];
-                    const count = countForSector(x.id);
-                    return (
-                      <button
-                        type="button"
-                        key={x.id}
-                        className={"dir-cat" + (sectorId === x.id ? " active" : "")}
-                        onClick={() => {
-                          setSectorId(sectorId === x.id ? "all" : x.id);
-                          setSubsectorId("all");
-                        }}
-                      >
-                        <span className={"dir-cat-icon c" + (n % 5)}>
-                          <Icon size={22} />
-                        </span>
-                        <b>{x.name}</b>
-                        <small>
-                          {count} listing{count === 1 ? "" : "s"}
-                        </small>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                !loading && (
-                  <div className="empty-state">
-                    <Database size={22} />
-                    <p>Industries will appear here once configured in System Manager.</p>
-                  </div>
-                )
-              )}
-            </div>
-          </section>
-
-          {/* Cross-Industry Filters + Self-Service Catalog & Verified Directory */}
-          <div className="container pb-16" id="dir-results">
-            <div className="mb-6 rounded-xl border border-[#e7e0f0] bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowFilters(!showFilters)}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#e2d9ee] bg-[#faf8fd] px-3 py-2 text-xs font-semibold text-[#382052]"
-                  >
-                    <Filter size={14} /> {showFilters ? "Hide Filters" : "Refine Results"}
-                  </button>
-                  {hasActiveFilters && (
+              {popularSearches.length > 0 && (
+                <div className="dir-popular">
+                  <span>Popular searches:</span>
+                  {popularSearches.map((item) => (
                     <button
                       type="button"
-                      onClick={clearFilters}
-                      className="text-xs font-semibold text-[#5935a8] underline"
+                      key={item.search_term}
+                      onClick={() => {
+                        setSearch(item.search_term);
+                        void recordSearch(item.search_term);
+                        document.getElementById("dir-results")?.scrollIntoView({ behavior: "smooth" });
+                      }}
                     >
-                      Reset filters
+                      {item.search_term}
                     </button>
                   )}
                 </div>
@@ -819,31 +684,37 @@ export function InformationDirectory({
                     </select>
                   </label>
 
-                  <label className="text-xs font-semibold text-[#4b3a5a]">
-                    Purchase Type
-                    <select
-                      className="mt-1 h-9 w-full rounded-md border border-[#d6d8e0] bg-white px-2 text-xs font-normal"
-                      value={availabilityFilter}
-                      onChange={(e) => setAvailabilityFilter(e.target.value as any)}
-                    >
-                      <option value="all">All available intelligence</option>
-                      <option value="purchase">One-Time Purchase (Self-Service)</option>
-                      <option value="subscription">Quarterly Sector Subscription</option>
-                      <option value="quote">Quotation / Service Request</option>
-                    </select>
-                  </label>
+              {search.trim().length >= 3 && !signalInvitationDismissed && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-left text-white">
+                  <div>
+                    <p className="text-sm font-medium">Have relevant information about this market?</p>
+                    <p className="mt-1 text-xs text-white/75">Share an observation for internal research and assessment.</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" className="rounded-md bg-white px-3 py-2 text-xs font-semibold text-[#382052]" onClick={() => setShowSignalDialog(true)}>
+                      Share an observation
+                    </button>
+                    <button type="button" className="rounded-md px-2 py-2 text-xs text-white/80 hover:bg-white/10" onClick={dismissSignalInvitation}>
+                      Not now
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
+          </section>
 
-            {/* Section 1: Commercial Information Products */}
+          <div className="container pb-16" id="dir-results">
             <div className="section-row">
               <div>
-                <h3>Commercial Information Products</h3>
-                <p className="text-xs text-[#6b7080]">
-                  Managed in System Manager. Review each product’s scope and USD pricing before Stripe payment.
-                </p>
+                <h3>Published Information</h3>
+                <p className="text-xs text-[#6b7080]">Information products and verified records published by Amineva Global.</p>
               </div>
+              <span className="text-sm text-muted-foreground">{filteredProducts.length + filteredRecords.length} items</span>
+            </div>
+
+            {/* Published commercial information products */}
+            <div className="section-row">
+              <div><h3>Information Products</h3></div>
               <span className="text-sm text-muted-foreground">
                 {loading ? "Loading…" : `${filteredProducts.length} product${filteredProducts.length === 1 ? "" : "s"}`}
               </span>
@@ -858,8 +729,7 @@ export function InformationDirectory({
                 {filteredProducts.map((p) => {
                   const owned = ownedProductIds.has(p.id);
                   const saved = Boolean(isSavedProduct(p.id));
-                  const meta = productMeta(p);
-                  const currencyCode = (p.currency || "USD").toUpperCase();
+                  const subName = subsectorNameFor(p.subsector_id);
                   return (
                     <article
                       key={p.id}
@@ -869,7 +739,7 @@ export function InformationDirectory({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="eyebrow">
                             {niceLabel(p.product_type)} · {sectorNameFor(p.sector_id)}
-                            {meta.subsector ? ` / ${meta.subsector}` : ""}
+                            {subName ? ` / ${subName}` : ""}
                           </span>
                           <button
                             type="button"
@@ -884,12 +754,12 @@ export function InformationDirectory({
                         </div>
 
                         <h4 className="mt-2 text-lg font-semibold text-[#20283a]">{p.title}</h4>
-                        <p className="mt-2 text-sm leading-relaxed text-[#5c6270]">{meta.overview || p.description}</p>
+                        <p className="mt-2 text-sm leading-relaxed text-[#5c6270]">{p.description}</p>
 
                         <div className="mt-3 grid gap-1.5 rounded-lg bg-[#faf8fd] p-3 text-xs text-[#4b3a5a]">
-                          {meta.included && (
+                          {p.scope && (
                             <div>
-                              <b>Scope &amp; what you receive:</b> {meta.included}
+                              <b>What you receive:</b> {p.scope}
                             </div>
                           )}
                           <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -897,10 +767,20 @@ export function InformationDirectory({
                               <b>Coverage:</b> {p.geography || "Multi-market"}
                             </span>
                             <span>
-                              <b>Purchase type:</b> {purchaseTypeLabel(p)}
+                              <b>Delivery:</b> {niceLabel(p.delivery_format)}
                             </span>
+                            {p.access_duration_days ? (
+                              <span>
+                                <b>Access:</b> {p.access_duration_days} days
+                              </span>
+                            ) : null}
                             <span>
-                              <b>Access:</b> {accessPermissionLabel(p.delivery_format)}
+                              <b>Updated:</b>{" "}
+                              {p.last_verified_at
+                                ? new Date(p.last_verified_at).toLocaleDateString()
+                                : p.published_at
+                                  ? new Date(p.published_at).toLocaleDateString()
+                                  : "Verified"}
                             </span>
                           </div>
                         </div>
@@ -911,16 +791,10 @@ export function InformationDirectory({
                           <b className="text-base text-[#20283a]">
                             {p.pricing_method === "quote"
                               ? "Quotation required"
-                              : `${formatMoney(p.price, currencyCode)}${
-                                  p.pricing_method === "subscription" ? " / quarter" : ""
-                                }`}
+                              : `${formatMoney(p.price, p.currency)}${p.pricing_method === "subscription" ? " / term" : ""}`}
                           </b>
                           <span className="block text-[11px] text-[#6b7080]">
-                            {p.pricing_method === "quote"
-                              ? "Channel 2 · Service Request"
-                              : p.pricing_method === "subscription"
-                                ? "Quarterly Sector Subscription (USD)"
-                                : "One-Time Purchase (USD)"}
+                            {p.pricing_method === "quote" ? "Channel 2 · Service Request" : "Channel 1 · Immediate Purchase"}
                           </span>
                         </div>
 
@@ -930,21 +804,18 @@ export function InformationDirectory({
                             className="btn btn-secondary btn-small"
                             onClick={() => setPreviewProduct(p)}
                           >
-                            Preview Overview
+                            Preview Sample
                           </button>
 
                           {owned ? (
-                            <Link
-                              className="btn btn-primary btn-small"
-                              to={`/dashboard?tab=my-information&open=${encodeURIComponent(p.id)}`}
-                            >
+                            <Link className="btn btn-primary btn-small" to="/dashboard?tab=my-information">
                               Open in Dashboard
                             </Link>
                           ) : p.pricing_method === "quote" ? (
                             <button
                               type="button"
                               className="btn btn-primary btn-small"
-                              onClick={() => openServiceRequestWithTopic(p.title, "direct")}
+                              onClick={() => openServiceRequestWithTopic(p.title)}
                             >
                               Request Quote
                             </button>
@@ -953,9 +824,9 @@ export function InformationDirectory({
                               type="button"
                               className="btn btn-primary btn-small"
                               disabled={buying === p.id}
-                              onClick={() => setConfirmProduct(p)}
+                              onClick={() => void purchaseProduct(p.id)}
                             >
-                              {p.pricing_method === "subscription" ? "Subscribe Quarterly" : "Select & Purchase"}
+                              {buying === p.id ? "Connecting to Stripe…" : "Purchase Information"}
                             </button>
                           )}
                         </div>
@@ -975,22 +846,16 @@ export function InformationDirectory({
                 <button
                   type="button"
                   className="btn btn-primary btn-small mt-2"
-                  onClick={() => openServiceRequestWithTopic("", "direct")}
+                  onClick={() => openServiceRequestWithTopic()}
                 >
                   Request this information via Service Request
                 </button>
               </div>
             )}
 
-            {/* Section 2: Published Intelligence Directory Records */}
-            <div className="section-row mt-10">
-              <div>
-                <h3>Verified Intelligence Records</h3>
-                <p className="text-xs text-[#6b7080]">
-                  Approved business profiles, supplier leads and industry records verified in the Central Intelligence
-                  Database.
-                </p>
-              </div>
+            {/* Published directory records */}
+            <div className="section-row mt-8">
+              <div><h3>Directory Information</h3></div>
               <span className="text-sm text-muted-foreground">
                 {loading ? "Loading…" : `${filteredRecords.length} record${filteredRecords.length === 1 ? "" : "s"}`}
               </span>
@@ -1024,6 +889,11 @@ export function InformationDirectory({
                         <span>
                           <b>Coverage:</b> {[r.geography, r.country].filter(Boolean).join(", ") || "Market-wide"}
                         </span>
+                        {r.business_type && (
+                          <span>
+                            <b>Type:</b> {r.business_type}
+                          </span>
+                        )}
                         <span>
                           <b>Last verified:</b>{" "}
                           {r.last_verified_at
@@ -1056,7 +926,7 @@ export function InformationDirectory({
                         <button
                           type="button"
                           className="text-xs font-semibold text-[#5935a8] hover:underline"
-                          onClick={() => openServiceRequestWithTopic(`Deep check: ${r.title}`, "direct")}
+                          onClick={() => openServiceRequestWithTopic(`Deep check: ${r.title}`)}
                         >
                           Request deeper verification →
                         </button>
@@ -1076,113 +946,85 @@ export function InformationDirectory({
               </div>
             )}
 
-            {/* Service Request & Appointment Banner */}
-            <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e2d9ee] bg-[#f5f1fc] p-6">
-              <div className="max-w-2xl">
-                <div className="eyebrow">CHANNEL 02 · NEED SPECIALISED WORK?</div>
-                <h3 className="mt-1 text-xl font-bold text-[#241638]">
-                  Can’t find the exact supplier, manufacturer, or intelligence you need?
-                </h3>
-                <p className="mt-1 text-sm text-[#5c6270]">
-                  Submit a Service Request for custom supplier discovery, overseas manufacturer identification, company
-                  or document verification, feasibility studies — or book an Appointment with our team.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => openServiceRequestWithTopic("", "appointment")}
-                >
-                  <CalendarDays size={16} /> Book Appointment
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => openServiceRequestWithTopic("", "direct")}
-                >
-                  <ClipboardList size={16} /> Submit Service Request
-                </button>
-              </div>
-            </div>
           </div>
         </>
       )}
 
-      {/* Purchase Confirmation Modal (Mandatory prompt before Stripe redirect) */}
-      {confirmProduct && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Confirm purchase">
-          <div className="pricing-modal" style={{ width: "min(100%, 540px)" }}>
-            <button className="modal-close" onClick={() => setConfirmProduct(null)} aria-label="Close">
+
+      </div>
+      {showSignalDialog && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowSignalDialog(false);
+          }}
+        >
+          <div
+            className="pricing-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="market-signal-dialog-title"
+            style={{ width: "min(100%, 640px)", maxHeight: "88vh", overflow: "auto" }}
+          >
+            <button className="modal-close" type="button" onClick={() => setShowSignalDialog(false)} aria-label="Close">
               <X size={18} />
             </button>
-            <div className="eyebrow">PURCHASE CONFIRMATION</div>
-            <h2>{confirmProduct.title}</h2>
-            <p className="mt-2 text-sm text-[#5c6270]">
-              {productMeta(confirmProduct).overview || confirmProduct.description}
+            <div className="eyebrow">VOLUNTARY MARKET INTELLIGENCE</div>
+            <h2 id="market-signal-dialog-title">Share a Market Signal</h2>
+            <p className="mt-2 text-sm text-[#6b7080]">
+              Contributions are private and enter internal assessment. Submission does not mean that a claim has been verified or published.
             </p>
-
-            <div className="mt-4 space-y-2 rounded-xl border border-[#e7e0f0] bg-[#faf8fd] p-4 text-xs text-[#382052]">
-              <div className="flex justify-between gap-3">
-                <span className="text-[#6b7080]">Purchase type</span>
-                <b>{purchaseTypeLabel(confirmProduct)}</b>
+            <form onSubmit={(event) => void submitMarketSignal(event)} className="mt-4 grid gap-3 md:grid-cols-2">
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a]">
+                Signal type
+                <select required value={signalForm.signal_type} onChange={(event) => setSignalForm((value) => ({ ...value, signal_type: event.target.value }))} className="h-10 rounded-md border bg-white px-3 text-sm">
+                  <option value="market_observation">Market observation</option>
+                  <option value="buyer_demand">Buyer demand</option>
+                  <option value="supplier_update">Supplier update</option>
+                  <option value="price_change">Price change</option>
+                  <option value="trade_update">Trade update</option>
+                  <option value="opportunity">Opportunity</option>
+                  <option value="risk">Risk</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a]">
+                Geography / market
+                <input value={signalForm.geography} onChange={(event) => setSignalForm((value) => ({ ...value, geography: event.target.value }))} maxLength={160} placeholder="e.g. Ghana, West Africa" className="h-10 rounded-md border bg-white px-3 text-sm" />
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">
+                Short title
+                <input required minLength={4} maxLength={180} value={signalForm.title} onChange={(event) => setSignalForm((value) => ({ ...value, title: event.target.value }))} placeholder="What has changed or what have you observed?" className="h-10 rounded-md border bg-white px-3 text-sm" />
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">
+                Details
+                <textarea required minLength={20} maxLength={8000} rows={4} value={signalForm.details} onChange={(event) => setSignalForm((value) => ({ ...value, details: event.target.value }))} placeholder="Describe the observation, timing and why it may matter." className="rounded-md border bg-white p-3 text-sm" />
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">
+                Supporting public source URL (optional)
+                <input type="url" pattern="https://.*" value={signalForm.source_url} onChange={(event) => setSignalForm((value) => ({ ...value, source_url: event.target.value }))} placeholder="https://" className="h-10 rounded-md border bg-white px-3 text-sm" />
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-[#4b3a5a] md:col-span-2">
+                Supporting reference or evidence note (optional)
+                <textarea maxLength={2000} rows={2} value={signalForm.supporting_reference} onChange={(event) => setSignalForm((value) => ({ ...value, supporting_reference: event.target.value }))} placeholder="Add a document title, report reference or short evidence note." className="rounded-md border bg-white p-3 text-sm" />
+              </label>
+              <div className="modal-actions md:col-span-2">
+                <button type="submit" disabled={submittingSignal} className="btn btn-primary">
+                  {submittingSignal ? "Submitting…" : "Submit Market Signal"}
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => setShowSignalDialog(false)}>
+                  Cancel
+                </button>
               </div>
-              <div className="flex justify-between gap-3">
-                <span className="text-[#6b7080]">Price (USD)</span>
-                <b className="text-sm text-[#5935a8]">
-                  {formatMoney(confirmProduct.price, (confirmProduct.currency || "USD").toUpperCase())}
-                </b>
-              </div>
-              <div className="flex justify-between gap-3">
-                <span className="text-[#6b7080]">Access permissions</span>
-                <b>{accessPermissionLabel(confirmProduct.delivery_format)}</b>
-              </div>
-              {productMeta(confirmProduct).included && (
-                <div className="border-t border-[#e7e0f0] pt-2">
-                  <span className="block font-semibold text-[#6b7080]">What is included:</span>
-                  <p className="mt-1 text-xs leading-relaxed text-[#241638]">{productMeta(confirmProduct).included}</p>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[#d8c8ee] bg-[#f5f1fc] p-3 text-xs text-[#4b2d7f]">
-              <LockKeyhole size={16} className="mt-0.5 shrink-0" />
-              <span>
-                <b>Stripe Payment Required:</b> Full access to the complete paid information product is granted only
-                after successful Stripe payment confirmation. Upon confirmation, the product automatically unlocks and
-                opens in your Customer Dashboard.
-              </span>
-            </div>
-
-            <div className="modal-actions mt-5">
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={buying === confirmProduct.id}
-                onClick={() => void executeStripePurchase(confirmProduct.id)}
-              >
-                {buying === confirmProduct.id ? (
-                  <>
-                    <LoaderCircle size={15} className="spin" /> Connecting to Stripe…
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck size={15} /> Confirm &amp; Pay{" "}
-                    {formatMoney(confirmProduct.price, (confirmProduct.currency || "USD").toUpperCase())}
-                  </>
-                )}
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={() => setConfirmProduct(null)}>
-                Cancel
-              </button>
-            </div>
+            </form>
           </div>
         </div>
       )}
 
-      {/* Product Overview & Sample Preview Modal (Never exposes full deliverable_content) */}
+      {/* Product Preview Modal (Sample ONLY — never exposes deliverable_content) */}
       {previewProduct && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Product overview">
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Product preview">
           <div className="pricing-modal" style={{ width: "min(100%, 620px)", maxHeight: "88vh", overflow: "auto" }}>
             <button className="modal-close" onClick={() => setPreviewProduct(null)} aria-label="Close">
               <X size={18} />
@@ -1191,41 +1033,37 @@ export function InformationDirectory({
               {niceLabel(previewProduct.product_type)} · {sectorNameFor(previewProduct.sector_id)}
             </div>
             <h2>{previewProduct.title}</h2>
-            <p className="mt-2 text-sm">{productMeta(previewProduct).overview || previewProduct.description}</p>
-            {productMeta(previewProduct).included && (
+            <p className="mt-2 text-sm">{previewProduct.description}</p>
+            {previewProduct.scope && (
               <div className="mt-3 rounded-lg bg-[#faf8fd] p-3 text-xs text-[#4b3a5a]">
-                <b>Scope &amp; What You Receive:</b> {productMeta(previewProduct).included}
+                <b>Scope &amp; Deliverables:</b> {previewProduct.scope}
               </div>
             )}
             <div className="mt-4">
               <b className="text-xs uppercase tracking-wider text-[#6b7080]">Public Sample Preview</b>
-              {productMeta(previewProduct).sample &&
-              typeof productMeta(previewProduct).sample === "object" &&
-              Object.keys(productMeta(previewProduct).sample).length > 0 ? (
+              {previewProduct.preview_content && Object.keys(previewProduct.preview_content).length > 0 ? (
                 <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap rounded-lg border border-[#e7e0f0] bg-[#fbfaf7] p-3 text-xs text-[#20283a]">
-                  {JSON.stringify(productMeta(previewProduct).sample, null, 2)}
+                  {JSON.stringify(previewProduct.preview_content, null, 2)}
                 </pre>
               ) : (
                 <p className="mt-2 text-xs text-[#6b7080]">
-                  The full verified deliverable is strictly protected and unlocked in your Customer Dashboard only after
-                  confirmed payment.
+                  No sample excerpt attached. Full verified dataset/report content is delivered to your Customer
+                  Dashboard after purchase confirmation.
                 </p>
               )}
             </div>
             <div className="modal-price">
               {previewProduct.pricing_method === "quote"
                 ? "Quotation required"
-                : formatMoney(previewProduct.price, (previewProduct.currency || "USD").toUpperCase())}
+                : formatMoney(previewProduct.price, previewProduct.currency)}
               <small>
-                {purchaseTypeLabel(previewProduct)} · {accessPermissionLabel(previewProduct.delivery_format)}
+                Delivery: {niceLabel(previewProduct.delivery_format)} · Coverage:{" "}
+                {previewProduct.geography || "Multi-market"}
               </small>
             </div>
             <div className="modal-actions">
               {ownedProductIds.has(previewProduct.id) ? (
-                <Link
-                  className="btn btn-primary"
-                  to={`/dashboard?tab=my-information&open=${encodeURIComponent(previewProduct.id)}`}
-                >
+                <Link className="btn btn-primary" to="/dashboard?tab=my-information">
                   Open in Customer Dashboard
                 </Link>
               ) : previewProduct.pricing_method === "quote" ? (
@@ -1235,7 +1073,7 @@ export function InformationDirectory({
                   onClick={() => {
                     const title = previewProduct.title;
                     setPreviewProduct(null);
-                    openServiceRequestWithTopic(title, "direct");
+                    openServiceRequestWithTopic(title);
                   }}
                 >
                   Request Quotation
@@ -1244,13 +1082,10 @@ export function InformationDirectory({
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => {
-                    const chosen = previewProduct;
-                    setPreviewProduct(null);
-                    setConfirmProduct(chosen);
-                  }}
+                  disabled={buying === previewProduct.id}
+                  onClick={() => void purchaseProduct(previewProduct.id)}
                 >
-                  Select &amp; Purchase
+                  {buying === previewProduct.id ? "Connecting to Stripe…" : "Purchase & Unlock in Dashboard"}
                 </button>
               )}
               <button type="button" className="btn btn-ghost" onClick={() => setPreviewProduct(null)}>
@@ -1269,8 +1104,7 @@ export function InformationDirectory({
               <X size={18} />
             </button>
             <div className="eyebrow">
-              {previewRecord.sector_name} ·{" "}
-              {recordTypeLabels[previewRecord.record_type] || niceLabel(previewRecord.record_type)}
+              {previewRecord.sector_name} · {recordTypeLabels[previewRecord.record_type] || niceLabel(previewRecord.record_type)}
             </div>
             <h2>{previewRecord.title}</h2>
             {previewRecord.summary && <p className="mt-2 text-sm">{previewRecord.summary}</p>}
@@ -1296,8 +1130,8 @@ export function InformationDirectory({
                 </pre>
               ) : (
                 <p className="mt-2 text-xs text-[#6b7080]">
-                  Detailed internal records and verified dossiers are available through approved commercial products or
-                  commissioned Service Requests.
+                  Detailed internal records and verified contact dossiers are available only through approved commercial
+                  products or commissioned Service Requests.
                 </p>
               )}
             </div>
@@ -1308,7 +1142,7 @@ export function InformationDirectory({
                 onClick={() => {
                   const t = `Full dossier: ${previewRecord.title}`;
                   setPreviewRecord(null);
-                  openServiceRequestWithTopic(t, "direct");
+                  openServiceRequestWithTopic(t);
                 }}
               >
                 Request Full Verification / Dossier
@@ -1320,7 +1154,6 @@ export function InformationDirectory({
           </div>
         </div>
       )}
-    </div>
     </AppShellFrame>
   );
 }
