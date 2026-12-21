@@ -613,7 +613,7 @@ export function InformationDirectory({
                     >
                       {item.search_term}
                     </button>
-                  )}
+                  ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[#6b7080]">
                   <span>
