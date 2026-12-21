@@ -65,11 +65,26 @@ function saveSession(session: Session | null) {
   else localStorage.removeItem(STORAGE_KEY);
 }
 async function refreshSession(): Promise<Session | null> {
-  const current=getSession();
+  const current = getSession();
   if (!current?.refresh_token) return current;
-  const result=await request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:current.refresh_token})},false);
-  const next={...result,expires_at:Math.floor(Date.now()/1000)+(result.expires_in||3600)};
-  saveSession(next); return next;
+  const { data, error } = await supabase.auth.refreshSession({
+    refresh_token: current.refresh_token,
+  });
+  if (error) throw error;
+  if (!data.session || !data.user) throw new Error("Supabase did not return an active session.");
+  const next: Session = {
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
+    expires_in: data.session.expires_in,
+    expires_at: data.session.expires_at,
+    user: {
+      id: data.user.id,
+      email: data.user.email,
+      user_metadata: data.user.user_metadata,
+    },
+  };
+  saveSession(next);
+  return next;
 }
 async function request(path:string,init:RequestInit={},useSession=true) {
   configured();
@@ -137,8 +152,27 @@ export const backend = {
     if(result?.tokens?.access_token) await adoptCloudSession();
   },
   async signIn(email:string,password:string) {
-    const data=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})},false);
-    saveSession({...data,expires_at:Math.floor(Date.now()/1000)+(data.expires_in||3600)}); return data;
+    // Use the configured Supabase Auth client so the canonical Auth session,
+    // last_sign_in_at and Auth audit events are all updated by Supabase Auth.
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) throw error;
+    if (!data.session || !data.user) throw new Error("Supabase Auth did not return a user session.");
+    const session: Session = {
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+      expires_in: data.session.expires_in,
+      expires_at: data.session.expires_at,
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+        user_metadata: data.user.user_metadata,
+      },
+    };
+    saveSession(session);
+    return { ...data, user: session.user };
   },
   async resetPassword(email:string) {
     return request("/auth/v1/recover?redirect_to="+encodeURIComponent(location.origin+"/reset-password"),{method:"POST",body:JSON.stringify({email})},false);
@@ -147,7 +181,14 @@ export const backend = {
     const result=await request("/auth/v1/user",{method:"PUT",body:JSON.stringify({password})});
     return result;
   },
-  async signOut() { const s=getSession(); if(s) await request("/auth/v1/logout",{method:"POST"}); saveSession(null); try { await supabase.auth.signOut({ scope: "local" }); } catch { /* no Cloud client session */ } },
+  async signOut() {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+    } finally {
+      saveSession(null);
+    }
+  },
   async user():Promise<AppUser|null> {
     const params=new URLSearchParams(location.search);
     const tokenHash=params.get("token_hash"), verificationType=params.get("type");
