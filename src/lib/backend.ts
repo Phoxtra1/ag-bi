@@ -182,7 +182,19 @@ export const backend = {
     return result;
   },
   async signOut() {
+    const current = getSession();
     try {
+      // Migrate sessions created by the previous REST-only login flow before revoking them.
+      if (current?.access_token && current.refresh_token) {
+        const { data: existing } = await supabase.auth.getSession();
+        if (!existing.session) {
+          const { error: setError } = await supabase.auth.setSession({
+            access_token: current.access_token,
+            refresh_token: current.refresh_token,
+          });
+          if (setError) throw setError;
+        }
+      }
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) throw error;
     } finally {
@@ -198,6 +210,19 @@ export const backend = {
       history.replaceState({},document.title,location.pathname);
     }
     const s=getSession()||await adoptCloudSession(); if(!s) return null;
+    // Keep the Supabase SDK session aligned with sessions created before the SDK login migration.
+    try {
+      const { data: existing } = await supabase.auth.getSession();
+      if (!existing.session && s.access_token && s.refresh_token) {
+        const { error } = await supabase.auth.setSession({
+          access_token: s.access_token,
+          refresh_token: s.refresh_token,
+        });
+        if (error) throw error;
+      }
+    } catch {
+      // The app's REST session remains usable; a later Auth request can surface a real failure.
+    }
     if(!s.user?.id) { const user=await request("/auth/v1/user"); const next={...s,user}; saveSession(next); return user; }
     return s.user;
   },
