@@ -12,6 +12,7 @@ import {
   ClipboardList,
   Compass,
   Globe2,
+  LayoutDashboard,
   Database,
   LoaderCircle,
   PackageCheck,
