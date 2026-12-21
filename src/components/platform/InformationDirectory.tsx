@@ -1,9 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
+  ArrowLeftRight,
   BadgeCheck,
+  BarChart3,
   Bookmark,
   BookmarkCheck,
+  BriefcaseBusiness,
+  Building2,
+  CalendarDays,
   ClipboardList,
   Compass,
   Globe2,
@@ -15,6 +20,9 @@ import {
 } from "lucide-react";
 import { backend } from "@/lib/backend";
 import { AppShellFrame, type AppNavSection } from "./AppShellFrame";
+import { BusinessInvestmentView } from "./BusinessInvestmentView";
+import { IndustryAnalysisView } from "./IndustryAnalysisView";
+import { MaterialMatchView } from "./MaterialMatchView";
 import { ServiceRequestPanel } from "./ServiceRequestPanel";
 import { AfricanBusinessInvestment } from "./AfricanBusinessInvestment";
 import {
@@ -40,8 +48,23 @@ export function InformationDirectory({
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [channel, setChannel] = useState<"self-service" | "service-request" | "african-investment">(
-    new URLSearchParams(location.search).get("tab") === "service-request" ? "service-request" : "self-service",
+  const initialParams = new URLSearchParams(location.search);
+  const initialTab = initialParams.get("tab");
+  const [channel, setChannel] = useState<
+    "self-service" | "trade-match" | "industry-analysis" | "business-investment" | "service-request"
+  >(
+    initialTab === "service-request"
+      ? "service-request"
+      : initialTab === "business-investment"
+        ? "business-investment"
+        : initialTab === "trade-match"
+          ? "trade-match"
+          : initialTab === "industry-analysis"
+            ? "industry-analysis"
+            : "self-service",
+  );
+  const [requestMode, setRequestMode] = useState<"direct" | "appointment">(
+    initialParams.get("mode") === "appointment" ? "appointment" : "direct",
   );
   const [prefillTopic, setPrefillTopic] = useState("");
   const [signalForm, setSignalForm] = useState({ title: "", details: "", geography: "", source_url: "", supporting_reference: "", signal_type: "market_observation" });
@@ -80,7 +103,9 @@ export function InformationDirectory({
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get("tab");
     if (requested === "service-request") setChannel("service-request");
-    else if (requested === "african-investment") setChannel("african-investment");
+    else if (requested === "business-investment") setChannel("business-investment");
+    else if (requested === "trade-match") setChannel("trade-match");
+    else if (requested === "industry-analysis") setChannel("industry-analysis");
     else if (requested === "self-service") setChannel("self-service");
   }, [location.search]);
 
@@ -367,22 +392,140 @@ export function InformationDirectory({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const directoryNav: AppNavSection[] = [
-    { items: [
-      { id: "directory", label: "Information Directory", icon: Compass, active: channel === "self-service", onClick: () => setChannel("self-service") },
-      { id: "african-investment", label: "Business and Investment", icon: Globe2, active: channel === "african-investment", onClick: () => setChannel("african-investment") },
-      { id: "service-request", label: "Service Request", icon: ClipboardList, active: channel === "service-request", onClick: () => setChannel("service-request") },
-      { id: "customer-dashboard", label: "Customer Dashboard", icon: Compass, to: "/dashboard" },
-    ] },
+  const hasActiveFilters =
+    search ||
+    place ||
+    sectorId !== "all" ||
+    subsectorId !== "all" ||
+    recordTypeFilter !== "all" ||
+    productTypeFilter !== "all" ||
+    availabilityFilter !== "all";
+
+  const accountDisplayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Customer";
+
+  const directoryNavSections: AppNavSection[] = [
+    {
+      items: [
+        {
+          id: "directory",
+          label: "Information Directory",
+          icon: Search,
+          active: channel === "self-service",
+          onClick: () => setChannel("self-service"),
+        },
+        {
+          id: "trade-match",
+          label: "Trade & Material Match",
+          icon: ArrowLeftRight,
+          active: channel === "trade-match",
+          onClick: () => setChannel("trade-match"),
+        },
+        {
+          id: "industry-analysis",
+          label: "Industry Analysis",
+          icon: BarChart3,
+          active: channel === "industry-analysis",
+          onClick: () => setChannel("industry-analysis"),
+        },
+        {
+          id: "business-investment",
+          label: "Business & Investment",
+          icon: BriefcaseBusiness,
+          active: channel === "business-investment",
+          onClick: () => setChannel("business-investment"),
+        },
+        {
+          id: "dashboard",
+          label: "Customer Dashboard",
+          icon: LayoutDashboard,
+          to: "/dashboard",
+        },
+        {
+          id: "service-request",
+          label: "Service Request",
+          icon: ClipboardList,
+          active: channel === "service-request" && requestMode === "direct",
+          onClick: () => openServiceRequestWithTopic("", "direct"),
+        },
+        {
+          id: "appointment",
+          label: "Appointment",
+          icon: CalendarDays,
+          active: channel === "service-request" && requestMode === "appointment",
+          onClick: () => openServiceRequestWithTopic("", "appointment"),
+        },
+      ],
+    },
+    ...(sectors.length > 0
+      ? [
+          {
+            heading: "Industries",
+            items: [
+              {
+                id: "sector-all",
+                label: "All Industries",
+                icon: Globe2,
+                active: channel === "self-service" && sectorId === "all",
+                onClick: () => {
+                  setChannel("self-service");
+                  setSectorId("all");
+                  setSubsectorId("all");
+                },
+              },
+              ...sectors.map((x, n) => ({
+                id: `sector-${x.id}`,
+                label: x.name,
+                icon: SECTOR_ICONS[n % SECTOR_ICONS.length],
+                badge: countForSector(x.id),
+                active: channel === "self-service" && sectorId === x.id,
+                onClick: () => {
+                  setChannel("self-service");
+                  setSectorId(x.id);
+                  setSubsectorId("all");
+                },
+              })),
+            ],
+          },
+        ]
+      : []),
   ];
 
   return (
     <AppShellFrame
       homeTo="/directory"
-      headerTitle="Information Directory"
-      headerSubtitle={channel === "service-request" ? "Service Request" : channel === "african-investment" ? "Business and Investment" : "Published information"}
-      headerActions={<Link className="text-xs font-semibold text-[#5935a8] hover:underline" to="/dashboard">Customer Dashboard</Link>}
-      navSections={directoryNav}
+      headerTitle={
+        channel === "service-request"
+          ? requestMode === "appointment"
+            ? "Appointment Booking"
+            : "Service Request"
+          : channel === "business-investment"
+            ? "Business & Investment"
+            : channel === "trade-match"
+              ? "Trade & Material Match"
+              : channel === "industry-analysis"
+                ? "Industry Analysis"
+                : "Information Directory"
+      }
+      headerSubtitle={
+        channel === "service-request"
+          ? "Commissioned"
+          : channel === "business-investment"
+            ? "Countries, Rules & Regulations"
+            : channel === "trade-match"
+              ? "Supplier · Manufacturer · Producer · Buyer"
+              : channel === "industry-analysis"
+                ? "Info Gathering & Analysis Reports"
+                : "Self-Service"
+      }
+      headerActions={
+        <Link
+          to="/dashboard"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5935a8] hover:underline"
+        >
+          <LayoutDashboard size={14} /> Customer Dashboard
+        </Link>
+      }
+      navSections={directoryNavSections}
       bottomAccount={{
         name: user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Customer Account",
         subtitle: user?.email || "Account",
@@ -398,11 +541,32 @@ export function InformationDirectory({
           prefillTopic={prefillTopic}
           onBackToDirectory={() => setChannel("self-service")}
         />
-      ) : channel === "african-investment" ? (
-        <AfricanBusinessInvestment
+      ) : channel === "business-investment" ? (
+        <BusinessInvestmentView
+          user={user}
           records={records}
-          loading={loading}
-          onRequest={openServiceRequestWithTopic}
+          allProducts={products}
+          ownedProductIds={ownedProductIds}
+          setNotice={setNotice}
+          onOpenServiceRequest={(topic) => openServiceRequestWithTopic(topic, "direct")}
+          onOpenAppointment={(topic) => openServiceRequestWithTopic(topic, "appointment")}
+          onPurchaseProduct={(prod) => setConfirmProduct(prod)}
+          buyingProductId={buying}
+        />
+      ) : channel === "trade-match" ? (
+        <MaterialMatchView
+          records={records}
+          sectors={sectors}
+          onOpenServiceRequest={(topic) => openServiceRequestWithTopic(topic, "direct")}
+        />
+      ) : channel === "industry-analysis" ? (
+        <IndustryAnalysisView
+          allProducts={products}
+          ownedProductIds={ownedProductIds}
+          setNotice={setNotice}
+          onOpenServiceRequest={(topic) => openServiceRequestWithTopic(topic, "direct")}
+          onPurchaseProduct={(prod) => setConfirmProduct(prod)}
+          buyingProductId={buying}
         />
       ) : (
         <>
@@ -449,9 +613,76 @@ export function InformationDirectory({
                     >
                       {item.search_term}
                     </button>
-                  ))}
+                  )}
                 </div>
-              )}
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[#6b7080]">
+                  <span>
+                    Channel 1: <b className="text-[#20283a]">Self-Service</b> ({filteredProducts.length} products ·{" "}
+                    {filteredRecords.length} records)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openServiceRequestWithTopic("", "direct")}
+                    className="font-semibold text-[#5935a8] hover:underline"
+                  >
+                    Need a custom brief or sourcing match? Submit Service Request →
+                  </button>
+                </div>
+              </div>
+
+              {showFilters && (
+                <div className="mt-4 grid gap-3 border-t border-[#f0ebf6] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <label className="text-xs font-semibold text-[#4b3a5a]">
+                    Subsector
+                    <select
+                      className="mt-1 h-9 w-full rounded-md border border-[#d6d8e0] bg-white px-2 text-xs font-normal"
+                      value={subsectorId}
+                      onChange={(e) => setSubsectorId(e.target.value)}
+                    >
+                      <option value="all">All subsectors</option>
+                      {availableSubsectors.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="text-xs font-semibold text-[#4b3a5a]">
+                    Record / Business Type
+                    <select
+                      className="mt-1 h-9 w-full rounded-md border border-[#d6d8e0] bg-white px-2 text-xs font-normal"
+                      value={recordTypeFilter}
+                      onChange={(e) => setRecordTypeFilter(e.target.value)}
+                    >
+                      <option value="all">All business &amp; info types</option>
+                      {Object.entries(recordTypeLabels).map(([val, label]) => (
+                        <option key={val} value={val}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="text-xs font-semibold text-[#4b3a5a]">
+                    Information Product Format
+                    <select
+                      className="mt-1 h-9 w-full rounded-md border border-[#d6d8e0] bg-white px-2 text-xs font-normal"
+                      value={productTypeFilter}
+                      onChange={(e) => setProductTypeFilter(e.target.value)}
+                    >
+                      <option value="all">All formats</option>
+                      <option value="directory">Verified Directory</option>
+                      <option value="dataset">Structured Dataset</option>
+                      <option value="report">Industry / Market Report</option>
+                      <option value="market_brief">Market Brief</option>
+                      <option value="subscription">Quarterly Sector Subscription</option>
+                      <option value="country_profile">Country Investment Profile</option>
+                      <option value="sector_report">Sector-Specific Analysis Report</option>
+                      <option value="industry_analysis">Industry &amp; Opportunity Gap Report</option>
+                      <option value="regulatory_update">Regulatory &amp; Incentive Updates</option>
+                    </select>
+                  </label>
 
               {search.trim().length >= 3 && !signalInvitationDismissed && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-left text-white">

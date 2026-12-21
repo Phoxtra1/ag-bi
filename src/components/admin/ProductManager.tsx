@@ -459,6 +459,10 @@ export default function ProductManager({
                     <option value="report">Industry Report</option>
                     <option value="market_brief">Market Brief</option>
                     <option value="subscription">Quarterly Sector Subscription</option>
+                    <option value="country_profile">Country Investment Profile</option>
+                    <option value="sector_report">Sector-Specific Analysis Report</option>
+                    <option value="industry_analysis">Industry &amp; Opportunity Gap Report</option>
+                    <option value="regulatory_update">Regulatory &amp; Incentive Updates</option>
                   </select>
                 </label>
 

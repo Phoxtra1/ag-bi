@@ -27,11 +27,8 @@ verify_jwt = false
 [functions.invoice-checkout]
 verify_jwt = false
 
-[functions.intelligence-acquisition]
+[functions.business-investment-access]
 verify_jwt = false
 
-[functions.marketplace-intelligence-alerts]
-verify_jwt = false
-
-[functions.information-product-billing-portal]
+[functions.industry-analysis-access]
 verify_jwt = false
