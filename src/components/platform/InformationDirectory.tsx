@@ -615,7 +615,8 @@ export function InformationDirectory({
                     </button>
                   ))}
                 </div>
-                <div className="flex flex-wrap items-center gap-3 text-xs text-[#6b7080]">
+              )}
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[#6b7080]">
                   <span>
                     Channel 1: <b className="text-[#20283a]">Self-Service</b> ({filteredProducts.length} products ·{" "}
                     {filteredRecords.length} records)
