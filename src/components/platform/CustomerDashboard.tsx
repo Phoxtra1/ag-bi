@@ -206,6 +206,7 @@ export function CustomerDashboard({
   );
   const [verifyingPurchase, setVerifyingPurchase] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadErrors, setLoadErrors] = useState<string[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [entitlements, setEntitlements] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
@@ -245,8 +246,14 @@ export function CustomerDashboard({
   }, [requestedTab]);
 
   const load = useCallback(async () => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      setLoadErrors(["The signed-in session does not contain an account ID, so dashboard records cannot be loaded."]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
+    setLoadErrors([]);
+    const loadFailures: string[] = [];
     try {
       const uid = user.id;
       const [ord, ent, reqs, reps, invs, pays, disc, saved, notifs, profRows, productSubs] = await Promise.all([
@@ -255,22 +262,22 @@ export function CustomerDashboard({
             "information_product_orders",
             `select=id,user_id,product_id,stripe_payment_intent_id,amount,currency,payment_status,paid_at,created_at,updated_at,information_products(id,title,description,product_type,geography,delivery_format,pricing_method,access_duration_days)&user_id=eq.${uid}&order=created_at.desc`,
           )
-          .catch(() => []),
+          .catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
         backend
           .table<any>(
             "information_product_entitlements",
             `select=*,information_products(id,title,description,product_type,geography,delivery_format,pricing_method,access_duration_days)&user_id=eq.${uid}&order=granted_at.desc`,
           )
-          .catch(() => []),
-        backend.table<any>("infoservice_requests", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
-        backend.table<any>("reports", `select=*&user_id=eq.${uid}&status=eq.released&order=created_at.desc`).catch(() => []),
-        backend.table<any>("invoices", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
-        backend.table<any>("payment_records", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
-        backend.table<any>("discovery_runs", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
-        backend.table<any>("customer_saved_items", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
-        backend.table<any>("customer_notifications", `select=*&user_id=eq.${uid}&order=created_at.desc&limit=50`).catch(() => []),
-        backend.table<any>("profiles", `select=*&id=eq.${uid}&limit=1`).catch(() => []),
-        backend.table<any>("information_product_subscriptions", `select=id,user_id,product_id,status,billing_interval,billing_interval_count,current_period_start,current_period_end,cancel_at_period_end,canceled_at,created_at,updated_at,information_products(id,title,description,product_type,geography)&user_id=eq.${uid}&order=created_at.desc`).catch(() => []),
+          .catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
+        backend.table<any>("infoservice_requests", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
+        backend.table<any>("reports", `select=*&user_id=eq.${uid}&status=eq.released&order=created_at.desc`).catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
+        backend.table<any>("invoices", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
+        backend.table<any>("payment_records", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
+        backend.table<any>("discovery_runs", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
+        backend.table<any>("customer_saved_items", `select=*&user_id=eq.${uid}&order=created_at.desc`).catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
+        backend.table<any>("customer_notifications", `select=*&user_id=eq.${uid}&order=created_at.desc&limit=50`).catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
+        backend.table<any>("profiles", `select=*&id=eq.${uid}&limit=1`).catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
+        backend.table<any>("information_product_subscriptions", `select=id,user_id,product_id,status,billing_interval,billing_interval_count,current_period_start,current_period_end,cancel_at_period_end,canceled_at,created_at,updated_at,information_products(id,title,description,product_type,geography)&user_id=eq.${uid}&order=created_at.desc`).catch((error: any) => { loadFailures.push(error?.message || "A dashboard data request failed."); return []; }),
       ]);
 
       setOrders(ord || []);
@@ -283,6 +290,7 @@ export function CustomerDashboard({
       setSavedItems(saved || []);
       setNotifications(notifs || []);
       setStripeSubscriptions(productSubs || []);
+      setLoadErrors([...new Set(loadFailures)]);
 
       const prof = profRows?.[0] || null;
       setProfile(prof);
@@ -639,6 +647,23 @@ export function CustomerDashboard({
             <button type="button" className="btn btn-secondary btn-small" onClick={() => void load()}>
               Refresh Status
             </button>
+          </div>
+        )}
+
+        {loadErrors.length > 0 && !loading && (
+          <div className="notice notice-error mb-5 rounded-xl border border-red-200 p-4" role="alert">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <strong className="text-sm">Some dashboard information could not be loaded.</strong>
+                <p className="mt-1 text-xs">The account is signed in, but one or more backend requests failed. The details below identify the failing response.</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
+                  {loadErrors.map((message, index) => <li key={index}>{message}</li>)}
+                </ul>
+              </div>
+              <button type="button" className="btn btn-secondary btn-small" onClick={() => void load()}>
+                Retry loading
+              </button>
+            </div>
           </div>
         )}
 
