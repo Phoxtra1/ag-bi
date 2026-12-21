@@ -22,7 +22,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { adminApi } from "@/lib/backend";
+import { adminApi, backend } from "@/lib/backend";
 import BusinessInvestmentAdmin from "@/components/admin/BusinessInvestmentAdmin";
 import IndustryAnalysisAdmin from "@/components/admin/IndustryAnalysisAdmin";
 import IntelligenceAlertManager from "@/components/admin/IntelligenceAlertManager";
