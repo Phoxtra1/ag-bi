@@ -25,8 +25,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { adminApi } from "@/lib/backend";
 import BusinessInvestmentAdmin from "@/components/admin/BusinessInvestmentAdmin";
 import IndustryAnalysisAdmin from "@/components/admin/IndustryAnalysisAdmin";
+import IntelligenceAlertManager from "@/components/admin/IntelligenceAlertManager";
 import IntelligenceManager from "@/components/admin/IntelligenceManager";
+import MarketAnalyticsManager from "@/components/admin/MarketAnalyticsManager";
 import ProductManager from "@/components/admin/ProductManager";
+import ResearchOperations from "@/components/admin/ResearchOperations";
 import TradeMatchManager from "@/components/admin/TradeMatchManager";
 import { AppShellFrame, type AppNavSection } from "@/components/platform/AppShellFrame";
 

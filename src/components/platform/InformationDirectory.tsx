@@ -10,13 +10,20 @@ import {
   Building2,
   CalendarDays,
   ClipboardList,
-  Compass,
+  Database,
+  Factory,
+  Filter,
   Globe2,
   LayoutDashboard,
-  Database,
+  LineChart,
   LoaderCircle,
+  LockKeyhole,
   PackageCheck,
   Search,
+  ShieldCheck,
+  Ship,
+  Snowflake,
+  Sprout,
   X,
 } from "lucide-react";
 import { backend } from "@/lib/backend";
@@ -25,7 +32,6 @@ import { BusinessInvestmentView } from "./BusinessInvestmentView";
 import { IndustryAnalysisView } from "./IndustryAnalysisView";
 import { MaterialMatchView } from "./MaterialMatchView";
 import { ServiceRequestPanel } from "./ServiceRequestPanel";
-import { AfricanBusinessInvestment } from "./AfricanBusinessInvestment";
 import {
   formatMoney,
   niceLabel,
@@ -36,6 +42,34 @@ import {
   type Sector,
   type Subsector,
 } from "./types";
+
+const SECTOR_ICONS = [Snowflake, Building2, Sprout, Factory, Ship, LineChart, Globe2];
+
+function productMeta(p: InformationProduct) {
+  const preview = (p.preview_content && typeof p.preview_content === "object" ? p.preview_content : {}) as Record<
+    string,
+    any
+  >;
+  return {
+    overview: String(preview.overview || p.description || "").trim(),
+    included: String(preview.included || p.scope || "").trim(),
+  };
+}
+
+function purchaseTypeLabel(p: InformationProduct) {
+  if (p.pricing_method === "subscription") {
+    const days = p.access_duration_days || 90;
+    return days === 90 ? "Quarterly Sector Subscription (90 days)" : `Sector Subscription (${days} days)`;
+  }
+  if (p.pricing_method === "quote") return "Quotation Required";
+  return "One-Time Purchase";
+}
+
+function accessPermissionLabel(format: string) {
+  if (format === "dashboard") return "View in Customer Dashboard";
+  if (format === "download") return "Downloadable from Customer Dashboard";
+  return "View & Download in Customer Dashboard";
+}
 
 export function InformationDirectory({
   user,
@@ -90,6 +124,7 @@ export function InformationDirectory({
   const [buying, setBuying] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [previewProduct, setPreviewProduct] = useState<InformationProduct | null>(null);
+  const [confirmProduct, setConfirmProduct] = useState<InformationProduct | null>(null);
   const [previewRecord, setPreviewRecord] = useState<DirectoryRecord | null>(null);
 
   // Search & filters
@@ -100,6 +135,7 @@ export function InformationDirectory({
   const [recordTypeFilter, setRecordTypeFilter] = useState("all");
   const [productTypeFilter, setProductTypeFilter] = useState("all");
   const [availabilityFilter, setAvailabilityFilter] = useState<"all" | "purchase" | "quote">("all");
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get("tab");
@@ -220,6 +256,14 @@ export function InformationDirectory({
       setNotice({ kind: "error", text: error?.message || "Your Market Signal could not be submitted." });
     } finally { setSubmittingSignal(false); }
   };
+
+  const availableSubsectors = useMemo(
+    () => (sectorId === "all" ? subsectors : subsectors.filter((s) => s.sector_id === sectorId)),
+    [subsectors, sectorId],
+  );
+
+  const countForSector = (id: string) =>
+    records.filter((r) => r.sector_id === id).length + products.filter((p) => p.sector_id === id).length;
 
   const sectorNameFor = (id: string | null) => sectors.find((s) => s.id === id)?.name || "Multi-sector";
   const subsectorNameFor = (id: string | null | undefined) => subsectors.find((s) => s.id === id)?.name || null;
@@ -387,8 +431,19 @@ export function InformationDirectory({
     navigate("/", { replace: true });
   }
 
-  function openServiceRequestWithTopic(topic?: string) {
+  function clearFilters() {
+    setSearch("");
+    setPlace("");
+    setSectorId("all");
+    setSubsectorId("all");
+    setRecordTypeFilter("all");
+    setProductTypeFilter("all");
+    setAvailabilityFilter("all");
+  }
+
+  function openServiceRequestWithTopic(topic?: string, mode: "direct" | "appointment" = "direct") {
     setPrefillTopic(topic || search || "");
+    setRequestMode(mode);
     setChannel("service-request");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -528,7 +583,7 @@ export function InformationDirectory({
       }
       navSections={directoryNavSections}
       bottomAccount={{
-        name: user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Customer Account",
+        name: accountDisplayName,
         subtitle: user?.email || "Account",
         onSettingsClick: () => navigate("/dashboard?tab=account"),
         onSignOut: handleSignOut,
@@ -537,9 +592,11 @@ export function InformationDirectory({
       <div className="min-w-0">
       {channel === "service-request" ? (
         <ServiceRequestPanel
+          key={requestMode}
           user={user}
           setNotice={setNotice}
           prefillTopic={prefillTopic}
+          initialMode={requestMode}
           onBackToDirectory={() => setChannel("self-service")}
         />
       ) : channel === "business-investment" ? (
@@ -617,7 +674,48 @@ export function InformationDirectory({
                   ))}
                 </div>
               )}
-              <div className="flex flex-wrap items-center gap-3 text-xs text-[#6b7080]">
+
+              {search.trim().length >= 3 && !signalInvitationDismissed && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-left text-white">
+                  <div>
+                    <p className="text-sm font-medium">Have relevant information about this market?</p>
+                    <p className="mt-1 text-xs text-white/75">Share an observation for internal research and assessment.</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" className="rounded-md bg-white px-3 py-2 text-xs font-semibold text-[#382052]" onClick={() => setShowSignalDialog(true)}>
+                      Share an observation
+                    </button>
+                    <button type="button" className="rounded-md px-2 py-2 text-xs text-white/80 hover:bg-white/10" onClick={dismissSignalInvitation}>
+                      Not now
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <div className="container pb-16" id="dir-results">
+            <div className="mb-6 mt-6 rounded-xl border border-[#e7e0f0] bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowFilters(!showFilters)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#e2d9ee] bg-[#faf8fd] px-3 py-2 text-xs font-semibold text-[#382052]"
+                  >
+                    <Filter size={14} /> {showFilters ? "Hide Filters" : "Refine Results"}
+                  </button>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="text-xs font-semibold text-[#5935a8] underline"
+                    >
+                      Reset filters
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[#6b7080]">
                   <span>
                     Channel 1: <b className="text-[#20283a]">Self-Service</b> ({filteredProducts.length} products ·{" "}
                     {filteredRecords.length} records)
@@ -633,7 +731,7 @@ export function InformationDirectory({
               </div>
 
               {showFilters && (
-                <div className="mt-4 grid gap-3 border-t border-[#f0ebf6] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="mt-4 grid gap-3 border-t border-[#f0ebf6] pt-4 sm:grid-cols-2 lg:grid-cols-3">
                   <label className="text-xs font-semibold text-[#4b3a5a]">
                     Subsector
                     <select
@@ -687,26 +785,8 @@ export function InformationDirectory({
                   </label>
                 </div>
               )}
+            </div>
 
-              {search.trim().length >= 3 && !signalInvitationDismissed && (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-left text-white">
-                  <div>
-                    <p className="text-sm font-medium">Have relevant information about this market?</p>
-                    <p className="mt-1 text-xs text-white/75">Share an observation for internal research and assessment.</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" className="rounded-md bg-white px-3 py-2 text-xs font-semibold text-[#382052]" onClick={() => setShowSignalDialog(true)}>
-                      Share an observation
-                    </button>
-                    <button type="button" className="rounded-md px-2 py-2 text-xs text-white/80 hover:bg-white/10" onClick={dismissSignalInvitation}>
-                      Not now
-                    </button>
-                  </div>
-                </div>
-              )}
-          </section>
-
-          <div className="container pb-16" id="dir-results">
             <div className="section-row">
               <div>
                 <h3>Published Information</h3>
@@ -1021,6 +1101,77 @@ export function InformationDirectory({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Purchase Confirmation Modal */}
+      {confirmProduct && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Confirm purchase">
+          <div className="pricing-modal" style={{ width: "min(100%, 540px)" }}>
+            <button className="modal-close" onClick={() => setConfirmProduct(null)} aria-label="Close">
+              <X size={18} />
+            </button>
+            <div className="eyebrow">PURCHASE CONFIRMATION</div>
+            <h2>{confirmProduct.title}</h2>
+            <p className="mt-2 text-sm text-[#5c6270]">
+              {productMeta(confirmProduct).overview || confirmProduct.description}
+            </p>
+
+            <div className="mt-4 space-y-2 rounded-xl border border-[#e7e0f0] bg-[#faf8fd] p-4 text-xs text-[#382052]">
+              <div className="flex justify-between gap-3">
+                <span className="text-[#6b7080]">Purchase type</span>
+                <b>{purchaseTypeLabel(confirmProduct)}</b>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#6b7080]">Price</span>
+                <b className="text-sm text-[#5935a8]">
+                  {formatMoney(confirmProduct.price, (confirmProduct.currency || "USD").toUpperCase())}
+                </b>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#6b7080]">Access permissions</span>
+                <b>{accessPermissionLabel(confirmProduct.delivery_format)}</b>
+              </div>
+              {productMeta(confirmProduct).included && (
+                <div className="border-t border-[#e7e0f0] pt-2">
+                  <span className="block font-semibold text-[#6b7080]">What is included:</span>
+                  <p className="mt-1 text-xs leading-relaxed text-[#241638]">{productMeta(confirmProduct).included}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[#d8c8ee] bg-[#f5f1fc] p-3 text-xs text-[#4b2d7f]">
+              <LockKeyhole size={16} className="mt-0.5 shrink-0" />
+              <span>
+                <b>Stripe Payment Required:</b> Full access to the complete paid information product is granted only
+                after successful Stripe payment confirmation. Upon confirmation, the product automatically unlocks and
+                opens in your Customer Dashboard.
+              </span>
+            </div>
+
+            <div className="modal-actions mt-5">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={buying === confirmProduct.id}
+                onClick={() => void purchaseProduct(confirmProduct.id)}
+              >
+                {buying === confirmProduct.id ? (
+                  <>
+                    <LoaderCircle size={15} className="spin" /> Connecting to Stripe…
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck size={15} /> Confirm &amp; Pay{" "}
+                    {formatMoney(confirmProduct.price, (confirmProduct.currency || "USD").toUpperCase())}
+                  </>
+                )}
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmProduct(null)}>
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}

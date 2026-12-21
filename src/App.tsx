@@ -13,6 +13,7 @@ import {
 } from "@/components/platform/AuthPages";
 import { InformationDirectory } from "@/components/platform/InformationDirectory";
 import { CustomerDashboard } from "@/components/platform/CustomerDashboard";
+import { ErrorBoundary } from "@/components/platform/ErrorBoundary";
 import type { Notice } from "@/components/platform/types";
 
 function NoticeBar({ notice, clear }: { notice: Notice | null; clear: () => void }) {
@@ -101,7 +102,7 @@ function AppShell() {
   ].includes(path);
 
   return (
-    <>
+    <ErrorBoundary resetKey={path}>
       <NoticeBar notice={notice} clear={() => setNotice(null)} />
 
       <Routes>
@@ -175,14 +176,16 @@ function AppShell() {
       </Routes>
 
       {!usesOwnLayout && <PlatformFooter />}
-    </>
+    </ErrorBoundary>
   );
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AppShell />
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AppShell />
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
