@@ -79,7 +79,16 @@ async function request(path:string,init:RequestInit={},useSession=true) {
   }
   const headers=new Headers(init.headers || {});
   headers.set("apikey",KEY);
-  headers.set("Authorization",`Bearer ${session?.access_token || KEY}`);
+  // Supabase publishable keys are opaque API keys, not JWTs. They belong in
+  // the apikey header only; Authorization must contain a user access token.
+  // Legacy anon keys are JWTs and remain valid as the unauthenticated bearer.
+  if (session?.access_token) {
+    headers.set("Authorization",`Bearer ${session.access_token}`);
+  } else if (KEY.startsWith("sb_publishable_") || KEY.startsWith("sb_secret_")) {
+    headers.delete("Authorization");
+  } else {
+    headers.set("Authorization",`Bearer ${KEY}`);
+  }
   if (init.body && !(init.body instanceof FormData) && !(typeof Blob !== "undefined" && init.body instanceof Blob)) headers.set("Content-Type","application/json");
   const response=await fetch(BASE+path,{...init,headers});
   const body=response.status===204?null:await response.json().catch(()=>null);
